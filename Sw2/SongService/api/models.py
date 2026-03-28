@@ -5,7 +5,7 @@ class Author(db.Model):
 
     id = db.Column(db.Integer, primary_key = True)
     name = db.Column(db.String (150), nullable = False)
-    songs = db.relationship('Song', secundary = 'author_song', back_populates = 'authors')
+    songs = db.relationship('Song', secondary = 'author_song', back_populates = 'authors')
 
 
 class Song(db.Model):
@@ -17,11 +17,11 @@ class Song(db.Model):
     tone = db.Column(db.String(10), nullable = False)
     id_user = db.Column(db.Integer, nullable = False)
     created_at = db.Column(db.DateTime, server_default = db.func.now())
-    authors = db.relationship('Author', secundary = 'author_song', back_populates = 'songs')
+    authors = db.relationship('Author', secondary = 'author_song', back_populates = 'songs')
 
 
 class AuthorSong(db.Model):
     __tablename__ = 'author_song'
 
-    id_author = db.Column(db.Integer, db.ForeignKey('authors.id', primery_key = True))
-    id_song = db.Column(db.Integer, db.ForeignKey('songs.id', primery_key = True))
+    id_author = db.Column(db.Integer, db.ForeignKey('authors.id'), primary_key = True)
+    id_song = db.Column(db.Integer, db.ForeignKey('songs.id'), primary_key = True)
