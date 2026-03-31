@@ -1,10 +1,25 @@
 from flask import Blueprint, request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity
 from extensions import db
 from models import Song, Author, AuthorSong
+from functools import wraps
 
 songs_bp = Blueprint('songs', __name__)
 authors_bp = Blueprint('authors', __name__)
+
+
+import os
+TOKEN_SECRETO = os.getenv("SERVICE_TOKEN")
+
+def require_token(f):
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        token = request.headers.get("Authorization")
+
+        if token != f"{TOKEN_SECRETO}":
+            return jsonify({"error": "No autorizado"}), 401
+
+        return f(*args, **kwargs)
+    return decorated
 
 
 @songs_bp.route('/', methods=['GET'])
@@ -39,7 +54,7 @@ def get_song(id):
     })
 
 @songs_bp.route('/', methods = ['POST'])
-@jwt_required()
+@require_token
 def create_song():
     data = request.get_json()
 
@@ -54,7 +69,7 @@ def create_song():
     if errors:
         return jsonify({'succes': False, 'errors': errors}), 422
     
-    current_user_id = get_jwt_identity()
+    current_user_id = request.json.get('user_id')
 
     song = Song(
         name = data['name'],
@@ -86,10 +101,10 @@ def create_song():
 
 
 @songs_bp.route('/<int:id>', methods = ['PUT'])
-@jwt_required()
+@require_token
 def update_song(id):
     song = Song.query.get_or_404(id)
-    current_user_id = get_jwt_identity()
+    current_user_id = request.json.get('user_id')
 
     if song.id_user != current_user_id:
         return jsonify({'succes': False, 'message': 'No tienes permiso para editar esta cancion'}), 403
@@ -111,10 +126,10 @@ def update_song(id):
     return jsonify({'succes': True, 'message': 'Cancion actualizada correctamente'}), 200
 
 @songs_bp.route('/<int:id>', methods=['DELETE'])
-@jwt_required()
+@require_token
 def delete_song(id):
     song = Song.query.get_or_404(id)
-    current_user_id = get_jwt_identity()
+    current_user_id = request.args.get('user_id', type=int)
 
     if song.id_user != current_user_id:
         return jsonify({'succes': False, 'message': 'No tienes permiso para eliminar esta cancion'}), 403
@@ -130,7 +145,7 @@ def get_authors():
     return jsonify([{'id': a.id, 'name': a.name} for a in authors])
 
 @authors_bp.route('/', methods=['POST'])
-@jwt_required()
+@require_token
 def create_author():
     data = request.get_json()
 
