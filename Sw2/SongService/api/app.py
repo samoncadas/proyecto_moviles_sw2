@@ -1,12 +1,7 @@
 from flask import Flask
-from flask_sqlalchemy import SQLAlchemy
-from flask_migrate import Migrate
-from flask_jwt_extended import JWTManager
 from config import Config
+from extensions import db, migrate, jwt
 
-db = SQLAlchemy()
-migrate = Migrate()
-jwt = JWTManager()
 
 def create_app():
     app = Flask(__name__)
