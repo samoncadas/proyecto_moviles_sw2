@@ -1,4 +1,4 @@
-from app import db
+from extensions import db
 
 class Author(db.Model):
     __tablename__ = 'authors'

@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app import db
+from extensions import db
 from models import Song, Author, AuthorSong
 
 songs_bp = Blueprint('songs', __name__)
@@ -14,7 +14,7 @@ def get_songs():
 
     if search:
         query = query.filter(
-            Song.name.ilike(f'%{search}')
+            Song.name.ilike(f'%{search}%')
         )
     
     songs = query.all()
@@ -88,7 +88,7 @@ def create_song():
 @songs_bp.route('/<int:id>', methods = ['PUT'])
 @jwt_required()
 def update_song(id):
-    song = song.query.get_or_404(id)
+    song = Song.query.get_or_404(id)
     current_user_id = get_jwt_identity()
 
     if song.id_user != current_user_id:
@@ -101,7 +101,7 @@ def update_song(id):
 
     if 'authors_ids' in data:
         song.authors.clear()
-        for author_id in data['author_id']:
+        for author_id in data['author_ids']:
             author = Author.query.get(author_id)
 
             if author:
