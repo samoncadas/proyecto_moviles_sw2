@@ -110,4 +110,20 @@ class AuthController extends Controller
         }
     }
 
+    public function refresh()
+    {
+        try {
+            $newToken = JWTAuth::refresh(JWTAuth::getToken());
+            return response()->json([
+                'success' => true,
+                'token'   => $newToken
+            ]);
+        } catch (JWTException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Token inválido o expirado'
+            ], 401);
+        }
+    }
+
 }
