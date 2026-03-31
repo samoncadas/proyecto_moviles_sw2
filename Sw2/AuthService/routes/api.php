@@ -30,4 +30,8 @@ Route::middleware(['auth:api'])->group(function () {
     Route::post('/createSong', [SongController::class, 'create_song']);
     Route::put('/updateSong/{id}', [SongController::class, 'update_song']);
     Route::delete('/deleteSong/{id}', [SongController::class, 'delete_song']);
+
+    //Author
+    Route::get('/authors', [AuthorController::clas, 'get_authors']);
+    Route::get('/createAuthor', [AuthorController::clas, 'create_author']);
 });
