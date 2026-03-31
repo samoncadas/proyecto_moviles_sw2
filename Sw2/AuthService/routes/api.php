@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\SongController;
+use App\Http\Controllers\AuthorController;
 
 /*
 |--------------------------------------------------------------------------
@@ -32,6 +33,6 @@ Route::middleware(['auth:api'])->group(function () {
     Route::delete('/deleteSong/{id}', [SongController::class, 'delete_song']);
 
     //Author
-    Route::get('/authors', [AuthorController::clas, 'get_authors']);
-    Route::get('/createAuthor', [AuthorController::clas, 'create_author']);
+    Route::get('/authors', [AuthorController::class, 'get_authors']);
+    Route::post('/createAuthor', [AuthorController::class, 'create_author']);
 });

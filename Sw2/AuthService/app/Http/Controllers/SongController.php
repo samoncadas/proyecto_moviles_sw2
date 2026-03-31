@@ -27,7 +27,7 @@ class SongController extends Controller
     public function create_song(Request $request){
         $token = $request -> bearerToken();
 
-        $response = Http::withToken($token) -> post('SONG_SERVICE_URL' . '/songs',[
+        $response = Http::withToken($token) -> post(env('SONG_SERVICE_URL'). '/songs',[
             'name' => $request -> name,
             'lyric' => $request -> lyric,
             'tone' => $request -> tone,
@@ -43,7 +43,7 @@ class SongController extends Controller
     public function update_song($id){
         $token = $request -> bearerToken();
 
-        $response = Http::withToken($token) -> put('SONG_SERVICE_URL' . "/songs/$id",[
+        $response = Http::withToken($token) -> put(env('SONG_SERVICE_URL') . "/songs/$id",[
             'name' => $request -> name,
             'lyric' => $request -> lyric,
             'tone' => $request -> tone,
