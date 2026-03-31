@@ -40,7 +40,7 @@ class SongController extends Controller
         ];
     }
 
-    public function update_song($id){
+    public function update_song(Request $request, $id){
         $token = $request -> bearerToken();
 
         $response = Http::withToken($token) -> put(env('SONG_SERVICE_URL') . "/songs/$id",[
