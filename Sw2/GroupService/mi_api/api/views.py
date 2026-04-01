@@ -4,36 +4,19 @@ from rest_framework import status
 from .models import Group, GroupMember, Permission
 import requests
 import os
+from .decorators import require_token
 
 AUTH_SERVICE_URL = os.getenv('AUTH_SERVICE_URL', 'http://localhost:8000')
-
-def get_user_from_token(request):
-    token = request.headers.get('Authorization', '')
-    if not token:
-        return None
     
-    try:
-        response = requests.get(
-            f'{AUTH_SERVICE_URL}/api/auth/me',
-            headers = {'Authorization': token}
-        )
-
-        if response.status_code == 200:
-            return response.json().get('user')
-        
-        return None
-    except Exception:
-        return None
-    
-
 @api_view(['GET'])
+@require_token
 def list_groups(request):
-    user = get_user_from_token(request)
+    requester_id = request.GET.get('user_id')
 
-    if not user:
+    if not requester_id:
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
     
-    memberships = GroupMember.objects.filter(id_user = user['id']).select_related('group', 'permission')
+    memberships = GroupMember.objects.filter(id_user = requester_id).select_related('group', 'permission')
     data = [{
         'id': m.group.id,
         'name': m.group.name,
@@ -43,19 +26,20 @@ def list_groups(request):
     return Response({'success': True, 'groups': data})
 
 @api_view(['POST'])
+@require_token
 def create_group(request):
-    user = get_user_from_token(request)
-    if not user:
+    requester_id = request.data.get('user_id')
+    if not requester_id:
         return Response({'success': False, 'message': 'No Autorizado'}, status = 401)
     
     name = request.data.get('name', '').strip()
     if not name:
         return Response({'success': False, 'errors':{'name': 'Se requiere el nombre para crear el grupo'}}, status = 422)
     
-    group = Group.objects.create(name = name, id_user = user['id'])
+    group = Group.objects.create(name = name, id_user = requester_id)
 
     admin_permission = Permission.objects.get(name = 'admin')
-    GroupMember.objects.create(group = group, id_user = user['id'], permission = admin_permission)
+    GroupMember.objects.create(group = group, id_user = requester_id, permission = admin_permission)
 
     return Response({
         'success': True,
@@ -64,10 +48,11 @@ def create_group(request):
     }, status = 201)
 
 @api_view(['GET'])
+@require_token
 def get_group(request, group_id):
-    user = get_user_from_token(request)
+    requester_id = request.GET.get('user_id')
 
-    if not user:
+    if not requester_id:
         return Response({'success': False, 'message': 'No Autorizado'}, status = 401)
     
     try:
@@ -76,7 +61,7 @@ def get_group(request, group_id):
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
     
-    is_member = GroupMember.objects.filter(group = group, id_user = user['id']).exists()
+    is_member = GroupMember.objects.filter(group = group, id_user = requester_id).exists()
 
     if not is_member:
         return Response({'success': False, 'message': 'No perteneces a este grupo'}, status = 403)
@@ -96,10 +81,11 @@ def get_group(request, group_id):
     })
 
 @api_view(['PUT'])
+@require_token
 def update_group(request, group_id):
-    user = get_user_from_token(request)
+    requester_id = request.data.get('user_id')
 
-    if not user:
+    if not requester_id:
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
     
     try:
@@ -108,7 +94,7 @@ def update_group(request, group_id):
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
     
-    if group.id_user != user['id']:
+    if group.id_user != requester_id:
         return Response({'success': False, 'message': 'Solo el creador puede editar el grupo'}, status = 403)
     
     group.name = request.data.get('name', group.name).strip()
@@ -116,9 +102,11 @@ def update_group(request, group_id):
     return Response({'success': True, 'message': 'Grupo Actualizado Correctamente'})
 
 @api_view(['DELETE'])
+@require_token
 def delete_group(request, group_id):
-    user = get_user_from_token(request)
-    if not user:
+    requester_id = request.data.get('user_id')
+
+    if not requester_id:
         return Response({'success': False, 'message': 'No Autorizado'}, status = 401)
     
     try:
@@ -127,7 +115,7 @@ def delete_group(request, group_id):
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo inexistente'}, status = 404)
     
-    if group.id_user != user['id']:
+    if group.id_user != requester_id:
         return Response({'success': False, 'message': 'Solo el creador puede eliminar el grupo'}, status = 403)
     
     group.delete()
@@ -137,10 +125,11 @@ def delete_group(request, group_id):
 
 
 @api_view(['POST'])
+@require_token
 def add_member(request, group_id):
-    user = get_user_from_token(request)
+    requester_id = request.GET.get('user_id')
 
-    if not user:
+    if not requester_id:
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
     
     try:
@@ -149,7 +138,7 @@ def add_member(request, group_id):
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
     
-    requester = GroupMember.objects.filter(group = group, id_user = user['id']).select_related('permission').first()
+    requester = GroupMember.objects.filter(group = group, id_user = requester_id).select_related('permission').first()
 
     if not requester or requester.permission.name != 'admin':
         return Response({'success': False, 'message': 'Solo el admin del grupo puede invitar miembros'}, status = 403)
@@ -169,12 +158,14 @@ def add_member(request, group_id):
         return Response({'success': False, 'message': 'Permiso inválido'}, status = 402)
     
     GroupMember.objects.create(group = group, id_user = new_user_id, permission = permission)
-    return Response({'succes': True, 'message': 'Miembro agregado correctamente'}, status = 201)
+    return Response({'success': True, 'message': 'Miembro agregado correctamente'}, status = 201)
 
 @api_view(['PUT'])
+@require_token
 def update_member_permission(request, group_id, user_id):
-    user = get_user_from_token(request)
-    if not user:
+    requester_id = request.GET.get('user_id')
+
+    if not requester_id:
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
     
     try:
@@ -182,7 +173,7 @@ def update_member_permission(request, group_id, user_id):
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
     
-    requester = GroupMember.objects.filter(group = group, id_user = user['id']).select_related('permission').first()
+    requester = GroupMember.objects.filter(group = group, id_user = requester_id).select_related('permission').first()
 
     if not requester or requester.permission.name != 'admin':
         return Response({'success': False, 'message': 'Solo el admin puede modificar los permisos'}, status = 404)
@@ -205,9 +196,11 @@ def update_member_permission(request, group_id, user_id):
     return Response({'success': True, 'message': 'Permiso actualizado correctamente'})
 
 @api_view(['DELETE'])
+@require_token
 def remove_member(request, group_id, user_id):
-    user = get_user_from_token(request)
-    if not user:
+    requester_id = request.data.get('user_id')
+
+    if not requester_id:
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
     
     try:
@@ -216,7 +209,7 @@ def remove_member(request, group_id, user_id):
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
     
-    requester = GroupMember.objects.filter(group = group, id_user = user['id']).select_related('permission').first()
+    requester = GroupMember.objects.filter(group = group, id_user = requester_id).select_related('permission').first()
     if not requester or requester.permission.name != 'admin':
         return Response({'success': False, 'message': 'Solo el admin puede eliminar miembros'}, status=403)
     
