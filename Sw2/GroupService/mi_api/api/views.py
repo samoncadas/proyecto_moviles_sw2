@@ -6,7 +6,7 @@ import requests
 import os
 from .decorators import require_token
 
-AUTH_SERVICE_URL = os.getenv('AUTH_SERVICE_URL', 'http://localhost:8000')
+AUTH_SERVICE_URL = os.getenv('AUTH_SERVICE_URL', 'http://localhost:8001')
     
 @api_view(['GET'])
 @require_token
