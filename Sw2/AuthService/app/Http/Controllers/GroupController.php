@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 class GroupController extends Controller
 {
     
-    public function list_group(){
+    public function list_groups(){
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
         ]) -> get(env('GROUP_SERVICE_URL'), [
@@ -72,14 +72,15 @@ class GroupController extends Controller
 
         return[
             'status' => $response -> status(),
-            'body' => $reponse -> body()
+            'body' => $response -> body()
         ];
     }
 
     public function add_member(Request $request, $group_id){
 
         $response = Http::withHeaders([
-            'Authorization' => env('SERVICE_TOKEN')
+            'Authorization' => env('SERVICE_TOKEN'),
+            'Content-Type' => 'application/json'
         ]) -> post(env('GROUP_SERVICE_URL') . "/$group_id/members/add/", [
             'id_user' => $request -> id_user,
             'permission' => $request -> permission,

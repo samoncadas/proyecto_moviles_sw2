@@ -40,7 +40,7 @@ Route::middleware(['auth:api'])->group(function () {
 
     //Group
     Route::get('/groups', [GroupController::class, 'list_groups']);
-    Route::post('/groups', [GroupController::class, 'create_groups']);
+    Route::post('/groups', [GroupController::class, 'create_group']);
     Route::get('/groups/{id}', [GroupController::class, 'get_group']);
     Route::put('/groups/{id}', [GroupController::class, 'update_group']);
     Route::delete('/groups/{id}', [GroupController::class, 'delete_group']);
