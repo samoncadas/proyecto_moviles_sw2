@@ -12,11 +12,13 @@ class GroupController extends Controller
     public function list_group(){
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
-        ]) -> get(env('GROUP_SERVICE_URL'));
+        ]) -> get(env('GROUP_SERVICE_URL'), [
+            'user_id' => auth()->id()
+        ]);
 
         return[
             'status' => $response->status(),
-            body => $response->body()
+            'body' => $response->body()
         ];
     }
 
@@ -26,6 +28,7 @@ class GroupController extends Controller
             'Authorization' => env('SERVICE_TOKEN'),
         ]) -> post(env('GROUP_SERVICE_URL'). '/create/',[
             'name' => $request -> name,
+            'user_id' => auth()->id()
         ]);
         return[
             'status' => $response -> status(),
@@ -36,7 +39,9 @@ class GroupController extends Controller
     public function get_group($id){
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
-        ]) -> get(env('GROUP_SERVICE_URL') . "/$id/");
+        ]) -> get(env('GROUP_SERVICE_URL') . "/$id/", [
+            'user_id' => auth()->id()
+        ]);
 
         return[
             'status' => $response -> status(),
@@ -48,7 +53,8 @@ class GroupController extends Controller
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN')
         ]) -> put(env('GROUP_SERVICE_URL') . "/$id/update/", [
-            'name' => $request -> name
+            'name' => $request -> name,
+            'user_id' => auth()->id()
         ]);
 
         return[
@@ -58,13 +64,15 @@ class GroupController extends Controller
     }
 
     public function delete_group($id){
-        $response = Htto::withHeaders([
+        $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
-        ]) -> delete(env('GROUP_SERVICE_URL') . "/$id/delete");
+        ]) -> delete(env('GROUP_SERVICE_URL') . "/$id/delete/", [
+            'user_id' => auth()->id()
+        ]);
 
         return[
             'status' => $response -> status(),
-            'body' => $reposne -> body()
+            'body' => $reponse -> body()
         ];
     }
 
@@ -72,9 +80,10 @@ class GroupController extends Controller
 
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN')
-        ]) -> post(env('GROUP_SERVICE_URL') . "/$group_id/member/add/", [
+        ]) -> post(env('GROUP_SERVICE_URL') . "/$group_id/members/add/", [
             'id_user' => $request -> id_user,
-            'permission' => $request -> permission
+            'permission' => $request -> permission,
+            'user_id' => auth()->id()
         ]);
 
         return[
@@ -87,7 +96,8 @@ class GroupController extends Controller
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN')
         ]) -> put(env('GROUP_SERVICE_URL') . "/$group_id/members/$user_id/permission/", [
-            'permission' => $request -> permission
+            'permission' => $request -> permission,
+            'user_id' => auth()->id()
         ]);
 
         return[
@@ -99,7 +109,9 @@ class GroupController extends Controller
     public function remove_member(Request $request, $group_id, $user_id){
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN')
-        ]) -> delete(env('GROUP_SERVICE_URL') . "/$group_id/members/$user_id/remove/");
+        ]) -> delete(env('GROUP_SERVICE_URL') . "/$group_id/members/$user_id/remove/", [
+            'user_id' => auth()->id()
+        ]);
 
         return[
             'status' => $response -> status(),
