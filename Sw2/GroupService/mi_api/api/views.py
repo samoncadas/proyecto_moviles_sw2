@@ -13,7 +13,7 @@ def get_user_from_token(request):
         return None
     
     try:
-        response = request.get(
+        response = requests.get(
             f'{AUTH_SERVICE_URL}/api/auth/me',
             headers = {'Authorization': token}
         )
@@ -33,7 +33,7 @@ def list_groups(request):
     if not user:
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
     
-    memberships = GroupMember.objects.filter(is_user = user['id']).select_related('group', 'permission')
+    memberships = GroupMember.objects.filter(id_user = user['id']).select_related('group', 'permission')
     data = [{
         'id': m.group.id,
         'name': m.group.name,
@@ -73,7 +73,7 @@ def get_group(request, group_id):
     try:
         group = Group.objects.get(id = group_id)
     
-    except Group.DowNotExist:
+    except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
     
     is_member = GroupMember.objects.filter(group = group, id_user = user['id']).exists()
@@ -214,7 +214,12 @@ def remove_member(request, group_id, user_id):
         group = Group.objects.get(id=group_id)
     
     except Group.DoesNotExist:
-        return Response({'success': False, 'message': 'Solo el admin puede elimnar miembros'}, status = 403)
+        return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
+    
+    requester = GroupMember.objects.filter(group = group, id_user = user['id']).select_related('permission').first()
+    if not requester or requester.permission.name != 'admin':
+        return Response({'success': False, 'message': 'Solo el admin puede eliminar miembros'}, status=403)
+    
     
     try:
         member = GroupMember.objects.get(group = group, id_user = user_id)
