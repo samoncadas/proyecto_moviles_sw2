@@ -6,7 +6,7 @@ import requests
 import os
 from .decorators import require_token
 
-AUTH_SERVICE_URL = os.getenv('AUTH_SERVICE_URL', 'http://localhost:8001')
+AUTH_SERVICE_URL = os.getenv('AUTH_SERVICE_URL', 'http://127.0.0.1:8001')
     
 @api_view(['GET'])
 @require_token
@@ -39,7 +39,7 @@ def create_group(request):
     group = Group.objects.create(name = name, id_user = requester_id)
 
     admin_permission = Permission.objects.get(name = 'admin')
-    GroupMember.objects.create(group = group, id_user = requester_id, permission = admin_permission)
+    GroupMember.objects.create(group = group, id_user = requester_id, permission = Permission.objects.get(name = 'admin'))
 
     return Response({
         'success': True,
@@ -127,7 +127,7 @@ def delete_group(request, group_id):
 @api_view(['POST'])
 @require_token
 def add_member(request, group_id):
-    requester_id = request.GET.get('user_id')
+    requester_id = request.data.get('user_id')
 
     if not requester_id:
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
@@ -163,7 +163,7 @@ def add_member(request, group_id):
 @api_view(['PUT'])
 @require_token
 def update_member_permission(request, group_id, user_id):
-    requester_id = request.GET.get('user_id')
+    requester_id = request.data.get('user_id')
 
     if not requester_id:
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
