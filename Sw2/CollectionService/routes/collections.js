@@ -1,0 +1,187 @@
+const express = require('express')
+const router = express.Router()
+const Collection = require('../models/Collection')
+const authenticate = require('../middleware/auth')
+
+router.get('/', authenticate, async(req, res) => {
+    try{
+        const{ type } = req.query
+        let filter = {}
+
+        if (type === 'personal'){
+            filter = {id_user: req.user.id, id_group: null}
+        } else if(type === 'group'){
+            filter = {id_user: req.user.id, id_group : {$ne: null}}
+        } else{
+            filter = {id_user: req.user.id}
+        }
+
+        const collections = await Collection.find(filter).select('-songs')
+        return res.json({success: true, collections})
+    } catch(error){
+        return res.status(500).json({success: false, message: 'Error al obtener las colecciones'})
+    }
+})
+
+router.get('/:id', authenticate, async(req,res) =>{
+    try{
+        const collection = await Collection.findById(req.params.id)
+        if (!collection){
+            return res.status(404).json({success: false, message: 'Coleccion no encontrada'})
+        }
+
+        if(collection.id_user !== req.user.id){
+            return res.status(403).json({success: false, message: 'No tienes acceso a esta coleccion'})
+        }
+
+        const sorted = collection.toObject()
+        sorted.songs.sort((a,b) => a.order - b.order)
+        
+        return res.json({success: true, collection: sorted})
+    } catch(error){
+        return res.status(500).json({success: false, message: 'Error al obtener la coleccion'})
+    }
+})
+
+router.post('/', authenticate, async (req, res) => {
+    try{
+        const { name, id_group} = req.body
+
+        if (!name || !name.trim()){
+            return res.status(422).json({success: false, errors: {name: 'El nombre es requerido para crear la coleccion'}})
+        }
+
+        const collection = await Collection.create({
+            name: name.trim(),
+            id_user: req.user.id,
+            id_group: id_group || null
+        })
+
+        return res.status(201).json({
+            success: true,
+            message: 'Coleccion creada correctamente',
+            collection: {id: collection._id, name: collection.name}
+        })
+    } catch(error){
+        return res.status(500).json({success: false, message: 'Error al crear la coleccion'})
+    }
+})
+
+router.put('/:id', authenticate, async (req, res) => {
+    try{
+        const collection = await Collection.findById(req.params.id)
+        if(!collection){
+            return res.status(404).json({success: false, message: 'Coleccion no encontrada'})
+        }
+
+        if (collection.id_user !== req.user.id){
+            return res.status(403).json({success: false, message: 'No tienes permiso para editar esta coleccion'})
+        }
+
+        const {name} = req.body
+        if(name) collection.name = name.trim();
+        await collection.save()
+
+        return res.json({success: true, message: 'Coleccion actualizada correctamente'})
+    } catch(error){
+        return res.status(500).json({success: false, message: 'Error al actualizar la coleccion'})
+    }
+})
+
+router.delete('/:id', authenticate, async(req, res) => {
+    try{
+        const collection = await Collection.findById(req.params.id)
+
+        if(!collection){
+            return res.status(404).json({success: false, message: 'Coleccion no encontrada'})
+        }
+        if(collection.id_user !== req.user.id){
+            return res.status(403).json({success: false, message: 'No tienes permiso para eliminar esta coleccion'})
+        }
+
+        await collection.deleteOne()
+        return res.json({success: true, message: 'Coleccion eliminada correctamente'})
+    } catch(error){
+        return res.status(500).json({success: false, message: 'Error al eliminar la coleccion'})
+    }
+})
+
+router.post('/:id/songs', authenticate, async(req, res)=>{
+    try{
+        const collection = await Collection.findById(req.params.id)
+        if (!collection){
+            return res.status(404).json({success: false, message: 'Coleccion no encontrada'})
+        }
+
+        if(collection.id_user !== req.user.id){
+            return res.status(403).json({success: false, message: 'No tienes permiso para agregar canciones'})
+        }
+
+        const {id_song} = req.body
+        if(!id_song){
+            return res.status(422).json({success: false, errors: {id_song: 'El identificador de la cancion es requerido para agregar a la coleccion'}})
+        }
+
+        const already = collection.songs.find(s => s.id_song === id_song)
+        if (already){
+            return res.status(409).json({success: false, message: 'la cancion ya esta en la coleccion'})
+        }
+
+        const orden = collection.songs.length + 1
+        collection.songs.push({id_song, orden})
+        await collection.save()
+
+        return res.status(201).json({success: true, message: 'Canciones agregada a la coleccion correctamente'})
+    }catch(error){
+        return res.status(500).json({success: false, message: 'Error al agregar cancion a la coleccion'})
+    }
+})
+
+router.delete('/:id/songs/:id_song', authenticate, async(req, res) => {
+    try{
+        const collection = await Collection.findById(req.params.id)
+        if(!collection){
+            return res.status(404).json({success: false, message: 'Coleccion no encontrada'})
+        }
+
+        if(collection.id_user !== req.user.id){
+            return res.status(403).json({success: false, message: 'No tienes permiso para eliminar una cancion de este coleccion'})
+        }
+
+        const id_song = parseInt(req.params.id_song)
+        collection.songs = collection.songs.filter(s => s.id_song !== id_song)
+
+        collection.songs.forEach((s, i) => s.order = i + 1)
+        await collection.save()
+
+        return res.json({success: true, message: 'Cancion eliminada correctamente de la coleccion'})
+    }catch(error){
+        return res.status(500).json({success: false, message: 'Error al eliminar cancion de la coleccion'})
+    }
+})
+
+router.put('/:id/songs/reorder', authenticate, async (req,res) => {
+    try{
+        const collection = await Collection.findById(req.params.id)
+        if(!collection){
+            return res.status(404).json({success: false, message: 'Coleccion no encontrada'})
+        }
+        if(collection.id_user !== req.user.id){
+            return res.status(403).json({success: false, message: 'No tienes permiso'})
+        }
+
+        const {songs} = req.body
+        if(!songs || !Array.isArray(songs)){
+            return res.status(422).json({success:false, message: 'Se requiere un array de canciones'})
+        }
+
+        collection.songs = songs.map(s => ({id_song: s.id_song, order: s.orden}))
+        await collection.save()
+
+        return res.json({success: true, message: 'Orden actualizad correctamente'})
+    }catch(error){
+        return res.status(500).json({success: false, message: 'Error al reordenar'})
+    }
+})
+
+module.exports = router
