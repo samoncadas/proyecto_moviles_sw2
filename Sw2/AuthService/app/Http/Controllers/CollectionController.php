@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 class CollectionController extends Controller
 {
     public function get_collections(){
-        $response = Https::withHeaders([
+        $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
         ]) -> get(env('COLLECTION_SERVICE_URL'),[
             'user_id' => auth() -> id()
@@ -21,7 +21,7 @@ class CollectionController extends Controller
     }
 
     public function get_collection($id){
-        $repsonse = Http::withHeaders([
+        $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN')
         ])->get(env('COLLECTION_SERVICE_URL') . "/$id",[
             'user_id' => auth() -> id()
@@ -44,14 +44,14 @@ class CollectionController extends Controller
 
         return[
             'status' => $response -> status(),
-            'body' => $reponse -> body()
+            'body' => $response -> body()
         ];
     }
 
     public function update_collection(Request $request, $id){
-        $response = Https::withHeaders([
+        $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN')
-        ])->put(env('COLLECCTION_SERVICE_URL') . "/$id",[
+        ])->put(env('COLLECTION_SERVICE_URL') . "/$id",[
             'name' => $request -> name,
             'user_id' => auth() -> id()
         ]);
@@ -71,12 +71,12 @@ class CollectionController extends Controller
 
         return[
             'status' => $response -> status(),
-            'body' => $repsonse -> body()
+            'body' => $response -> body()
         ];
     }
 
     public function add_song(Request $request, $id){
-        $response =Https::withHeaders([
+        $response =Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN')
         ])-> post(env('COLLECTION_SERVICE_URL') . "/$id/songs", [
             'id_song' => $request -> id_song,
@@ -85,7 +85,7 @@ class CollectionController extends Controller
 
         return[
             'status' => $response -> status(),
-            'body' => $repsonse -> body()
+            'body' => $response -> body()
         ];
     }
 
@@ -98,7 +98,7 @@ class CollectionController extends Controller
 
         return[
             'status' => $response -> status(),
-            'body' => $repsonse -> body()
+            'body' => $response -> body()
         ];
     }
 
@@ -106,13 +106,13 @@ class CollectionController extends Controller
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN')
         ])->put(env('COLLECTION_SERVICE_URL') . "/$id/songs/reorder", [
-            'songs' => $requst -> songs,
+            'songs' => $request -> songs,
             'user_id' => auth() -> id()
         ]);
 
         return[
             'status' => $response -> status(),
-            'body' => $repsonse -> body()
+            'body' => $response -> body()
         ];
     }
 }
