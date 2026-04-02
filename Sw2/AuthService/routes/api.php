@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\SongController;
 use App\Http\Controllers\AuthorController;
+use App\Http\Controllers\GroupController;
 
 /*
 |--------------------------------------------------------------------------
@@ -36,4 +37,15 @@ Route::middleware(['auth:api'])->group(function () {
     //Author
     Route::get('/authors', [AuthorController::class, 'get_authors']);
     Route::post('/createAuthor', [AuthorController::class, 'create_author']);
+
+    //Group
+    Route::get('/groups', [GroupController::class, 'list_groups']);
+    Route::post('/groups', [GroupController::class, 'create_group']);
+    Route::get('/groups/{id}', [GroupController::class, 'get_group']);
+    Route::put('/groups/{id}', [GroupController::class, 'update_group']);
+    Route::delete('/groups/{id}', [GroupController::class, 'delete_group']);
+    
+    Route::post('/groups/{group_id}/members', [GroupController::class, 'add_member']);
+    Route::put('/groups/{group_id}/members/{user_id}', [GroupController::class, 'update_member_permission']);
+    Route::delete('/groups/{group_id}/members/{user_id}', [GroupController::class, 'remove_member']);
 });

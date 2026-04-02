@@ -8,6 +8,7 @@ env = environ.Env()
 environ.Env.read_env(BASE_DIR / '.env')
 
 SECRET_KEY = env('SECRET_KEY')
+SERVICE_TOKEN = env('SERVICE_TOKEN')
 DEBUG = env.bool('DEBUG', default = False)
 ALLOWED_HOSTS = ['*']
 
@@ -44,7 +45,7 @@ TEMPLATES = [
                 'django.template.context_processors.debug',
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
-                'django.contrib.message.context_processors.message',
+                'django.contrib.messages.context_processors.messages',
             ]
         }
     }
@@ -66,4 +67,4 @@ TIME_ZONE = 'America/Bogota'
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = 'static/'
-DEFUALT_AUTO_FIELD = 'django.db.models.BigAutoField'
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
