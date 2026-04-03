@@ -1,6 +1,15 @@
 # proyecto_moviles_sw2
 # 1054861125
 
+# Requisitos previos
+1. PHP >= 8.1 Y Composer
+2. Python >= 3.1 y pip
+3. Node.js >= 18 y npm
+4. MySQL
+5. PostgreSQL
+6. MongoDB
+7. Una cuenta de Firebase con Realtime Database activa
+
 # AuthService(Laravel 10)
 1. composer install
 2. cp .env.example .env
