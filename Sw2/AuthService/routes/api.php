@@ -6,6 +6,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\SongController;
 use App\Http\Controllers\AuthorController;
 use App\Http\Controllers\GroupController;
+use App\Http\Controllers\CollectionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -48,4 +49,13 @@ Route::middleware(['auth:api'])->group(function () {
     Route::post('/groups/{group_id}/members', [GroupController::class, 'add_member']);
     Route::put('/groups/{group_id}/members/{user_id}', [GroupController::class, 'update_member_permission']);
     Route::delete('/groups/{group_id}/members/{user_id}', [GroupController::class, 'remove_member']);
+
+    //Collection
+    Route::get('/collections', [CollectionController::class, 'get_collections']);
+    Route::get('/collection/{id}', [CollectionController::class, 'get_collection']);
+    Route::post('/createCollection', [CollectionController::class, 'create_collection']);
+    Route::put('/updateCollection/{id}', [CollectionController::class, 'update_collection']);
+    Route::delete('/deleteCollection/{id}', [CollectionController::class, 'delete_collection']);
+    Route::post('/collection/{id}/addSong', [CollectionController::class, 'add_song']);
+    Route::delete('/collection/{id}/removeSong/{id_song}', [CollectionController::class, 'remove_song']);
 });
