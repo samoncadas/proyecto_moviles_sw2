@@ -23,6 +23,7 @@ use App\Http\Controllers\TransposeController;
 //auth
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/forgotPassword', [AuthController::class, 'forgotPassword']);
 
 Route::middleware(['auth:api'])->group(function () {
     //Auth

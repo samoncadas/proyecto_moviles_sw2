@@ -141,7 +141,7 @@ def delete_song(id):
 @authors_bp.route('/', methods=['GET'])
 def get_authors():
     search = request.args.get('search', '')
-    authors = Author.query.filter(Author.name.ilike(f'%{search}')).all()
+    authors = Author.query.filter(Author.name.ilike(f'%{search}%')).all()
     return jsonify([{'id': a.id, 'name': a.name} for a in authors])
 
 @authors_bp.route('/', methods=['POST'])
