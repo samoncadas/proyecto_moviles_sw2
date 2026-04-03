@@ -1,1 +1,64 @@
 # proyecto_moviles_sw2
+# 1054861125
+
+# AuthService(Laravel 10)
+1. composer install
+2. cp .env.example .env
+3. Editar el .env con sus credenciales de MYSQL
+    DB_DATABASE
+    DB_USERNAME
+    DB_PASSWORD
+4. php artisan key:generate
+5. php artisan jwt:secret
+6. crear base de datos en MYSQL
+7. php artisan migrate
+8. php artisan db:seed
+9. php artisan serve --port=8000
+
+# SongService(Flask)
+1. python -m venv venv
+2. source venv/Scripts/activate --> (En windows) // source venv/bin/activate --> (En Linux )
+3. pip install -r requirements.txt
+4. cd .env.example .env
+5. Editar credenciales de PostgreSQl
+    DATABASE_URL
+    SERVICE_TOKEN
+6. Crear la base de datos en PostgreSQL con comando (psql -U postgres -c "CREATE DATABASE songs_db;") o manualmente (name --> songs_db)
+7. flask db update
+8. python app.py
+
+# GroupService(Django)
+1. python -m venv venv
+2. source venv/Scripts/activate --> (En windows) // source venv/bin/activate --> (En Linux )
+3. pip install -r requirements.txt
+4. cd .env.example .env
+5. Editar credenciales de PostgreSQl
+    DATABASE_URL
+    SERVICE_TOKEN
+6. Crear la base de datos en PostgreSQL con comando (psql -U postgres -c "CREATE DATABASE groups_db;") o manualmente (name --> groups_db)
+7. python manage.py migrate
+8. en consola (para crear permisos iniciales):
+    python manage.py sell -c
+    from api.models import Permission
+    Permission.objects.get_or_create(name='admin')
+    Permission.objects.get_or_create(name='editor')
+    Permission.objects.get_or_create(name='reader')
+    exit()
+9. python manage.py runserver 8001
+
+# CollectionService(express)
+1. npm install
+2. cd .env.example .env
+3. Editar credenciales de MongoDB
+    MONGODB_URI
+    SERVICE_TOKEN
+4. node server.js
+
+# TransposeService(express)
+1. npm install
+2. cd .env.example .env
+3. Editar credenciales de firebase
+    FIREBASE_DATABASE_URL
+    SERVICE_TOKEN
+4. agregar el archivo de credenciales de firebase (debe llamarse firebase-credentials.json, y ser copiado en la raiz del servicio)
+5. node server.js
