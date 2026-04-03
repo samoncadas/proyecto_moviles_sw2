@@ -1,6 +1,8 @@
 # proyecto_moviles_sw2
 # 1054861125
 
+# Documentacion
+https://docs.google.com/document/d/1OHz9qVOVOw-gvGzQGxiB2N2-foXJNPX9wFaIFIasvyA/edit?usp=drive_link
 # Requisitos previos
 1. PHP >= 8.1 Y Composer
 2. Python >= 3.1 y pip
