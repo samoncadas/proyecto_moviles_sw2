@@ -50,8 +50,8 @@ router.post('/transpose', authenticate, async (req, res) =>{
 
         const errors = {}
         if(!lyric) errors.lyric = 'La letra es requerida'
-        if(!tone_origin) errors.lyric = 'La tono de origen es requerid'
-        if(!tone_destiny) errors.lyric = 'La tone de destino es requerido'
+        if(!tone_origin) errors.tone_origin = 'El tono de origen es requerid'
+        if(!tone_destiny) errors.tone_destiny = 'El tono de destino es requerido'
 
         if(Object.keys(errors).length){
             return res.status(422).json({success: false, errors})
@@ -66,7 +66,7 @@ router.post('/transpose', authenticate, async (req, res) =>{
 
         if(id_song){
             const db = getDatabase()
-            const ref = db.ref(`transpose_history/${req.user.id}`)
+            const ref = db.ref(`transpose_history/${req.query.user_id}`)
             await ref.push({
                 id_song,
                 tone_origin,
@@ -83,14 +83,14 @@ router.post('/transpose', authenticate, async (req, res) =>{
             semitones: semitones
         })
     }catch(error){
-        return res.status(500).json({success: false, message: 'Error al transponer'})
+        return res.status(500).json({success: false, message: 'Error al transponer', error: error.message})
     }
 })
 
 router.get('/history', authenticate, async(req, res) =>{
     try{
         const db = getDatabase()
-        const ref = db.ref(`transpose_history/${req.user.id}`)
+        const ref = db.ref(`transpose_history/${req.query.user_id}`)
         const snapshot = await ref.orderByChild('created_at').limitToLast(20).once('value')
 
         const history=[]
@@ -104,7 +104,7 @@ router.get('/history', authenticate, async(req, res) =>{
 
         return res.json({success:true, history})
     }catch(error){
-        return res.status(500).json({success: false, message: 'Error al obtener historial'})
+        return res.status(500).json({success: false, message: 'Error al obtener historial', error: error.message})
     }
 })
 
