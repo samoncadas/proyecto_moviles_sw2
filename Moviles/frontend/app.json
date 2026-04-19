@@ -1,0 +1,21 @@
+{
+  "expo":{
+    "name": "ChordLyrics",
+    "slug": "chordlyrics",
+    "version": "1.0.0",
+    "scheme": "chordlyrics",
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": ["expo-router"],
+    "android": {
+      "adaptiveIcon":{
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgorundColor": "#534AB7"
+      }
+    },
+    "ios":{
+      "bundleIdentifier": "com.chordlyrics.app"
+    }
+  }
+}
