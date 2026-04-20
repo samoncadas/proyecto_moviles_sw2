@@ -16,7 +16,19 @@ api.interceptors.request.use(async (config) => {
 })
 
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        // Unwrap gateway's {status, body} proxy format
+        if (response.data && typeof response.data.body === 'string' && response.data.status !== undefined) {
+            const httpStatus = response.data.status
+            try { response.data = JSON.parse(response.data.body) } catch { response.data = response.data.body }
+            if (httpStatus >= 400) {
+                const err = new Error(response.data?.message || 'Error')
+                err.response = { status: httpStatus, data: response.data }
+                return Promise.reject(err)
+            }
+        }
+        return response
+    },
     async (error) => {
         if (error.response?.status === 401) {
             await AsyncStorage.removeItem('token')

@@ -58,7 +58,7 @@ export default function SongDetail() {
     }
 
     const openCollections = async () => {
-        try { const res = await getCollections(); setCollections(res.data) } catch {}
+        try { const res = await getCollections(); setCollections(res.data.collections || res.data) } catch {}
         setShowAddToCollection(true)
     }
 
@@ -140,7 +140,7 @@ export default function SongDetail() {
                             {collections.length === 0
                                 ? <Text style={styles.emptyText}>No tienes colecciones</Text>
                                 : collections.map((col) => (
-                                    <TouchableOpacity key={col.id} style={styles.colRow} onPress={() => handleAddToCollection(col.id)}>
+                                    <TouchableOpacity key={col._id || col.id} style={styles.colRow} onPress={() => handleAddToCollection(col._id || col.id)}>
                                         <Ionicons name="albums-outline" size={18} color={colors.primary} />
                                         <Text style={styles.colName}>{col.name}</Text>
                                     </TouchableOpacity>

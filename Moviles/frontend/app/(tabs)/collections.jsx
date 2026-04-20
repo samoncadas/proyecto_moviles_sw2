@@ -21,7 +21,7 @@ export default function Collections() {
     const fetchCollections = useCallback(async () => {
         try {
             const res = await getCollections()
-            setCollections(res.data)
+            setCollections(res.data.collections || res.data)
         } catch {
             Alert.alert('Error', 'No se pudieron cargar las colecciones')
         } finally {
@@ -56,9 +56,9 @@ export default function Collections() {
             ) : (
                 <FlatList
                     data={collections}
-                    keyExtractor={(item) => String(item.id)}
+                    keyExtractor={(item) => String(item._id || item.id)}
                     renderItem={({ item }) => (
-                        <CollectionCard collection={item} onPress={() => router.push(`/collection/${item.id}`)} />
+                        <CollectionCard collection={item} onPress={() => router.push(`/collection/${item._id || item.id}`)} />
                     )}
                     contentContainerStyle={styles.list}
                     ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}

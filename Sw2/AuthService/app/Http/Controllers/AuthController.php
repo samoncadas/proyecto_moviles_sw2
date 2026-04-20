@@ -44,9 +44,10 @@ class AuthController extends Controller
             'message' => 'Usuario resgitrado correctamente',
             'token' => $token,
             'user' => [
-                'name' => $user -> name,
-                'email' => $user -> email,
-                'role' => $userRole -> name,
+                'id'   => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'role' => $userRole->name,
             ]
         ], 201);
     }
@@ -87,6 +88,7 @@ class AuthController extends Controller
             'message' => 'Login exitoso',
             'token'   => $token,
             'user'    => [
+                'id'    => $user->id,
                 'name'  => $user->name,
                 'email' => $user->email,
                 'role'  => $user->role->name,

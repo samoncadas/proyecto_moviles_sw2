@@ -21,7 +21,7 @@ export default function Groups() {
     const fetchGroups = useCallback(async () => {
         try {
             const res = await getGroups()
-            setGroups(res.data)
+            setGroups(res.data.groups || res.data)
         } catch {
             Alert.alert('Error', 'No se pudieron cargar los grupos')
         } finally {
