@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
 import {
     View, Text, FlatList, TouchableOpacity, TextInput,
-    ActivityIndicator, Alert, RefreshControl,
+    ActivityIndicator, Alert, RefreshControl, StyleSheet,
 } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { getSongs } from '../../services/songs'
 import SongCard from '../../components/SongCard'
+import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 export default function Home() {
     const [songs, setSongs] = useState([])
@@ -27,73 +28,84 @@ export default function Home() {
         }
     }, [])
 
-    useEffect(() => {
-        fetchSongs()
-    }, [])
+    useEffect(() => { fetchSongs() }, [])
 
-    const handleSearch = (text) => {
-        setSearch(text)
-        fetchSongs(text)
-    }
+    const handleSearch = (text) => { setSearch(text); fetchSongs(text) }
 
     return (
-        <View className="flex-1 bg-white">
-            <View className="px-4 pt-14 pb-4 bg-white">
-                <Text className="text-2xl font-semibold text-gray-900 mb-4">Canciones</Text>
-                <View className="flex-row items-center bg-gray-100 rounded-xl px-3 py-2">
-                    <Ionicons name="search" size={18} color="#9CA3AF" />
+        <View style={styles.container}>
+            <View style={styles.header}>
+                <Text style={styles.title}>Canciones</Text>
+                <View style={styles.searchBar}>
+                    <Ionicons name="search" size={18} color={colors.textMuted} />
                     <TextInput
-                        className="flex-1 ml-2 text-sm text-gray-900"
+                        style={styles.searchInput}
                         placeholder="Buscar canciones..."
+                        placeholderTextColor={colors.textMuted}
                         value={search}
                         onChangeText={handleSearch}
                     />
                     {search.length > 0 && (
                         <TouchableOpacity onPress={() => handleSearch('')}>
-                            <Ionicons name="close-circle" size={18} color="#9CA3AF" />
+                            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
                         </TouchableOpacity>
                     )}
                 </View>
             </View>
 
             {loading ? (
-                <View className="flex-1 items-center justify-center">
-                    <ActivityIndicator size="large" color="#534AB7" />
+                <View style={styles.center}>
+                    <ActivityIndicator size="large" color={colors.primary} />
                 </View>
             ) : (
                 <FlatList
                     data={songs}
                     keyExtractor={(item) => String(item.id)}
                     renderItem={({ item }) => (
-                        <SongCard
-                            song={item}
-                            onPress={() => router.push(`/song/${item.id}`)}
-                        />
+                        <SongCard song={item} onPress={() => router.push(`/song/${item.id}`)} />
                     )}
-                    contentContainerStyle={{ padding: 16, gap: 12 }}
+                    contentContainerStyle={styles.list}
+                    ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
                     refreshControl={
-                        <RefreshControl
-                            refreshing={refreshing}
-                            onRefresh={() => { setRefreshing(true); fetchSongs(search) }}
-                            colors={['#534AB7']}
-                        />
+                        <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchSongs(search) }} colors={[colors.primary]} />
                     }
                     ListEmptyComponent={
-                        <View className="items-center py-20">
-                            <Ionicons name="musical-notes-outline" size={48} color="#D1D5DB" />
-                            <Text className="text-gray-400 mt-3">No hay canciones aún</Text>
+                        <View style={styles.empty}>
+                            <Ionicons name="musical-notes-outline" size={56} color={colors.border} />
+                            <Text style={styles.emptyTitle}>Sin canciones</Text>
+                            <Text style={styles.emptyText}>Crea tu primera canción con el botón +</Text>
                         </View>
                     }
                 />
             )}
 
-            <TouchableOpacity
-                className="absolute bottom-6 right-6 w-14 h-14 rounded-full bg-primary items-center justify-center"
-                style={{ shadowColor: '#534AB7', shadowOpacity: 0.4, shadowRadius: 8, elevation: 6 }}
-                onPress={() => router.push('/song/create')}
-            >
-                <Ionicons name="add" size={28} color="#fff" />
+            <TouchableOpacity style={styles.fab} onPress={() => router.push('/song/create')} activeOpacity={0.85}>
+                <Ionicons name="add" size={28} color={colors.white} />
             </TouchableOpacity>
         </View>
     )
 }
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    header: { backgroundColor: colors.white, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
+    title: { fontSize: 26, fontWeight: '700', color: colors.text, marginBottom: spacing.md },
+    searchBar: {
+        flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+        backgroundColor: colors.background, borderRadius: radius.md,
+        paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+        borderWidth: 1, borderColor: colors.border,
+    },
+    searchInput: { flex: 1, fontSize: 15, color: colors.text, height: 34 },
+    list: { padding: spacing.md, paddingBottom: 90 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
+    emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
+    emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+    fab: {
+        position: 'absolute', bottom: 24, right: 20,
+        width: 56, height: 56, borderRadius: radius.full,
+        backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
+        ...shadow.primary,
+    },
+})

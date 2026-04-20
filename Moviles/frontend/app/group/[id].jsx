@@ -1,17 +1,15 @@
 import { useState, useEffect } from 'react'
-import {
-    View, Text, FlatList, TouchableOpacity, Alert,
-    ActivityIndicator, Modal, TextInput,
-} from 'react-native'
+import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, TextInput, StyleSheet } from 'react-native'
 import { useRouter, useLocalSearchParams } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { getGroup, deleteGroup, addMember, removeMember } from '../../services/groups'
 import { useAuth } from '../../store/authStore'
+import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 const PERMISSIONS = ['admin', 'editor', 'reader']
-const PERMISSION_LABELS = { admin: 'Admin', editor: 'Editor', reader: 'Lector' }
-const PERMISSION_STYLES = {
-    admin: { bg: '#FEE2E2', text: '#B91C1C' },
+const PERM_LABELS = { admin: 'Admin', editor: 'Editor', reader: 'Lector' }
+const PERM_STYLES = {
+    admin:  { bg: '#FEE2E2', text: '#B91C1C' },
     editor: { bg: '#FEF3C7', text: '#B45309' },
     reader: { bg: '#D1FAE5', text: '#065F46' },
 }
@@ -23,119 +21,71 @@ export default function GroupDetail() {
     const [group, setGroup] = useState(null)
     const [loading, setLoading] = useState(true)
     const [myPermission, setMyPermission] = useState(null)
-    const [showAddMember, setShowAddMember] = useState(false)
+    const [showAdd, setShowAdd] = useState(false)
     const [newUserId, setNewUserId] = useState('')
-    const [newPermission, setNewPermission] = useState('reader')
+    const [newPerm, setNewPerm] = useState('reader')
     const [adding, setAdding] = useState(false)
 
-    useEffect(() => {
-        loadGroup()
-    }, [id])
+    useEffect(() => { loadGroup() }, [id])
 
     const loadGroup = async () => {
         try {
             const res = await getGroup(id)
             const g = res.data.group || res.data
             setGroup(g)
-            const me = g.members?.find((m) => m.id_user === user?.id)
-            setMyPermission(me?.permission)
-        } catch {
-            Alert.alert('Error', 'No se pudo cargar el grupo')
-            router.back()
-        } finally {
-            setLoading(false)
-        }
+            setMyPermission(g.members?.find((m) => m.id_user === user?.id)?.permission)
+        } catch { Alert.alert('Error', 'No se pudo cargar'); router.back() }
+        finally { setLoading(false) }
     }
 
     const handleAddMember = async () => {
         if (!newUserId.trim()) return
         setAdding(true)
         try {
-            await addMember(id, parseInt(newUserId, 10), newPermission)
-            setShowAddMember(false)
-            setNewUserId('')
-            setNewPermission('reader')
-            loadGroup()
-        } catch (error) {
-            Alert.alert('Error', error.response?.data?.message || 'Error al agregar miembro')
-        } finally {
-            setAdding(false)
-        }
+            await addMember(id, parseInt(newUserId, 10), newPerm)
+            setShowAdd(false); setNewUserId(''); setNewPerm('reader'); loadGroup()
+        } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al agregar') }
+        finally { setAdding(false) }
     }
 
-    const handleRemoveMember = (userId) => {
-        Alert.alert('Remover miembro', '¿Estás seguro?', [
+    const handleRemove = (userId) => {
+        Alert.alert('Remover', '¿Remover este miembro?', [
             { text: 'Cancelar', style: 'cancel' },
-            {
-                text: 'Remover',
-                style: 'destructive',
-                onPress: async () => {
-                    try {
-                        await removeMember(id, userId)
-                        loadGroup()
-                    } catch {
-                        Alert.alert('Error', 'No se pudo remover al miembro')
-                    }
-                },
-            },
+            { text: 'Remover', style: 'destructive', onPress: async () => { try { await removeMember(id, userId); loadGroup() } catch { Alert.alert('Error', 'No se pudo remover') } } },
         ])
     }
 
-    const handleDeleteGroup = () => {
-        Alert.alert('Eliminar grupo', '¿Estás seguro? Esta acción no se puede deshacer.', [
+    const handleDelete = () => {
+        Alert.alert('Eliminar grupo', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
-            {
-                text: 'Eliminar',
-                style: 'destructive',
-                onPress: async () => {
-                    try {
-                        await deleteGroup(id)
-                        router.back()
-                    } catch {
-                        Alert.alert('Error', 'No se pudo eliminar el grupo')
-                    }
-                },
-            },
+            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteGroup(id); router.back() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
         ])
     }
 
-    if (loading) {
-        return (
-            <View className="flex-1 items-center justify-center bg-white">
-                <ActivityIndicator size="large" color="#534AB7" />
-            </View>
-        )
-    }
+    if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
 
     const isAdmin = myPermission === 'admin'
 
     return (
-        <View className="flex-1 bg-white">
-            <View className="flex-row items-center px-4 pt-14 pb-4 border-b border-gray-100">
-                <TouchableOpacity onPress={() => router.back()} className="mr-3">
-                    <Ionicons name="arrow-back" size={24} color="#111827" />
+        <View style={styles.container}>
+            <View style={styles.header}>
+                <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+                    <Ionicons name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
-                <Text className="flex-1 text-lg font-semibold text-gray-900" numberOfLines={1}>
-                    {group?.name}
-                </Text>
+                <Text style={styles.title} numberOfLines={1}>{group?.name}</Text>
                 {isAdmin && (
-                    <TouchableOpacity onPress={handleDeleteGroup}>
-                        <Ionicons name="trash-outline" size={22} color="#EF4444" />
+                    <TouchableOpacity style={styles.backBtn} onPress={handleDelete}>
+                        <Ionicons name="trash-outline" size={22} color={colors.error} />
                     </TouchableOpacity>
                 )}
             </View>
 
-            <View className="px-4 py-3 bg-gray-50 border-b border-gray-100 flex-row items-center justify-between">
-                <Text className="text-sm text-gray-600">
-                    {group?.members?.length || 0} miembro(s)
-                </Text>
+            <View style={styles.subHeader}>
+                <Text style={styles.subHeaderText}>{group?.members?.length || 0} miembro(s)</Text>
                 {isAdmin && (
-                    <TouchableOpacity
-                        className="flex-row items-center"
-                        onPress={() => setShowAddMember(true)}
-                    >
-                        <Ionicons name="person-add-outline" size={16} color="#534AB7" />
-                        <Text className="text-primary text-sm ml-1 font-medium">Agregar</Text>
+                    <TouchableOpacity style={styles.addMemberBtn} onPress={() => setShowAdd(true)}>
+                        <Ionicons name="person-add-outline" size={16} color={colors.primary} />
+                        <Text style={styles.addMemberText}>Agregar</Text>
                     </TouchableOpacity>
                 )}
             </View>
@@ -144,102 +94,66 @@ export default function GroupDetail() {
                 data={group?.members || []}
                 keyExtractor={(item) => String(item.id_user)}
                 renderItem={({ item }) => {
-                    const pStyle = PERMISSION_STYLES[item.permission] || {
-                        bg: '#F3F4F6',
-                        text: '#374151',
-                    }
+                    const ps = PERM_STYLES[item.permission] || { bg: '#F3F4F6', text: '#374151' }
                     return (
-                        <View className="flex-row items-center px-4 py-3 border-b border-gray-100">
-                            <View className="w-10 h-10 rounded-full bg-primary-light items-center justify-center mr-3">
-                                <Text className="text-primary font-bold text-sm">
-                                    {String(item.id_user).charAt(0)}
+                        <View style={styles.memberRow}>
+                            <View style={styles.memberAvatar}>
+                                <Text style={styles.memberAvatarText}>{String(item.id_user).charAt(0)}</Text>
+                            </View>
+                            <View style={styles.memberInfo}>
+                                <Text style={styles.memberName}>
+                                    Usuario #{item.id_user}{item.id_user === user?.id ? ' (yo)' : ''}
                                 </Text>
                             </View>
-                            <View className="flex-1">
-                                <Text className="text-sm font-medium text-gray-900">
-                                    Usuario #{item.id_user}
-                                    {item.id_user === user?.id ? ' (yo)' : ''}
-                                </Text>
-                            </View>
-                            <View
-                                style={{ backgroundColor: pStyle.bg }}
-                                className="rounded-lg px-2 py-1 mr-2"
-                            >
-                                <Text style={{ color: pStyle.text }} className="text-xs font-medium">
-                                    {PERMISSION_LABELS[item.permission] || item.permission}
-                                </Text>
+                            <View style={[styles.permBadge, { backgroundColor: ps.bg }]}>
+                                <Text style={[styles.permText, { color: ps.text }]}>{PERM_LABELS[item.permission]}</Text>
                             </View>
                             {isAdmin && item.id_user !== user?.id && (
-                                <TouchableOpacity onPress={() => handleRemoveMember(item.id_user)}>
-                                    <Ionicons name="remove-circle-outline" size={22} color="#EF4444" />
+                                <TouchableOpacity onPress={() => handleRemove(item.id_user)} style={styles.removeBtn}>
+                                    <Ionicons name="remove-circle" size={22} color={colors.error} />
                                 </TouchableOpacity>
                             )}
                         </View>
                     )
                 }}
-                ListEmptyComponent={
-                    <View className="items-center py-20">
-                        <Ionicons name="people-outline" size={48} color="#D1D5DB" />
-                        <Text className="text-gray-400 mt-3">No hay miembros</Text>
-                    </View>
-                }
+                contentContainerStyle={styles.list}
+                ItemSeparatorComponent={() => <View style={styles.separator} />}
+                ListEmptyComponent={<View style={styles.empty}><Ionicons name="people-outline" size={56} color={colors.border} /><Text style={styles.emptyTitle}>Sin miembros</Text></View>}
             />
 
-            <Modal visible={showAddMember} transparent animationType="slide">
-                <View className="flex-1 justify-end bg-black/50">
-                    <View className="bg-white rounded-t-2xl p-6">
-                        <Text className="text-lg font-semibold text-gray-900 mb-4">
-                            Agregar miembro
-                        </Text>
-                        <Text className="text-sm font-medium text-gray-600 mb-1">ID de usuario</Text>
+            <Modal visible={showAdd} transparent animationType="slide">
+                <View style={styles.overlay}>
+                    <View style={styles.sheet}>
+                        <Text style={styles.sheetTitle}>Agregar miembro</Text>
+                        <Text style={styles.fieldLabel}>ID de usuario</Text>
                         <TextInput
-                            className="border border-gray-300 rounded-lg px-4 py-3 text-sm text-gray-900 mb-4"
+                            style={styles.sheetInput}
                             placeholder="Ej: 5"
+                            placeholderTextColor={colors.textMuted}
                             value={newUserId}
                             onChangeText={setNewUserId}
                             keyboardType="numeric"
                             autoFocus
                         />
-                        <Text className="text-sm font-medium text-gray-600 mb-2">Permiso</Text>
-                        <View className="flex-row gap-2 mb-6">
+                        <Text style={styles.fieldLabel}>Permiso</Text>
+                        <View style={styles.permRow}>
                             {PERMISSIONS.map((p) => (
                                 <TouchableOpacity
                                     key={p}
-                                    onPress={() => setNewPermission(p)}
-                                    className="flex-1 py-2 rounded-lg border items-center"
-                                    style={{
-                                        backgroundColor:
-                                            newPermission === p ? '#534AB7' : '#fff',
-                                        borderColor:
-                                            newPermission === p ? '#534AB7' : '#D1D5DB',
-                                    }}
+                                    style={[styles.permOption, newPerm === p && styles.permOptionActive]}
+                                    onPress={() => setNewPerm(p)}
                                 >
-                                    <Text
-                                        className="text-xs font-medium"
-                                        style={{
-                                            color: newPermission === p ? '#fff' : '#374151',
-                                        }}
-                                    >
-                                        {PERMISSION_LABELS[p]}
+                                    <Text style={[styles.permOptionText, newPerm === p && styles.permOptionTextActive]}>
+                                        {PERM_LABELS[p]}
                                     </Text>
                                 </TouchableOpacity>
                             ))}
                         </View>
-                        <TouchableOpacity
-                            className="bg-primary rounded-full py-3 items-center"
-                            onPress={handleAddMember}
-                            disabled={adding}
-                        >
-                            {adding
-                                ? <ActivityIndicator color="#fff" />
-                                : <Text className="text-white font-medium">Agregar</Text>
-                            }
+                        <TouchableOpacity style={styles.btnPrimary} onPress={handleAddMember} disabled={adding} activeOpacity={0.85}>
+                            {adding ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Agregar</Text>}
                         </TouchableOpacity>
-                        <TouchableOpacity
-                            className="mt-3 py-3 items-center"
-                            onPress={() => setShowAddMember(false)}
-                        >
-                            <Text className="text-gray-500">Cancelar</Text>
+                        <TouchableOpacity style={styles.btnCancel} onPress={() => setShowAdd(false)}>
+                            <Text style={styles.btnCancelText}>Cancelar</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -247,3 +161,41 @@ export default function GroupDetail() {
         </View>
     )
 }
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+    header: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, paddingTop: 52, paddingBottom: spacing.md, paddingHorizontal: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm },
+    backBtn: { padding: spacing.xs },
+    title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
+    subHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.background },
+    subHeaderText: { fontSize: 13, color: colors.textSecondary },
+    addMemberBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    addMemberText: { fontSize: 14, fontWeight: '600', color: colors.primary },
+    list: { paddingBottom: 40 },
+    memberRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, paddingHorizontal: spacing.md, paddingVertical: spacing.md, gap: spacing.md },
+    memberAvatar: { width: 40, height: 40, borderRadius: radius.full, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
+    memberAvatarText: { fontSize: 16, fontWeight: '700', color: colors.primary },
+    memberInfo: { flex: 1 },
+    memberName: { fontSize: 14, fontWeight: '600', color: colors.text },
+    permBadge: { borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 3 },
+    permText: { fontSize: 12, fontWeight: '700' },
+    removeBtn: { padding: spacing.xs },
+    separator: { height: 1, backgroundColor: colors.border, marginLeft: spacing.md + 40 + spacing.md },
+    empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
+    emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+    sheet: { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
+    sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+    fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.text },
+    sheetInput: { height: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: spacing.md, fontSize: 15, color: colors.text, backgroundColor: colors.background },
+    permRow: { flexDirection: 'row', gap: spacing.sm },
+    permOption: { flex: 1, height: 40, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+    permOptionActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+    permOptionText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
+    permOptionTextActive: { color: colors.white },
+    btnPrimary: { height: 52, borderRadius: radius.full, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', ...shadow.primary },
+    btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
+    btnCancelText: { fontSize: 15, color: colors.textSecondary },
+})

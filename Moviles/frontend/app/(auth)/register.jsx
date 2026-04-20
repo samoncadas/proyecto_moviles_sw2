@@ -1,16 +1,20 @@
 import { useState } from 'react'
 import {
-    View, Text, TextInput, TouchableOpacity,
-    Alert, KeyboardAvoidingView, Platform, ActivityIndicator, ScrollView,
+    View, Text, TextInput, TouchableOpacity, Alert,
+    KeyboardAvoidingView, Platform, ActivityIndicator,
+    StyleSheet, ScrollView,
 } from 'react-native'
 import { useRouter } from 'expo-router'
+import { Ionicons } from '@expo/vector-icons'
 import { register, login } from '../../services/auth'
 import { useAuth } from '../../store/authStore'
+import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 export default function Register() {
     const [name, setName] = useState('')
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
+    const [showPassword, setShowPassword] = useState(false)
     const [loading, setLoading] = useState(false)
     const { singIn } = useAuth()
     const router = useRouter()
@@ -32,9 +36,7 @@ export default function Register() {
             router.replace('/(tabs)')
         } catch (error) {
             const errors = error.response?.data?.errors
-            const message = errors
-                ? Object.values(errors).flat().join('\n')
-                : 'Error al registrarse'
+            const message = errors ? Object.values(errors).flat().join('\n') : 'Error al registrarse'
             Alert.alert('Error', message)
         } finally {
             setLoading(false)
@@ -42,60 +44,71 @@ export default function Register() {
     }
 
     return (
-        <KeyboardAvoidingView
-            className="flex-1 bg-white"
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        >
-            <ScrollView className="flex-1" contentContainerStyle={{ padding: 24 }}>
-                <TouchableOpacity className="mb-6 mt-10" onPress={() => router.back()}>
-                    <Text className="text-primary text-sm">← Volver</Text>
+        <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+                <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+                    <Ionicons name="arrow-back" size={20} color={colors.primary} />
+                    <Text style={styles.backText}>Volver</Text>
                 </TouchableOpacity>
 
-                <Text className="text-2xl font-semibold text-gray-900 mb-1">Crear cuenta</Text>
-                <Text className="text-sm text-gray-500 mb-8">Únete a la comunidad de músicos</Text>
+                <View style={styles.header}>
+                    <Text style={styles.title}>Crear cuenta</Text>
+                    <Text style={styles.subtitle}>Únete a la comunidad de músicos</Text>
+                </View>
 
-                <View className="gap-4">
-                    <View>
-                        <Text className="text-sm font-medium text-gray-600 mb-1">Nombre</Text>
-                        <TextInput
-                            className="border border-gray-300 rounded-lg px-4 py-3 text-sm text-gray-900"
-                            placeholder="Tu nombre"
-                            value={name}
-                            onChangeText={setName}
-                        />
-                    </View>
-                    <View>
-                        <Text className="text-sm font-medium text-gray-600 mb-1">
-                            Correo electrónico
-                        </Text>
-                        <TextInput
-                            className="border border-gray-300 rounded-lg px-4 py-3 text-sm text-gray-900"
-                            placeholder="correo@ejemplo.com"
-                            keyboardType="email-address"
-                            autoCapitalize="none"
-                            value={email}
-                            onChangeText={setEmail}
-                        />
-                    </View>
-                    <View>
-                        <Text className="text-sm font-medium text-gray-600 mb-1">Contraseña</Text>
-                        <TextInput
-                            className="border border-gray-300 rounded-lg px-4 py-3 text-sm text-gray-900"
-                            placeholder="Mínimo 8 caracteres"
-                            secureTextEntry
-                            value={password}
-                            onChangeText={setPassword}
-                        />
+                <View style={styles.form}>
+                    <View style={styles.field}>
+                        <Text style={styles.label}>Nombre</Text>
+                        <View style={styles.inputWrapper}>
+                            <Ionicons name="person-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+                            <TextInput
+                                style={styles.input}
+                                placeholder="Tu nombre"
+                                placeholderTextColor={colors.textMuted}
+                                value={name}
+                                onChangeText={setName}
+                            />
+                        </View>
                     </View>
 
-                    <TouchableOpacity
-                        className="bg-primary rounded-full py-3 items-center mt-2"
-                        onPress={handleRegister}
-                        disabled={loading}
-                    >
+                    <View style={styles.field}>
+                        <Text style={styles.label}>Correo electrónico</Text>
+                        <View style={styles.inputWrapper}>
+                            <Ionicons name="mail-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+                            <TextInput
+                                style={styles.input}
+                                placeholder="correo@ejemplo.com"
+                                placeholderTextColor={colors.textMuted}
+                                keyboardType="email-address"
+                                autoCapitalize="none"
+                                value={email}
+                                onChangeText={setEmail}
+                            />
+                        </View>
+                    </View>
+
+                    <View style={styles.field}>
+                        <Text style={styles.label}>Contraseña</Text>
+                        <View style={styles.inputWrapper}>
+                            <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+                            <TextInput
+                                style={styles.input}
+                                placeholder="Mínimo 8 caracteres"
+                                placeholderTextColor={colors.textMuted}
+                                secureTextEntry={!showPassword}
+                                value={password}
+                                onChangeText={setPassword}
+                            />
+                            <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
+                                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    <TouchableOpacity style={styles.btnPrimary} onPress={handleRegister} disabled={loading} activeOpacity={0.85}>
                         {loading
-                            ? <ActivityIndicator color="#fff" />
-                            : <Text className="text-white font-medium text-sm">Crear cuenta</Text>
+                            ? <ActivityIndicator color={colors.white} />
+                            : <Text style={styles.btnPrimaryText}>Crear cuenta</Text>
                         }
                     </TouchableOpacity>
                 </View>
@@ -103,3 +116,30 @@ export default function Register() {
         </KeyboardAvoidingView>
     )
 }
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.white },
+    scroll: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xxl, paddingBottom: spacing.xl },
+    backBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xl },
+    backText: { color: colors.primary, fontSize: 15, fontWeight: '500' },
+    header: { marginBottom: spacing.xl },
+    title: { fontSize: 28, fontWeight: '700', color: colors.text, letterSpacing: -0.5 },
+    subtitle: { fontSize: 14, color: colors.textSecondary, marginTop: 4 },
+    form: { gap: spacing.md },
+    field: { gap: spacing.xs },
+    label: { fontSize: 13, fontWeight: '600', color: colors.text },
+    inputWrapper: {
+        flexDirection: 'row', alignItems: 'center',
+        borderWidth: 1.5, borderColor: colors.border,
+        borderRadius: radius.md, backgroundColor: colors.background,
+        paddingHorizontal: spacing.md,
+    },
+    inputIcon: { marginRight: spacing.sm },
+    input: { flex: 1, height: 50, fontSize: 15, color: colors.text },
+    eyeBtn: { padding: spacing.xs },
+    btnPrimary: {
+        height: 52, borderRadius: radius.full, backgroundColor: colors.primary,
+        alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm, ...shadow.primary,
+    },
+    btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+})

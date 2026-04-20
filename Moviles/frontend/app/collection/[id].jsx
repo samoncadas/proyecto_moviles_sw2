@@ -1,13 +1,11 @@
 import { useState, useEffect } from 'react'
-import {
-    View, Text, FlatList, TouchableOpacity, Alert,
-    ActivityIndicator, ScrollView,
-} from 'react-native'
+import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, StyleSheet } from 'react-native'
 import { useRouter, useLocalSearchParams } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { getCollection, deleteCollection, removeSongFromCollection } from '../../services/collections'
 import { getSong } from '../../services/songs'
 import SongCard from '../../components/SongCard'
+import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 export default function CollectionDetail() {
     const { id } = useLocalSearchParams()
@@ -16,9 +14,7 @@ export default function CollectionDetail() {
     const [songs, setSongs] = useState([])
     const [loading, setLoading] = useState(true)
 
-    useEffect(() => {
-        loadCollection()
-    }, [id])
+    useEffect(() => { loadCollection() }, [id])
 
     const loadCollection = async () => {
         try {
@@ -26,81 +22,38 @@ export default function CollectionDetail() {
             const col = res.data.collection || res.data
             setCollection(col)
             if (col.songs?.length > 0) {
-                const details = await Promise.all(
-                    col.songs.map((s) =>
-                        getSong(s.id_song)
-                            .then((r) => r.data)
-                            .catch(() => null)
-                    )
-                )
+                const details = await Promise.all(col.songs.map((s) => getSong(s.id_song).then((r) => r.data).catch(() => null)))
                 setSongs(details.filter(Boolean))
             }
-        } catch {
-            Alert.alert('Error', 'No se pudo cargar la colección')
-            router.back()
-        } finally {
-            setLoading(false)
-        }
+        } catch { Alert.alert('Error', 'No se pudo cargar'); router.back() }
+        finally { setLoading(false) }
     }
 
     const handleRemoveSong = (songId) => {
-        Alert.alert('Quitar canción', '¿Quitar esta canción de la colección?', [
+        Alert.alert('Quitar canción', '¿Quitar de esta colección?', [
             { text: 'Cancelar', style: 'cancel' },
-            {
-                text: 'Quitar',
-                style: 'destructive',
-                onPress: async () => {
-                    try {
-                        await removeSongFromCollection(id, songId)
-                        setSongs((prev) => prev.filter((s) => s.id !== songId))
-                    } catch {
-                        Alert.alert('Error', 'No se pudo quitar la canción')
-                    }
-                },
-            },
+            { text: 'Quitar', style: 'destructive', onPress: async () => { try { await removeSongFromCollection(id, songId); setSongs((p) => p.filter((s) => s.id !== songId)) } catch { Alert.alert('Error', 'No se pudo quitar') } } },
         ])
     }
 
     const handleDelete = () => {
         Alert.alert('Eliminar colección', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
-            {
-                text: 'Eliminar',
-                style: 'destructive',
-                onPress: async () => {
-                    try {
-                        await deleteCollection(id)
-                        router.back()
-                    } catch {
-                        Alert.alert('Error', 'No se pudo eliminar la colección')
-                    }
-                },
-            },
+            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteCollection(id); router.back() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
         ])
     }
 
-    if (loading) {
-        return (
-            <View className="flex-1 items-center justify-center bg-white">
-                <ActivityIndicator size="large" color="#534AB7" />
-            </View>
-        )
-    }
+    if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
 
     return (
-        <View className="flex-1 bg-white">
-            <View className="flex-row items-center px-4 pt-14 pb-4 border-b border-gray-100">
-                <TouchableOpacity onPress={() => router.back()} className="mr-3">
-                    <Ionicons name="arrow-back" size={24} color="#111827" />
+        <View style={styles.container}>
+            <View style={styles.header}>
+                <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+                    <Ionicons name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
-                <Text
-                    className="flex-1 text-lg font-semibold text-gray-900"
-                    numberOfLines={1}
-                >
-                    {collection?.name}
-                </Text>
-                <TouchableOpacity onPress={handleDelete}>
-                    <Ionicons name="trash-outline" size={22} color="#EF4444" />
+                <Text style={styles.title} numberOfLines={1}>{collection?.name}</Text>
+                <TouchableOpacity style={styles.backBtn} onPress={handleDelete}>
+                    <Ionicons name="trash-outline" size={22} color={colors.error} />
                 </TouchableOpacity>
             </View>
 
@@ -108,32 +61,39 @@ export default function CollectionDetail() {
                 data={songs}
                 keyExtractor={(item) => String(item.id)}
                 renderItem={({ item }) => (
-                    <View className="flex-row items-center px-4">
-                        <View className="flex-1">
-                            <SongCard
-                                song={item}
-                                onPress={() => router.push(`/song/${item.id}`)}
-                            />
+                    <View style={styles.songRow}>
+                        <View style={{ flex: 1 }}>
+                            <SongCard song={item} onPress={() => router.push(`/song/${item.id}`)} />
                         </View>
-                        <TouchableOpacity
-                            className="ml-2 p-2"
-                            onPress={() => handleRemoveSong(item.id)}
-                        >
-                            <Ionicons name="remove-circle-outline" size={22} color="#EF4444" />
+                        <TouchableOpacity style={styles.removeBtn} onPress={() => handleRemoveSong(item.id)}>
+                            <Ionicons name="remove-circle" size={24} color={colors.error} />
                         </TouchableOpacity>
                     </View>
                 )}
-                contentContainerStyle={{ paddingVertical: 16, gap: 12 }}
+                contentContainerStyle={styles.list}
+                ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
                 ListEmptyComponent={
-                    <View className="items-center py-20">
-                        <Ionicons name="musical-notes-outline" size={48} color="#D1D5DB" />
-                        <Text className="text-gray-400 mt-3">Esta colección está vacía</Text>
-                        <Text className="text-xs text-gray-400 mt-1">
-                            Agrega canciones desde el detalle de cada canción
-                        </Text>
+                    <View style={styles.empty}>
+                        <Ionicons name="musical-notes-outline" size={56} color={colors.border} />
+                        <Text style={styles.emptyTitle}>Colección vacía</Text>
+                        <Text style={styles.emptyText}>Agrega canciones desde el detalle de cada canción</Text>
                     </View>
                 }
             />
         </View>
     )
 }
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+    header: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, paddingTop: 52, paddingBottom: spacing.md, paddingHorizontal: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm },
+    backBtn: { padding: spacing.xs },
+    title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
+    list: { padding: spacing.md, paddingBottom: 40 },
+    songRow: { flexDirection: 'row', alignItems: 'center' },
+    removeBtn: { padding: spacing.sm },
+    empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
+    emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
+    emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+})

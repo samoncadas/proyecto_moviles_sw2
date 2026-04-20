@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from 'react'
 import {
     View, Text, FlatList, TouchableOpacity, Alert,
-    ActivityIndicator, Modal, TextInput, RefreshControl,
+    ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet,
 } from 'react-native'
 import { useRouter } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { getGroups, createGroup } from '../../services/groups'
 import GroupCard from '../../components/GroupCard'
+import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 export default function Groups() {
     const [groups, setGroups] = useState([])
@@ -29,18 +30,14 @@ export default function Groups() {
         }
     }, [])
 
-    useEffect(() => {
-        fetchGroups()
-    }, [])
+    useEffect(() => { fetchGroups() }, [])
 
     const handleCreate = async () => {
         if (!newName.trim()) return
         setCreating(true)
         try {
             await createGroup(newName.trim())
-            setNewName('')
-            setShowCreate(false)
-            fetchGroups()
+            setNewName(''); setShowCreate(false); fetchGroups()
         } catch {
             Alert.alert('Error', 'No se pudo crear el grupo')
         } finally {
@@ -49,78 +46,54 @@ export default function Groups() {
     }
 
     return (
-        <View className="flex-1 bg-white">
-            <View className="px-4 pt-14 pb-4 bg-white">
-                <Text className="text-2xl font-semibold text-gray-900">Grupos</Text>
+        <View style={styles.container}>
+            <View style={styles.header}>
+                <Text style={styles.title}>Grupos</Text>
             </View>
 
             {loading ? (
-                <View className="flex-1 items-center justify-center">
-                    <ActivityIndicator size="large" color="#534AB7" />
-                </View>
+                <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
             ) : (
                 <FlatList
                     data={groups}
                     keyExtractor={(item) => String(item.id)}
                     renderItem={({ item }) => (
-                        <GroupCard
-                            group={item}
-                            onPress={() => router.push(`/group/${item.id}`)}
-                        />
+                        <GroupCard group={item} onPress={() => router.push(`/group/${item.id}`)} />
                     )}
-                    contentContainerStyle={{ padding: 16, gap: 12 }}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={refreshing}
-                            onRefresh={() => { setRefreshing(true); fetchGroups() }}
-                            colors={['#534AB7']}
-                        />
-                    }
+                    contentContainerStyle={styles.list}
+                    ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+                    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchGroups() }} colors={[colors.primary]} />}
                     ListEmptyComponent={
-                        <View className="items-center py-20">
-                            <Ionicons name="people-outline" size={48} color="#D1D5DB" />
-                            <Text className="text-gray-400 mt-3">No perteneces a ningún grupo</Text>
+                        <View style={styles.empty}>
+                            <Ionicons name="people-outline" size={56} color={colors.border} />
+                            <Text style={styles.emptyTitle}>Sin grupos</Text>
+                            <Text style={styles.emptyText}>Crea un grupo para colaborar con otros músicos</Text>
                         </View>
                     }
                 />
             )}
 
-            <TouchableOpacity
-                className="absolute bottom-6 right-6 w-14 h-14 rounded-full bg-primary items-center justify-center"
-                style={{ shadowColor: '#534AB7', shadowOpacity: 0.4, shadowRadius: 8, elevation: 6 }}
-                onPress={() => setShowCreate(true)}
-            >
-                <Ionicons name="add" size={28} color="#fff" />
+            <TouchableOpacity style={styles.fab} onPress={() => setShowCreate(true)} activeOpacity={0.85}>
+                <Ionicons name="add" size={28} color={colors.white} />
             </TouchableOpacity>
 
             <Modal visible={showCreate} transparent animationType="slide">
-                <View className="flex-1 justify-end bg-black/50">
-                    <View className="bg-white rounded-t-2xl p-6">
-                        <Text className="text-lg font-semibold text-gray-900 mb-4">
-                            Nuevo grupo
-                        </Text>
+                <View style={styles.overlay}>
+                    <View style={styles.sheet}>
+                        <Text style={styles.sheetTitle}>Nuevo grupo</Text>
                         <TextInput
-                            className="border border-gray-300 rounded-lg px-4 py-3 text-sm text-gray-900 mb-4"
+                            style={styles.sheetInput}
                             placeholder="Nombre del grupo"
+                            placeholderTextColor={colors.textMuted}
                             value={newName}
                             onChangeText={setNewName}
                             autoFocus
                         />
-                        <TouchableOpacity
-                            className="bg-primary rounded-full py-3 items-center"
-                            onPress={handleCreate}
-                            disabled={creating}
-                        >
-                            {creating
-                                ? <ActivityIndicator color="#fff" />
-                                : <Text className="text-white font-medium">Crear</Text>
-                            }
+                        <TouchableOpacity style={styles.btnPrimary} onPress={handleCreate} disabled={creating} activeOpacity={0.85}>
+                            {creating ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Crear</Text>}
                         </TouchableOpacity>
-                        <TouchableOpacity
-                            className="mt-3 py-3 items-center"
-                            onPress={() => { setShowCreate(false); setNewName('') }}
-                        >
-                            <Text className="text-gray-500">Cancelar</Text>
+                        <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowCreate(false); setNewName('') }}>
+                            <Text style={styles.btnCancelText}>Cancelar</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -128,3 +101,30 @@ export default function Groups() {
         </View>
     )
 }
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    header: { backgroundColor: colors.white, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
+    title: { fontSize: 26, fontWeight: '700', color: colors.text },
+    list: { padding: spacing.md, paddingBottom: 90 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
+    emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
+    emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+    fab: {
+        position: 'absolute', bottom: 24, right: 20,
+        width: 56, height: 56, borderRadius: radius.full,
+        backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', ...shadow.primary,
+    },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+    sheet: { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
+    sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+    sheetInput: {
+        height: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md,
+        paddingHorizontal: spacing.md, fontSize: 15, color: colors.text, backgroundColor: colors.background,
+    },
+    btnPrimary: { height: 52, borderRadius: radius.full, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', ...shadow.primary },
+    btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
+    btnCancelText: { fontSize: 15, color: colors.textSecondary },
+})
