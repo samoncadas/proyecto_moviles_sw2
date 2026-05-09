@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { View, Text, TextInput, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Modal, FlatList, StyleSheet } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { createSong, getAuthors, createAuthor } from '../../services/songs'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
@@ -8,7 +8,7 @@ import { colors, spacing, radius, shadow } from '../../styles/theme'
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
 export default function CreateSong() {
-    const router = useRouter()
+    const navigation = useNavigation()
     const [name, setName] = useState('')
     const [lyric, setLyric] = useState('')
     const [tone, setTone] = useState('C')
@@ -42,7 +42,7 @@ export default function CreateSong() {
         setLoading(true)
         try {
             await createSong({ name: name.trim(), lyric: lyric.trim(), tone, author_ids: selectedAuthors.map((a) => a.id) })
-            router.back()
+            navigation.goBack()
         } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al crear') }
         finally { setLoading(false) }
     }
@@ -50,7 +50,7 @@ export default function CreateSong() {
     return (
         <View style={styles.container}>
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
                     <Ionicons name="close" size={24} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>Nueva canción</Text>

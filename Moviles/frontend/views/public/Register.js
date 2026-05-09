@@ -4,7 +4,7 @@ import {
     KeyboardAvoidingView, Platform, ActivityIndicator,
     StyleSheet, ScrollView,
 } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { register, login } from '../../services/auth'
 import { useAuth } from '../../store/authStore'
@@ -17,7 +17,7 @@ export default function Register() {
     const [showPassword, setShowPassword] = useState(false)
     const [loading, setLoading] = useState(false)
     const { singIn } = useAuth()
-    const router = useRouter()
+    const navigation = useNavigation()
 
     const handleRegister = async () => {
         if (!name || !email || !password) {
@@ -33,7 +33,7 @@ export default function Register() {
             await register(name, email, password)
             const data = await login(email, password)
             singIn(data.user, data.token)
-            router.replace('/(tabs)')
+            navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] })
         } catch (error) {
             const errors = error.response?.data?.errors
             const message = errors ? Object.values(errors).flat().join('\n') : 'Error al registrarse'
@@ -46,7 +46,7 @@ export default function Register() {
     return (
         <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
             <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-                <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                     <Ionicons name="arrow-back" size={20} color={colors.primary} />
                     <Text style={styles.backText}>Volver</Text>
                 </TouchableOpacity>

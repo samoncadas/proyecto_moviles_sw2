@@ -1,15 +1,16 @@
 import { useState, useEffect } from 'react'
 import { View, Text, TextInput, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Modal, FlatList, StyleSheet } from 'react-native'
-import { useRouter, useLocalSearchParams } from 'expo-router'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { getSong, updateSong, getAuthors, createAuthor } from '../../../services/songs'
-import { colors, spacing, radius, shadow } from '../../../styles/theme'
+import { getSong, updateSong, getAuthors, createAuthor } from '../../services/songs'
+import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
 export default function EditSong() {
-    const { id } = useLocalSearchParams()
-    const router = useRouter()
+    const route = useRoute()
+    const { id } = route.params
+    const navigation = useNavigation()
     const [name, setName] = useState('')
     const [lyric, setLyric] = useState('')
     const [tone, setTone] = useState('C')
@@ -24,7 +25,7 @@ export default function EditSong() {
     useEffect(() => {
         Promise.all([getSong(id), getAuthors()])
             .then(([s, a]) => { const sg = s.data; setName(sg.name); setLyric(sg.lyric); setTone(sg.tone); setSelectedAuthors(sg.authors || []); setAuthors(a.data) })
-            .catch(() => { Alert.alert('Error', 'No se pudo cargar'); router.back() })
+            .catch(() => { Alert.alert('Error', 'No se pudo cargar'); navigation.goBack() })
             .finally(() => setLoading(false))
     }, [id])
 
@@ -49,7 +50,7 @@ export default function EditSong() {
         setSaving(true)
         try {
             await updateSong(id, { name: name.trim(), lyric: lyric.trim(), tone, author_ids: selectedAuthors.map((a) => a.id) })
-            router.back()
+            navigation.goBack()
         } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al guardar') }
         finally { setSaving(false) }
     }
@@ -59,7 +60,7 @@ export default function EditSong() {
     return (
         <View style={styles.container}>
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.iconBtn}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
                     <Ionicons name="close" size={24} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>Editar canción</Text>

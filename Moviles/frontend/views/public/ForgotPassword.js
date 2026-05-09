@@ -4,7 +4,7 @@ import {
     Alert, KeyboardAvoidingView, Platform,
     ActivityIndicator, StyleSheet,
 } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { forgotPassword } from '../../services/auth'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
@@ -13,7 +13,7 @@ export default function ForgotPassword() {
     const [email, setEmail] = useState('')
     const [loading, setLoading] = useState(false)
     const [sent, setSent] = useState(false)
-    const router = useRouter()
+    const navigation = useNavigation()
 
     const handleSend = async () => {
         if (!email) { Alert.alert('Error', 'Por favor ingresa tu correo'); return }
@@ -38,7 +38,7 @@ export default function ForgotPassword() {
                 <Text style={styles.successText}>
                     Revisa tu bandeja de entrada y sigue las instrucciones para restablecer tu contraseña.
                 </Text>
-                <TouchableOpacity style={styles.btnPrimary} onPress={() => router.replace('/(auth)/login')}>
+                <TouchableOpacity style={styles.btnPrimary} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Login' }] })}>
                     <Text style={styles.btnPrimaryText}>Volver al inicio de sesión</Text>
                 </TouchableOpacity>
             </View>
@@ -48,7 +48,7 @@ export default function ForgotPassword() {
     return (
         <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
             <View style={styles.inner}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                     <Ionicons name="arrow-back" size={20} color={colors.primary} />
                     <Text style={styles.backText}>Volver</Text>
                 </TouchableOpacity>

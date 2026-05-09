@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, TextInput, StyleSheet } from 'react-native'
-import { useRouter, useLocalSearchParams } from 'expo-router'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getGroup, deleteGroup, addMember, removeMember } from '../../services/groups'
 import { useAuth } from '../../store/authStore'
@@ -15,8 +15,9 @@ const PERM_STYLES = {
 }
 
 export default function GroupDetail() {
-    const { id } = useLocalSearchParams()
-    const router = useRouter()
+    const route = useRoute()
+    const { id } = route.params
+    const navigation = useNavigation()
     const { user } = useAuth()
     const [group, setGroup] = useState(null)
     const [loading, setLoading] = useState(true)
@@ -34,7 +35,7 @@ export default function GroupDetail() {
             const g = res.data.group || res.data
             setGroup(g)
             setMyPermission(g.members?.find((m) => m.id_user === user?.id)?.permission)
-        } catch { Alert.alert('Error', 'No se pudo cargar'); router.back() }
+        } catch { Alert.alert('Error', 'No se pudo cargar'); navigation.goBack() }
         finally { setLoading(false) }
     }
 
@@ -58,7 +59,7 @@ export default function GroupDetail() {
     const handleDelete = () => {
         Alert.alert('Eliminar grupo', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteGroup(id); router.back() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
+            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteGroup(id); navigation.goBack() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
         ])
     }
 
@@ -69,7 +70,7 @@ export default function GroupDetail() {
     return (
         <View style={styles.container}>
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                     <Ionicons name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={styles.title} numberOfLines={1}>{group?.name}</Text>

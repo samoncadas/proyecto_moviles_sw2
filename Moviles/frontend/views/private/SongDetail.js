@@ -3,7 +3,7 @@ import {
     View, Text, ScrollView, TouchableOpacity, Alert,
     ActivityIndicator, Modal, StyleSheet,
 } from 'react-native'
-import { useRouter, useLocalSearchParams } from 'expo-router'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getSong, deleteSong } from '../../services/songs'
 import { transpose, getNotes } from '../../services/transpose'
@@ -13,9 +13,10 @@ import { useAuth } from '../../store/authStore'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 export default function SongDetail() {
-    const { id } = useLocalSearchParams()
+    const route = useRoute()
+    const { id } = route.params
     const { user } = useAuth()
-    const router = useRouter()
+    const navigation = useNavigation()
     const [song, setSong] = useState(null)
     const [loading, setLoading] = useState(true)
     const [transposedLyric, setTransposedLyric] = useState(null)
@@ -32,7 +33,7 @@ export default function SongDetail() {
         try {
             const res = await getSong(id)
             setSong(res.data); setCurrentTone(res.data.tone)
-        } catch { Alert.alert('Error', 'No se pudo cargar la canción'); router.back() }
+        } catch { Alert.alert('Error', 'No se pudo cargar la canción'); navigation.goBack() }
         finally { setLoading(false) }
     }
 
@@ -53,7 +54,7 @@ export default function SongDetail() {
     const handleDelete = () => {
         Alert.alert('Eliminar', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteSong(id); router.back() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
+            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteSong(id); navigation.goBack() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
         ])
     }
 
@@ -73,9 +74,8 @@ export default function SongDetail() {
 
     return (
         <View style={styles.container}>
-            {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                     <Ionicons name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
                 <View style={styles.headerInfo}>
@@ -89,7 +89,7 @@ export default function SongDetail() {
                         <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
                     </TouchableOpacity>
                     {isOwner && <>
-                        <TouchableOpacity style={styles.iconBtn} onPress={() => router.push(`/song/edit/${id}`)}>
+                        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('EditSong', { id })}>
                             <Ionicons name="pencil-outline" size={22} color={colors.primary} />
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.iconBtn} onPress={handleDelete}>
@@ -99,7 +99,6 @@ export default function SongDetail() {
                 </View>
             </View>
 
-            {/* Transpose bar */}
             <TouchableOpacity style={styles.transposeBar} onPress={() => setShowTranspose(!showTranspose)} activeOpacity={0.8}>
                 <View style={styles.toneChip}>
                     <Ionicons name="musical-note" size={14} color={colors.primary} />
@@ -109,7 +108,6 @@ export default function SongDetail() {
                 <Ionicons name={showTranspose ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
             </TouchableOpacity>
 
-            {/* Note picker */}
             {showTranspose && (
                 <View style={styles.notePicker}>
                     {transposing ? <ActivityIndicator color={colors.primary} /> : (
@@ -126,12 +124,10 @@ export default function SongDetail() {
                 </View>
             )}
 
-            {/* Lyrics */}
             <ScrollView style={styles.lyricsScroll} contentContainerStyle={styles.lyricsContent}>
                 <ChordProViewer lyrics={transposedLyric || song?.lyric} />
             </ScrollView>
 
-            {/* Add to collection modal */}
             <Modal visible={showAddToCollection} transparent animationType="slide">
                 <View style={styles.overlay}>
                     <View style={styles.sheet}>

@@ -3,7 +3,7 @@ import {
     View, Text, FlatList, TouchableOpacity, Alert,
     ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet,
 } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getGroups, createGroup } from '../../services/groups'
 import GroupCard from '../../components/GroupCard'
@@ -16,7 +16,7 @@ export default function Groups() {
     const [showCreate, setShowCreate] = useState(false)
     const [newName, setNewName] = useState('')
     const [creating, setCreating] = useState(false)
-    const router = useRouter()
+    const navigation = useNavigation()
 
     const fetchGroups = useCallback(async () => {
         try {
@@ -58,7 +58,7 @@ export default function Groups() {
                     data={groups}
                     keyExtractor={(item) => String(item.id)}
                     renderItem={({ item }) => (
-                        <GroupCard group={item} onPress={() => router.push(`/group/${item.id}`)} />
+                        <GroupCard group={item} onPress={() => navigation.navigate('GroupDetail', { id: item.id })} />
                     )}
                     contentContainerStyle={styles.list}
                     ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}

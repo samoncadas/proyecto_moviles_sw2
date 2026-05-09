@@ -1,13 +1,13 @@
 import { View, Text, TouchableOpacity, Alert, StyleSheet } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { useRouter } from 'expo-router'
+import { useNavigation } from '@react-navigation/native'
 import { useAuth } from '../../store/authStore'
 import { logout } from '../../services/auth'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 export default function Profile() {
     const { user, singOut } = useAuth()
-    const router = useRouter()
+    const navigation = useNavigation()
 
     const handleLogout = () => {
         Alert.alert('Cerrar sesión', '¿Estás seguro?', [
@@ -17,7 +17,7 @@ export default function Profile() {
                 onPress: async () => {
                     try { await logout() } catch {}
                     singOut()
-                    router.replace('/(auth)/login')
+                    navigation.reset({ index: 0, routes: [{ name: 'Login' }] })
                 },
             },
         ])
@@ -31,7 +31,6 @@ export default function Profile() {
                 <Text style={styles.title}>Perfil</Text>
             </View>
 
-            {/* Avatar card */}
             <View style={styles.avatarCard}>
                 <View style={styles.avatarCircle}>
                     <Text style={styles.avatarInitial}>{initial}</Text>
@@ -45,7 +44,6 @@ export default function Profile() {
                 )}
             </View>
 
-            {/* Actions */}
             <View style={styles.actionsCard}>
                 <TouchableOpacity style={styles.actionRow} onPress={handleLogout} activeOpacity={0.7}>
                     <View style={styles.actionIconRed}>

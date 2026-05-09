@@ -3,7 +3,7 @@ import {
     View, Text, FlatList, TouchableOpacity, Alert,
     ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet,
 } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getCollections, createCollection } from '../../services/collections'
 import CollectionCard from '../../components/CollectionCard'
@@ -16,7 +16,7 @@ export default function Collections() {
     const [showCreate, setShowCreate] = useState(false)
     const [newName, setNewName] = useState('')
     const [creating, setCreating] = useState(false)
-    const router = useRouter()
+    const navigation = useNavigation()
 
     const fetchCollections = useCallback(async () => {
         try {
@@ -58,7 +58,7 @@ export default function Collections() {
                     data={collections}
                     keyExtractor={(item) => String(item._id || item.id)}
                     renderItem={({ item }) => (
-                        <CollectionCard collection={item} onPress={() => router.push(`/collection/${item._id || item.id}`)} />
+                        <CollectionCard collection={item} onPress={() => navigation.navigate('CollectionDetail', { id: item._id || item.id })} />
                     )}
                     contentContainerStyle={styles.list}
                     ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}

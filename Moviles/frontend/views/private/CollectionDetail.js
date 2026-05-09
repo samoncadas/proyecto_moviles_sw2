@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, StyleSheet } from 'react-native'
-import { useRouter, useLocalSearchParams } from 'expo-router'
+import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getCollection, deleteCollection, removeSongFromCollection } from '../../services/collections'
 import { getSong } from '../../services/songs'
@@ -8,8 +8,9 @@ import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 export default function CollectionDetail() {
-    const { id } = useLocalSearchParams()
-    const router = useRouter()
+    const route = useRoute()
+    const { id } = route.params
+    const navigation = useNavigation()
     const [collection, setCollection] = useState(null)
     const [songs, setSongs] = useState([])
     const [loading, setLoading] = useState(true)
@@ -25,7 +26,7 @@ export default function CollectionDetail() {
                 const details = await Promise.all(col.songs.map((s) => getSong(s.id_song).then((r) => r.data).catch(() => null)))
                 setSongs(details.filter(Boolean))
             }
-        } catch { Alert.alert('Error', 'No se pudo cargar'); router.back() }
+        } catch { Alert.alert('Error', 'No se pudo cargar'); navigation.goBack() }
         finally { setLoading(false) }
     }
 
@@ -39,7 +40,7 @@ export default function CollectionDetail() {
     const handleDelete = () => {
         Alert.alert('Eliminar colección', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteCollection(id); router.back() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
+            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteCollection(id); navigation.goBack() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
         ])
     }
 
@@ -48,7 +49,7 @@ export default function CollectionDetail() {
     return (
         <View style={styles.container}>
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
                     <Ionicons name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={styles.title} numberOfLines={1}>{collection?.name}</Text>
@@ -63,7 +64,7 @@ export default function CollectionDetail() {
                 renderItem={({ item }) => (
                     <View style={styles.songRow}>
                         <View style={{ flex: 1 }}>
-                            <SongCard song={item} onPress={() => router.push(`/song/${item.id}`)} />
+                            <SongCard song={item} onPress={() => navigation.navigate('SongDetail', { id: item.id })} />
                         </View>
                         <TouchableOpacity style={styles.removeBtn} onPress={() => handleRemoveSong(item.id)}>
                             <Ionicons name="remove-circle" size={24} color={colors.error} />

@@ -3,7 +3,7 @@ import {
     View, Text, FlatList, TouchableOpacity, TextInput,
     ActivityIndicator, Alert, RefreshControl, StyleSheet,
 } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getSongs } from '../../services/songs'
 import SongCard from '../../components/SongCard'
@@ -14,7 +14,7 @@ export default function Home() {
     const [search, setSearch] = useState('')
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
-    const router = useRouter()
+    const navigation = useNavigation()
 
     const fetchSongs = useCallback(async (query = '') => {
         try {
@@ -62,7 +62,7 @@ export default function Home() {
                     data={songs}
                     keyExtractor={(item) => String(item.id)}
                     renderItem={({ item }) => (
-                        <SongCard song={item} onPress={() => router.push(`/song/${item.id}`)} />
+                        <SongCard song={item} onPress={() => navigation.navigate('SongDetail', { id: item.id })} />
                     )}
                     contentContainerStyle={styles.list}
                     ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
@@ -79,7 +79,7 @@ export default function Home() {
                 />
             )}
 
-            <TouchableOpacity style={styles.fab} onPress={() => router.push('/song/create')} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.fab} onPress={() => navigation.navigate('CreateSong')} activeOpacity={0.85}>
                 <Ionicons name="add" size={28} color={colors.white} />
             </TouchableOpacity>
         </View>

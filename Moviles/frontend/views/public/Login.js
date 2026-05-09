@@ -4,7 +4,7 @@ import {
     Alert, KeyboardAvoidingView, Platform,
     ActivityIndicator, StyleSheet, ScrollView,
 } from 'react-native'
-import { useRouter } from 'expo-router'
+import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { login } from '../../services/auth'
 import { useAuth } from '../../store/authStore'
@@ -16,7 +16,7 @@ export default function Login() {
     const [showPassword, setShowPassword] = useState(false)
     const [loading, setLoading] = useState(false)
     const { singIn } = useAuth()
-    const router = useRouter()
+    const navigation = useNavigation()
 
     const handleLogin = async () => {
         if (!email || !password) {
@@ -27,7 +27,7 @@ export default function Login() {
         try {
             const data = await login(email, password)
             singIn(data.user, data.token)
-            router.replace('/(tabs)')
+            navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] })
         } catch (error) {
             Alert.alert('Error', error.response?.data?.message || 'Credenciales incorrectas')
         } finally {
@@ -41,16 +41,14 @@ export default function Login() {
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
             <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-                {/* Logo */}
                 <View style={styles.logoContainer}>
                     <View style={styles.logoCircle}>
                         <Ionicons name="musical-notes" size={36} color={colors.white} />
                     </View>
                     <Text style={styles.appName}>ChordLyrics</Text>
-                    <Text style={styles.appTagline}>Toca. Canta. Compone.</Text>
+                    <Text style={styles.appTagline}>Crea. Comparte. Toca.</Text>
                 </View>
 
-                {/* Form */}
                 <View style={styles.form}>
                     <View style={styles.field}>
                         <Text style={styles.label}>Correo electrónico</Text>
@@ -84,7 +82,7 @@ export default function Login() {
                                 <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
                             </TouchableOpacity>
                         </View>
-                        <TouchableOpacity onPress={() => router.push('/(auth)/forgot-password')} style={styles.forgotBtn}>
+                        <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')} style={styles.forgotBtn}>
                             <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
                         </TouchableOpacity>
                     </View>
@@ -102,7 +100,7 @@ export default function Login() {
                         <View style={styles.dividerLine} />
                     </View>
 
-                    <TouchableOpacity style={styles.btnOutline} onPress={() => router.push('/(auth)/register')} activeOpacity={0.85}>
+                    <TouchableOpacity style={styles.btnOutline} onPress={() => navigation.navigate('Register')} activeOpacity={0.85}>
                         <Text style={styles.btnOutlineText}>Crear cuenta nueva</Text>
                     </TouchableOpacity>
                 </View>
