@@ -5,14 +5,14 @@ services:
     container_name: chordlyrics_mysql
     restart: always
     environment:
-      MYSL_ROOT_PASSWORD: root1234
+      MYSQL_ROOT_PASSWORD: root1234
       MYSQL_DATABASE: auth_db
       MYSQL_USER: chordlyrics
       MYSQL_PASSWORD: chord1234
     ports:
       - "3306:3306"
     volumes:
-      - mysql_data:var/lib/mysql
+      - mysql_data:/var/lib/mysql
     networks:
       - chordlyrics_network
     healthcheck:
@@ -31,8 +31,8 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:var/lib/postgresql/data
-      - init-postgres.sql:/docker-entrypoint-initdb.d/init.sql
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-postgres.sql:/docker-entrypoint-initdb.d/init.sql
     networks:
       - chordlyrics_network
     healthcheck:
@@ -59,7 +59,7 @@ services:
 
 
 #MICROSERVICIOS
-  AuthService:
+  auth-service:
     build:
       context: ./AuthService
     container_name: chordlyrics_auth
@@ -90,7 +90,7 @@ services:
     networks:
       - chordlyrics_network
   
-  SongService:
+  song-service:
     build:
       context: ./SongService
     container_name: chordlyrics_songs
@@ -108,7 +108,7 @@ services:
     networks:
       - chordlyrics_network
   
-  GroupService:
+  group-service:
     build:
       context: ./GroupService
     container_name: chordlyrics_groups
@@ -119,14 +119,14 @@ services:
       DEBUG: "False"
       SECRET_KEY: ${DJANGO_SECRET_KEY}
       DATABASE_URL: postgresql://chordlyrics:chord1234@postgres:5432/groups_db
-      AUTH_SERVICE_URL: http://AuthService:8000
+      AUTH_SERVICE_URL: http://auth-service:8000
     depends_on:
       postgres:
-        condition:service_healthy
-    networks:
+        condition: service_healthy
+    networks: 
       - chordlyrics_network
   
-  CollectionService:
+  collection-service:
     build:
       context: ./CollectionService
     container_name: chordlyrics_collections
@@ -145,7 +145,7 @@ services:
     
   transpose-service:
     build:
-      context: ./transpose-service
+      context: ./TransposeService
     container_name: chordlyrics_transpose
     restart: always
     ports:
@@ -155,7 +155,7 @@ services:
       AUTH_SERVICE_URL: http://auth-service:8000
       FIREBASE_DATABASE_URL: ${FIREBASE_DATABASE_URL}
     volumes:
-      - ./transpose-service/firebase-credentials.json:/app/firebase-credentials.json
+      - ./TransposeService/firebase-credentials.json:/app/firebase-credentials.json
     networks:
       - chordlyrics_network
 
