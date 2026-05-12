@@ -1,0 +1,4 @@
+CREATE DATABASE songs_db;
+CREATE DATABASE groups_db;
+GRANT ALL PRIVILEGES ON DATABASE songs_db TO chordlyrics;
+GRANT ALL PRIVILEGES ON DATABASE groups_db TO chordlyrics;

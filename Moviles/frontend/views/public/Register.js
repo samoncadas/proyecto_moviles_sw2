@@ -1,0 +1,145 @@
+import { useState } from 'react'
+import {
+    View, Text, TextInput, TouchableOpacity, Alert,
+    KeyboardAvoidingView, Platform, ActivityIndicator,
+    StyleSheet, ScrollView,
+} from 'react-native'
+import { useNavigation } from '@react-navigation/native'
+import { Ionicons } from '@expo/vector-icons'
+import { register, login } from '../../services/auth'
+import { useAuth } from '../../store/authStore'
+import { colors, spacing, radius, shadow } from '../../styles/theme'
+
+export default function Register() {
+    const [name, setName] = useState('')
+    const [email, setEmail] = useState('')
+    const [password, setPassword] = useState('')
+    const [showPassword, setShowPassword] = useState(false)
+    const [loading, setLoading] = useState(false)
+    const { singIn } = useAuth()
+    const navigation = useNavigation()
+
+    const handleRegister = async () => {
+        if (!name || !email || !password) {
+            Alert.alert('Error', 'Por favor completa todos los campos')
+            return
+        }
+        if (password.length < 8) {
+            Alert.alert('Error', 'La contraseña debe tener al menos 8 caracteres')
+            return
+        }
+        setLoading(true)
+        try {
+            await register(name, email, password)
+            const data = await login(email, password)
+            singIn(data.user, data.token)
+            navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] })
+        } catch (error) {
+            const errors = error.response?.data?.errors
+            const message = errors ? Object.values(errors).flat().join('\n') : 'Error al registrarse'
+            Alert.alert('Error', message)
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    return (
+        <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+            <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+                    <Ionicons name="arrow-back" size={20} color={colors.primary} />
+                    <Text style={styles.backText}>Volver</Text>
+                </TouchableOpacity>
+
+                <View style={styles.header}>
+                    <Text style={styles.title}>Crear cuenta</Text>
+                    <Text style={styles.subtitle}>Únete a la comunidad de músicos</Text>
+                </View>
+
+                <View style={styles.form}>
+                    <View style={styles.field}>
+                        <Text style={styles.label}>Nombre</Text>
+                        <View style={styles.inputWrapper}>
+                            <Ionicons name="person-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+                            <TextInput
+                                style={styles.input}
+                                placeholder="Tu nombre"
+                                placeholderTextColor={colors.textMuted}
+                                value={name}
+                                onChangeText={setName}
+                            />
+                        </View>
+                    </View>
+
+                    <View style={styles.field}>
+                        <Text style={styles.label}>Correo electrónico</Text>
+                        <View style={styles.inputWrapper}>
+                            <Ionicons name="mail-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+                            <TextInput
+                                style={styles.input}
+                                placeholder="correo@ejemplo.com"
+                                placeholderTextColor={colors.textMuted}
+                                keyboardType="email-address"
+                                autoCapitalize="none"
+                                value={email}
+                                onChangeText={setEmail}
+                            />
+                        </View>
+                    </View>
+
+                    <View style={styles.field}>
+                        <Text style={styles.label}>Contraseña</Text>
+                        <View style={styles.inputWrapper}>
+                            <Ionicons name="lock-closed-outline" size={18} color={colors.textMuted} style={styles.inputIcon} />
+                            <TextInput
+                                style={styles.input}
+                                placeholder="Mínimo 8 caracteres"
+                                placeholderTextColor={colors.textMuted}
+                                secureTextEntry={!showPassword}
+                                value={password}
+                                onChangeText={setPassword}
+                            />
+                            <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeBtn}>
+                                <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.textMuted} />
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    <TouchableOpacity style={styles.btnPrimary} onPress={handleRegister} disabled={loading} activeOpacity={0.85}>
+                        {loading
+                            ? <ActivityIndicator color={colors.white} />
+                            : <Text style={styles.btnPrimaryText}>Crear cuenta</Text>
+                        }
+                    </TouchableOpacity>
+                </View>
+            </ScrollView>
+        </KeyboardAvoidingView>
+    )
+}
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.white },
+    scroll: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xxl, paddingBottom: spacing.xl },
+    backBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xl },
+    backText: { color: colors.primary, fontSize: 15, fontWeight: '500' },
+    header: { marginBottom: spacing.xl },
+    title: { fontSize: 28, fontWeight: '700', color: colors.text, letterSpacing: -0.5 },
+    subtitle: { fontSize: 14, color: colors.textSecondary, marginTop: 4 },
+    form: { gap: spacing.md },
+    field: { gap: spacing.xs },
+    label: { fontSize: 13, fontWeight: '600', color: colors.text },
+    inputWrapper: {
+        flexDirection: 'row', alignItems: 'center',
+        borderWidth: 1.5, borderColor: colors.border,
+        borderRadius: radius.md, backgroundColor: colors.background,
+        paddingHorizontal: spacing.md,
+    },
+    inputIcon: { marginRight: spacing.sm },
+    input: { flex: 1, height: 50, fontSize: 15, color: colors.text },
+    eyeBtn: { padding: spacing.xs },
+    btnPrimary: {
+        height: 52, borderRadius: radius.full, backgroundColor: colors.primary,
+        alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm, ...shadow.primary,
+    },
+    btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+})

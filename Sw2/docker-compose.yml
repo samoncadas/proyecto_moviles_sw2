@@ -1,0 +1,169 @@
+services:
+#bases de datos
+  mysql:
+    image: mysql:8.0
+    container_name: chordlyrics_mysql
+    restart: always
+    environment:
+      MYSL_ROOT_PASSWORD: root1234
+      MYSQL_DATABASE: auth_db
+      MYSQL_USER: chordlyrics
+      MYSQL_PASSWORD: chord1234
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:var/lib/mysql
+    networks:
+      - chordlyrics_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  
+  postgres:
+    image: postgres:15
+    container_name: chordlyrics_postgres
+    restart: always
+    environment:
+      POSTGRES_USER: chordlyrics
+      POSTGRES_PASSWORD: chord1234
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:var/lib/postgresql/data
+      - init-postgres.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - chordlyrics_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chordlyrics"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  
+  mongo:
+    image: mongo:7
+    container_name: chordlyrics_mongo
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - chordlyrics_network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
+#MICROSERVICIOS
+  AuthService:
+    build:
+      context: ./AuthService
+    container_name: chordlyrics_auth
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      APP_NAME: ChordLyrics-AuthService
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:8000
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: auth_db
+      DB_USERNAME: chordlyrics
+      DB_PASSWORD: chord1234
+      JWT_SECRET: ${JWT_SECRET}
+      MAIL_MAILER: smtp
+      MAIL_HOST: ${MAIL_HOST}
+      MAIL_PORT: ${MAIL_PORT}
+      MAIL_USERNAME: ${MAIL_USERNAME}
+      MAIL_PASSWORD: ${MAIL_PASSWORD}
+      MAIL_FROM_ADDRESS: noreply@chordlyrics.app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - chordlyrics_network
+  
+  SongService:
+    build:
+      context: ./SongService
+    container_name: chordlyrics_songs
+    restart: always
+    ports:
+      - "5001:5001"
+    environment:
+      FLASK_APP: app.py
+      FLASK_ENV: production
+      DATABASE: postgresql://chordlyrics:chord1234@postgres:5432/songs_db
+      JWT_SECRET_KEY: ${JWT_SECRET}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - chordlyrics_network
+  
+  GroupService:
+    build:
+      context: ./GroupService
+    container_name: chordlyrics_groups
+    restart: always
+    ports:
+      - "8001:8001"
+    environment:
+      DEBUG: "False"
+      SECRET_KEY: ${DJANGO_SECRET_KEY}
+      DATABASE_URL: postgresql://chordlyrics:chord1234@postgres:5432/groups_db
+      AUTH_SERVICE_URL: http://AuthService:8000
+    depends_on:
+      postgres:
+        condition:service_healthy
+    networks:
+      - chordlyrics_network
+  
+  CollectionService:
+    build:
+      context: ./CollectionService
+    container_name: chordlyrics_collections
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      MONGODB_URI: mongodb://mongo:27017/collections_db
+      AUTH_SERVICE_URL: http://auth-service:8000
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - chordlyrics_network
+    
+  transpose-service:
+    build:
+      context: ./transpose-service
+    container_name: chordlyrics_transpose
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      PORT: 3001
+      AUTH_SERVICE_URL: http://auth-service:8000
+      FIREBASE_DATABASE_URL: ${FIREBASE_DATABASE_URL}
+    volumes:
+      - ./transpose-service/firebase-credentials.json:/app/firebase-credentials.json
+    networks:
+      - chordlyrics_network
+
+volumes:
+  mysql_data:
+  postgres_data:
+  mongo_data:
+
+networks:
+  chordlyrics_network:
+    driver: bridge

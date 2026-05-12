@@ -1,0 +1,111 @@
+import { useState, useEffect, useCallback } from 'react'
+import {
+    View, Text, FlatList, TouchableOpacity, TextInput,
+    ActivityIndicator, Alert, RefreshControl, StyleSheet,
+} from 'react-native'
+import { useNavigation } from '@react-navigation/native'
+import { Ionicons } from '@expo/vector-icons'
+import { getSongs } from '../../services/songs'
+import SongCard from '../../components/SongCard'
+import { colors, spacing, radius, shadow } from '../../styles/theme'
+
+export default function Home() {
+    const [songs, setSongs] = useState([])
+    const [search, setSearch] = useState('')
+    const [loading, setLoading] = useState(true)
+    const [refreshing, setRefreshing] = useState(false)
+    const navigation = useNavigation()
+
+    const fetchSongs = useCallback(async (query = '') => {
+        try {
+            const res = await getSongs(query)
+            setSongs(res.data)
+        } catch {
+            Alert.alert('Error', 'No se pudieron cargar las canciones')
+        } finally {
+            setLoading(false)
+            setRefreshing(false)
+        }
+    }, [])
+
+    useEffect(() => { fetchSongs() }, [])
+
+    const handleSearch = (text) => { setSearch(text); fetchSongs(text) }
+
+    return (
+        <View style={styles.container}>
+            <View style={styles.header}>
+                <Text style={styles.title}>Canciones</Text>
+                <View style={styles.searchBar}>
+                    <Ionicons name="search" size={18} color={colors.textMuted} />
+                    <TextInput
+                        style={styles.searchInput}
+                        placeholder="Buscar canciones..."
+                        placeholderTextColor={colors.textMuted}
+                        value={search}
+                        onChangeText={handleSearch}
+                    />
+                    {search.length > 0 && (
+                        <TouchableOpacity onPress={() => handleSearch('')}>
+                            <Ionicons name="close-circle" size={18} color={colors.textMuted} />
+                        </TouchableOpacity>
+                    )}
+                </View>
+            </View>
+
+            {loading ? (
+                <View style={styles.center}>
+                    <ActivityIndicator size="large" color={colors.primary} />
+                </View>
+            ) : (
+                <FlatList
+                    data={songs}
+                    keyExtractor={(item) => String(item.id)}
+                    renderItem={({ item }) => (
+                        <SongCard song={item} onPress={() => navigation.navigate('SongDetail', { id: item.id })} />
+                    )}
+                    contentContainerStyle={styles.list}
+                    ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+                    refreshControl={
+                        <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchSongs(search) }} colors={[colors.primary]} />
+                    }
+                    ListEmptyComponent={
+                        <View style={styles.empty}>
+                            <Ionicons name="musical-notes-outline" size={56} color={colors.border} />
+                            <Text style={styles.emptyTitle}>Sin canciones</Text>
+                            <Text style={styles.emptyText}>Crea tu primera canción con el botón +</Text>
+                        </View>
+                    }
+                />
+            )}
+
+            <TouchableOpacity style={styles.fab} onPress={() => navigation.navigate('CreateSong')} activeOpacity={0.85}>
+                <Ionicons name="add" size={28} color={colors.white} />
+            </TouchableOpacity>
+        </View>
+    )
+}
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    header: { backgroundColor: colors.white, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
+    title: { fontSize: 26, fontWeight: '700', color: colors.text, marginBottom: spacing.md },
+    searchBar: {
+        flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+        backgroundColor: colors.background, borderRadius: radius.md,
+        paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+        borderWidth: 1, borderColor: colors.border,
+    },
+    searchInput: { flex: 1, fontSize: 15, color: colors.text, height: 34 },
+    list: { padding: spacing.md, paddingBottom: 90 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
+    emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
+    emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+    fab: {
+        position: 'absolute', bottom: 24, right: 20,
+        width: 56, height: 56, borderRadius: radius.full,
+        backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
+        ...shadow.primary,
+    },
+})

@@ -1,0 +1,130 @@
+import { useState, useEffect, useCallback } from 'react'
+import {
+    View, Text, FlatList, TouchableOpacity, Alert,
+    ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet,
+} from 'react-native'
+import { useNavigation } from '@react-navigation/native'
+import { Ionicons } from '@expo/vector-icons'
+import { getCollections, createCollection } from '../../services/collections'
+import CollectionCard from '../../components/CollectionCard'
+import { colors, spacing, radius, shadow } from '../../styles/theme'
+
+export default function Collections() {
+    const [collections, setCollections] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [refreshing, setRefreshing] = useState(false)
+    const [showCreate, setShowCreate] = useState(false)
+    const [newName, setNewName] = useState('')
+    const [creating, setCreating] = useState(false)
+    const navigation = useNavigation()
+
+    const fetchCollections = useCallback(async () => {
+        try {
+            const res = await getCollections()
+            setCollections(res.data.collections || res.data)
+        } catch {
+            Alert.alert('Error', 'No se pudieron cargar las colecciones')
+        } finally {
+            setLoading(false)
+            setRefreshing(false)
+        }
+    }, [])
+
+    useEffect(() => { fetchCollections() }, [])
+
+    const handleCreate = async () => {
+        if (!newName.trim()) return
+        setCreating(true)
+        try {
+            await createCollection({ name: newName.trim() })
+            setNewName(''); setShowCreate(false); fetchCollections()
+        } catch {
+            Alert.alert('Error', 'No se pudo crear la colección')
+        } finally {
+            setCreating(false)
+        }
+    }
+
+    return (
+        <View style={styles.container}>
+            <View style={styles.header}>
+                <Text style={styles.title}>Colecciones</Text>
+            </View>
+
+            {loading ? (
+                <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
+            ) : (
+                <FlatList
+                    data={collections}
+                    keyExtractor={(item) => String(item._id || item.id)}
+                    renderItem={({ item }) => (
+                        <CollectionCard collection={item} onPress={() => navigation.navigate('CollectionDetail', { id: item._id || item.id })} />
+                    )}
+                    contentContainerStyle={styles.list}
+                    ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+                    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchCollections() }} colors={[colors.primary]} />}
+                    ListEmptyComponent={
+                        <View style={styles.empty}>
+                            <Ionicons name="albums-outline" size={56} color={colors.border} />
+                            <Text style={styles.emptyTitle}>Sin colecciones</Text>
+                            <Text style={styles.emptyText}>Crea una colección para organizar tus canciones</Text>
+                        </View>
+                    }
+                />
+            )}
+
+            <TouchableOpacity style={styles.fab} onPress={() => setShowCreate(true)} activeOpacity={0.85}>
+                <Ionicons name="add" size={28} color={colors.white} />
+            </TouchableOpacity>
+
+            <Modal visible={showCreate} transparent animationType="slide">
+                <View style={styles.overlay}>
+                    <View style={styles.sheet}>
+                        <Text style={styles.sheetTitle}>Nueva colección</Text>
+                        <TextInput
+                            style={styles.sheetInput}
+                            placeholder="Nombre de la colección"
+                            placeholderTextColor={colors.textMuted}
+                            value={newName}
+                            onChangeText={setNewName}
+                            autoFocus
+                        />
+                        <TouchableOpacity style={styles.btnPrimary} onPress={handleCreate} disabled={creating} activeOpacity={0.85}>
+                            {creating ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Crear</Text>}
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowCreate(false); setNewName('') }}>
+                            <Text style={styles.btnCancelText}>Cancelar</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
+        </View>
+    )
+}
+
+const styles = StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    header: { backgroundColor: colors.white, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
+    title: { fontSize: 26, fontWeight: '700', color: colors.text },
+    list: { padding: spacing.md, paddingBottom: 90 },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+    empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
+    emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
+    emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+    fab: {
+        position: 'absolute', bottom: 24, right: 20,
+        width: 56, height: 56, borderRadius: radius.full,
+        backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', ...shadow.primary,
+    },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+    sheet: { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
+    sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+    sheetInput: {
+        height: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md,
+        paddingHorizontal: spacing.md, fontSize: 15, color: colors.text, backgroundColor: colors.background,
+    },
+    btnPrimary: { height: 52, borderRadius: radius.full, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', ...shadow.primary },
+    btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
+    btnCancelText: { fontSize: 15, color: colors.textSecondary },
+})
