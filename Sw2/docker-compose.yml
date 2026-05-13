@@ -78,6 +78,11 @@ services:
       DB_USERNAME: chordlyrics
       DB_PASSWORD: chord1234
       JWT_SECRET: ${JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
+      SONG_SERVICE_URL: http://song-service:5001/api
+      GROUP_SERVICE_URL: http://group-service:8001/api/groups
+      COLLECTION_SERVICE_URL: http://collection-service:3000/api/collections
+      TRANSPOSE_SERVICE_URL: http://transpose-service:3001/api
       MAIL_MAILER: smtp
       MAIL_HOST: ${MAIL_HOST}
       MAIL_PORT: ${MAIL_PORT}
@@ -102,6 +107,7 @@ services:
       FLASK_ENV: production
       DATABASE_URL: postgresql://chordlyrics:chord1234@postgres:5432/songs_db
       JWT_SECRET_KEY: ${JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
     depends_on:
       postgres:
         condition: service_healthy
@@ -120,6 +126,7 @@ services:
       SECRET_KEY: ${DJANGO_SECRET_KEY}
       DATABASE_URL: postgresql://chordlyrics:chord1234@postgres:5432/groups_db
       AUTH_SERVICE_URL: http://auth-service:8000
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
     depends_on:
       postgres:
         condition: service_healthy
@@ -137,6 +144,7 @@ services:
       PORT: 3000
       MONGODB_URI: mongodb://mongo:27017/collections_db
       AUTH_SERVICE_URL: http://auth-service:8000
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
     depends_on:
       mongo:
         condition: service_healthy
@@ -154,6 +162,7 @@ services:
       PORT: 3001
       AUTH_SERVICE_URL: http://auth-service:8000
       FIREBASE_DATABASE_URL: ${FIREBASE_DATABASE_URL}
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
     volumes:
       - ./TransposeService/firebase-credentials.json:/app/firebase-credentials.json
     networks:
