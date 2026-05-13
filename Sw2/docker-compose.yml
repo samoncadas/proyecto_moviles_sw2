@@ -100,7 +100,7 @@ services:
     environment:
       FLASK_APP: app.py
       FLASK_ENV: production
-      DATABASE: postgresql://chordlyrics:chord1234@postgres:5432/songs_db
+      DATABASE_URL: postgresql://chordlyrics:chord1234@postgres:5432/songs_db
       JWT_SECRET_KEY: ${JWT_SECRET}
     depends_on:
       postgres:
