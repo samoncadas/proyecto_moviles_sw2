@@ -5,14 +5,14 @@ services:
     container_name: chordlyrics_mysql
     restart: always
     environment:
-      MYSL_ROOT_PASSWORD: root1234
+      MYSQL_ROOT_PASSWORD: root1234
       MYSQL_DATABASE: auth_db
       MYSQL_USER: chordlyrics
       MYSQL_PASSWORD: chord1234
     ports:
       - "3306:3306"
     volumes:
-      - mysql_data:var/lib/mysql
+      - mysql_data:/var/lib/mysql
     networks:
       - chordlyrics_network
     healthcheck:
@@ -31,8 +31,8 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:var/lib/postgresql/data
-      - init-postgres.sql:/docker-entrypoint-initdb.d/init.sql
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-postgres.sql:/docker-entrypoint-initdb.d/init.sql
     networks:
       - chordlyrics_network
     healthcheck:
@@ -59,7 +59,7 @@ services:
 
 
 #MICROSERVICIOS
-  AuthService:
+  auth-service:
     build:
       context: ./AuthService
     container_name: chordlyrics_auth
@@ -78,6 +78,11 @@ services:
       DB_USERNAME: chordlyrics
       DB_PASSWORD: chord1234
       JWT_SECRET: ${JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
+      SONG_SERVICE_URL: http://song-service:5001/api
+      GROUP_SERVICE_URL: http://group-service:8001/api/groups
+      COLLECTION_SERVICE_URL: http://collection-service:3000/api/collections
+      TRANSPOSE_SERVICE_URL: http://transpose-service:3001/api
       MAIL_MAILER: smtp
       MAIL_HOST: ${MAIL_HOST}
       MAIL_PORT: ${MAIL_PORT}
@@ -90,7 +95,7 @@ services:
     networks:
       - chordlyrics_network
   
-  SongService:
+  song-service:
     build:
       context: ./SongService
     container_name: chordlyrics_songs
@@ -100,15 +105,16 @@ services:
     environment:
       FLASK_APP: app.py
       FLASK_ENV: production
-      DATABASE: postgresql://chordlyrics:chord1234@postgres:5432/songs_db
+      DATABASE_URL: postgresql://chordlyrics:chord1234@postgres:5432/songs_db
       JWT_SECRET_KEY: ${JWT_SECRET}
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       - chordlyrics_network
   
-  GroupService:
+  group-service:
     build:
       context: ./GroupService
     container_name: chordlyrics_groups
@@ -119,14 +125,15 @@ services:
       DEBUG: "False"
       SECRET_KEY: ${DJANGO_SECRET_KEY}
       DATABASE_URL: postgresql://chordlyrics:chord1234@postgres:5432/groups_db
-      AUTH_SERVICE_URL: http://AuthService:8000
+      AUTH_SERVICE_URL: http://auth-service:8000
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
     depends_on:
       postgres:
-        condition:service_healthy
-    networks:
+        condition: service_healthy
+    networks: 
       - chordlyrics_network
   
-  CollectionService:
+  collection-service:
     build:
       context: ./CollectionService
     container_name: chordlyrics_collections
@@ -137,6 +144,7 @@ services:
       PORT: 3000
       MONGODB_URI: mongodb://mongo:27017/collections_db
       AUTH_SERVICE_URL: http://auth-service:8000
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
     depends_on:
       mongo:
         condition: service_healthy
@@ -145,7 +153,7 @@ services:
     
   transpose-service:
     build:
-      context: ./transpose-service
+      context: ./TransposeService
     container_name: chordlyrics_transpose
     restart: always
     ports:
@@ -154,8 +162,9 @@ services:
       PORT: 3001
       AUTH_SERVICE_URL: http://auth-service:8000
       FIREBASE_DATABASE_URL: ${FIREBASE_DATABASE_URL}
+      SERVICE_TOKEN: ${SERVICE_TOKEN}
     volumes:
-      - ./transpose-service/firebase-credentials.json:/app/firebase-credentials.json
+      - ./TransposeService/firebase-credentials.json:/app/firebase-credentials.json
     networks:
       - chordlyrics_network
 
