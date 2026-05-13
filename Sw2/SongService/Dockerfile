@@ -18,6 +18,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
+ENV FLASK_APP=api/app.py
+ENV FLASK_ENV=production
+
 EXPOSE 5001
 
-CMD ["python", "app.py"]
+CMD ["python", "api/app.py"]
