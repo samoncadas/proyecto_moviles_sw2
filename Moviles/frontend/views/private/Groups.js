@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import {
     View, Text, FlatList, TouchableOpacity, Alert,
     ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet,
 } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getGroups, createGroup } from '../../services/groups'
 import GroupCard from '../../components/GroupCard'
@@ -30,7 +30,7 @@ export default function Groups() {
         }
     }, [])
 
-    useEffect(() => { fetchGroups() }, [])
+    useFocusEffect(useCallback(() => { fetchGroups() }, [fetchGroups]))
 
     const handleCreate = async () => {
         if (!newName.trim()) return
