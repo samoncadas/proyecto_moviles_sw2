@@ -1,25 +1,25 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import {
     View, Text, FlatList, TouchableOpacity, TextInput,
     ActivityIndicator, Alert, RefreshControl, StyleSheet,
 } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getSongs } from '../../services/songs'
 import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 export default function Home() {
-    const [songs, setSongs] = useState([])
+    const [allSongs, setAllSongs] = useState([])
     const [search, setSearch] = useState('')
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
     const navigation = useNavigation()
 
-    const fetchSongs = useCallback(async (query = '') => {
+    const fetchSongs = useCallback(async () => {
         try {
-            const res = await getSongs(query)
-            setSongs(res.data)
+            const res = await getSongs()
+            setAllSongs(res.data)
         } catch {
             Alert.alert('Error', 'No se pudieron cargar las canciones')
         } finally {
@@ -28,9 +28,13 @@ export default function Home() {
         }
     }, [])
 
-    useEffect(() => { fetchSongs() }, [])
+    useFocusEffect(useCallback(() => { fetchSongs() }, [fetchSongs]))
 
-    const handleSearch = (text) => { setSearch(text); fetchSongs(text) }
+    const songs = search.trim()
+        ? allSongs.filter((s) => s.name.toLowerCase().includes(search.toLowerCase()))
+        : allSongs
+
+    const handleSearch = (text) => setSearch(text)
 
     return (
         <View style={styles.container}>
@@ -67,7 +71,7 @@ export default function Home() {
                     contentContainerStyle={styles.list}
                     ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
                     refreshControl={
-                        <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchSongs(search) }} colors={[colors.primary]} />
+                        <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchSongs() }} colors={[colors.primary]} />
                     }
                     ListEmptyComponent={
                         <View style={styles.empty}>
