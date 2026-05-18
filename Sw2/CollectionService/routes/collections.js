@@ -101,7 +101,7 @@ router.delete('/:id', authenticate, async(req, res) => {
         if(!collection){
             return res.status(404).json({success: false, message: 'Coleccion no encontrada'})
         }
-        if(collection.id_user !== req.query.user_id){
+        if(collection.id_user !== Number(req.body.user_id)){
             return res.status(403).json({success: false, message: 'No tienes permiso para eliminar esta coleccion'})
         }
 
@@ -176,7 +176,7 @@ router.put('/:id/songs/reorder', authenticate, async (req,res) => {
         if(!collection){
             return res.status(404).json({success: false, message: 'Coleccion no encontrada'})
         }
-        if(collection.id_user !== req.query.user_id){
+        if(collection.id_user !== Number(req.body.user_id)){
             return res.status(403).json({success: false, message: 'No tienes permiso'})
         }
 

@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import {
     View, Text, FlatList, TouchableOpacity, Alert,
     ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet,
 } from 'react-native'
-import { useNavigation } from '@react-navigation/native'
+import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getCollections, createCollection } from '../../services/collections'
 import CollectionCard from '../../components/CollectionCard'
@@ -30,7 +30,7 @@ export default function Collections() {
         }
     }, [])
 
-    useEffect(() => { fetchCollections() }, [])
+    useFocusEffect(useCallback(() => { fetchCollections() }, [fetchCollections]))
 
     const handleCreate = async () => {
         if (!newName.trim()) return

@@ -10,8 +10,8 @@ export const updateGroup = (id, name) => api.put(`/api/groups/${id}`, { name })
 
 export const deleteGroup = (id) => api.delete(`/api/groups/${id}`)
 
-export const addMember = (group_id, id_user, permission) =>
-    api.post(`/api/groups/${group_id}/members`, { id_user, permission })
+export const addMember = (group_id, email, permission) =>
+    api.post(`/api/groups/${group_id}/members`, { email, permission })
 
 export const updateMember = (group_id, user_id, permission) =>
     api.put(`/api/groups/${group_id}/members/${user_id}`, { permission })

@@ -23,7 +23,7 @@ export default function GroupDetail() {
     const [loading, setLoading] = useState(true)
     const [myPermission, setMyPermission] = useState(null)
     const [showAdd, setShowAdd] = useState(false)
-    const [newUserId, setNewUserId] = useState('')
+    const [newEmail, setNewEmail] = useState('')
     const [newPerm, setNewPerm] = useState('reader')
     const [adding, setAdding] = useState(false)
 
@@ -40,11 +40,11 @@ export default function GroupDetail() {
     }
 
     const handleAddMember = async () => {
-        if (!newUserId.trim()) return
+        if (!newEmail.trim()) return
         setAdding(true)
         try {
-            await addMember(id, parseInt(newUserId, 10), newPerm)
-            setShowAdd(false); setNewUserId(''); setNewPerm('reader'); loadGroup()
+            await addMember(id, newEmail.trim().toLowerCase(), newPerm)
+            setShowAdd(false); setNewEmail(''); setNewPerm('reader'); loadGroup()
         } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al agregar') }
         finally { setAdding(false) }
     }
@@ -99,11 +99,11 @@ export default function GroupDetail() {
                     return (
                         <View style={styles.memberRow}>
                             <View style={styles.memberAvatar}>
-                                <Text style={styles.memberAvatarText}>{String(item.id_user).charAt(0)}</Text>
+                                <Text style={styles.memberAvatarText}>{item.name?.charAt(0)?.toUpperCase() || '?'}</Text>
                             </View>
                             <View style={styles.memberInfo}>
                                 <Text style={styles.memberName}>
-                                    Usuario #{item.id_user}{item.id_user === user?.id ? ' (yo)' : ''}
+                                    {item.name}{item.id_user === user?.id ? ' (yo)' : ''}
                                 </Text>
                             </View>
                             <View style={[styles.permBadge, { backgroundColor: ps.bg }]}>
@@ -126,14 +126,15 @@ export default function GroupDetail() {
                 <View style={styles.overlay}>
                     <View style={styles.sheet}>
                         <Text style={styles.sheetTitle}>Agregar miembro</Text>
-                        <Text style={styles.fieldLabel}>ID de usuario</Text>
+                        <Text style={styles.fieldLabel}>Correo del usuario</Text>
                         <TextInput
                             style={styles.sheetInput}
-                            placeholder="Ej: 5"
+                            placeholder="usuario@correo.com"
                             placeholderTextColor={colors.textMuted}
-                            value={newUserId}
-                            onChangeText={setNewUserId}
-                            keyboardType="numeric"
+                            value={newEmail}
+                            onChangeText={setNewEmail}
+                            keyboardType="email-address"
+                            autoCapitalize="none"
                             autoFocus
                         />
                         <Text style={styles.fieldLabel}>Permiso</Text>
@@ -153,7 +154,7 @@ export default function GroupDetail() {
                         <TouchableOpacity style={styles.btnPrimary} onPress={handleAddMember} disabled={adding} activeOpacity={0.85}>
                             {adding ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Agregar</Text>}
                         </TouchableOpacity>
-                        <TouchableOpacity style={styles.btnCancel} onPress={() => setShowAdd(false)}>
+                        <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowAdd(false); setNewEmail('') }}>
                             <Text style={styles.btnCancelText}>Cancelar</Text>
                         </TouchableOpacity>
                     </View>
