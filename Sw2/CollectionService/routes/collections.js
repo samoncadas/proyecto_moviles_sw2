@@ -27,6 +27,16 @@ router.get('/', authenticate, async(req, res) => {
     }
 })
 
+router.get('/group/:groupId', authenticate, async(req, res) => {
+    try {
+        const groupId = parseInt(req.params.groupId)
+        const collections = await Collection.find({ id_group: groupId }).select('-songs')
+        return res.json({ success: true, collections })
+    } catch(error) {
+        return res.status(500).json({ success: false, message: 'Error al obtener las colecciones del grupo' })
+    }
+})
+
 router.get('/:id', authenticate, async(req,res) =>{
     try{
         const collection = await Collection.findById(req.params.id)
@@ -34,7 +44,8 @@ router.get('/:id', authenticate, async(req,res) =>{
             return res.status(404).json({success: false, message: 'Coleccion no encontrada'})
         }
         const userId = Number(req.query.user_id)
-        if(collection.id_user !== userId){
+        // Group collections are accessible by any authenticated group member
+        if(collection.id_user !== userId && collection.id_group === null){
             return res.status(403).json({success: false, message: 'No tienes acceso a esta coleccion'})
         }
 
@@ -84,8 +95,9 @@ router.put('/:id', authenticate, async (req, res) => {
             return res.status(403).json({success: false, message: 'No tienes permiso para editar esta coleccion'})
         }
 
-        const {name} = req.body
+        const {name, id_group} = req.body
         if(name) collection.name = name.trim();
+        if(id_group !== undefined) collection.id_group = id_group === null ? null : Number(id_group)
         await collection.save()
 
         return res.json({success: true, message: 'Coleccion actualizada correctamente'})
@@ -101,7 +113,9 @@ router.delete('/:id', authenticate, async(req, res) => {
         if(!collection){
             return res.status(404).json({success: false, message: 'Coleccion no encontrada'})
         }
-        if(collection.id_user !== Number(req.body.user_id)){
+        const isOwner = collection.id_user === Number(req.body.user_id)
+        const isGroupAdminDelete = req.body.group_admin_delete === true && collection.id_group !== null
+        if(!isOwner && !isGroupAdminDelete){
             return res.status(403).json({success: false, message: 'No tienes permiso para eliminar esta coleccion'})
         }
 

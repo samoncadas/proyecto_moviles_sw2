@@ -3,7 +3,9 @@ import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getGroup, deleteGroup, addMember, removeMember } from '../../services/groups'
+import { getGroupCollections, deleteCollection, deleteGroupCollection } from '../../services/collections'
 import { useAuth } from '../../store/authStore'
+import CollectionCard from '../../components/CollectionCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 const PERMISSIONS = ['admin', 'editor', 'reader']
@@ -19,24 +21,42 @@ export default function GroupDetail() {
     const { id } = route.params
     const navigation = useNavigation()
     const { user } = useAuth()
+
     const [group, setGroup] = useState(null)
+    const [collections, setCollections] = useState([])
     const [loading, setLoading] = useState(true)
     const [myPermission, setMyPermission] = useState(null)
+    const [activeTab, setActiveTab] = useState('collections')
+
     const [showAdd, setShowAdd] = useState(false)
     const [newEmail, setNewEmail] = useState('')
     const [newPerm, setNewPerm] = useState('reader')
     const [adding, setAdding] = useState(false)
 
-    useEffect(() => { loadGroup() }, [id])
+    useEffect(() => { loadAll() }, [id])
 
-    const loadGroup = async () => {
+    const loadAll = async () => {
         try {
-            const res = await getGroup(id)
-            const g = res.data.group || res.data
+            const groupRes = await getGroup(id)
+            const g = groupRes.data.group || groupRes.data
             setGroup(g)
             setMyPermission(g.members?.find((m) => m.id_user === user?.id)?.permission)
-        } catch { Alert.alert('Error', 'No se pudo cargar'); navigation.goBack() }
-        finally { setLoading(false) }
+        } catch {
+            Alert.alert('Error', 'No se pudo cargar el grupo')
+            navigation.goBack()
+            return
+        } finally {
+            setLoading(false)
+        }
+        // Load collections independently so a failure here doesn't crash the group view
+        loadCollections()
+    }
+
+    const loadCollections = async () => {
+        try {
+            const res = await getGroupCollections(id)
+            setCollections(res.data.collections || res.data || [])
+        } catch { /* silently ignore */ }
     }
 
     const handleAddMember = async () => {
@@ -44,84 +64,195 @@ export default function GroupDetail() {
         setAdding(true)
         try {
             await addMember(id, newEmail.trim().toLowerCase(), newPerm)
-            setShowAdd(false); setNewEmail(''); setNewPerm('reader'); loadGroup()
+            setShowAdd(false); setNewEmail(''); setNewPerm('reader')
+            const res = await getGroup(id)
+            setGroup(res.data.group || res.data)
         } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al agregar') }
         finally { setAdding(false) }
     }
 
-    const handleRemove = (userId) => {
+    const handleRemoveMember = (userId) => {
         Alert.alert('Remover', '¿Remover este miembro?', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Remover', style: 'destructive', onPress: async () => { try { await removeMember(id, userId); loadGroup() } catch { Alert.alert('Error', 'No se pudo remover') } } },
+            {
+                text: 'Remover', style: 'destructive', onPress: async () => {
+                    try {
+                        await removeMember(id, userId)
+                        const res = await getGroup(id)
+                        setGroup(res.data.group || res.data)
+                    } catch { Alert.alert('Error', 'No se pudo remover') }
+                }
+            },
         ])
     }
 
-    const handleDelete = () => {
+    const handleDeleteCollection = (colId, isOwner) => {
+        Alert.alert('Eliminar colección', '¿Eliminar esta colección del grupo?', [
+            { text: 'Cancelar', style: 'cancel' },
+            {
+                text: 'Eliminar', style: 'destructive', onPress: async () => {
+                    try {
+                        if (isOwner) {
+                            await deleteCollection(colId)
+                        } else {
+                            await deleteGroupCollection(colId)
+                        }
+                        loadCollections()
+                    } catch { Alert.alert('Error', 'No se pudo eliminar') }
+                }
+            },
+        ])
+    }
+
+    const handleDeleteGroup = () => {
         Alert.alert('Eliminar grupo', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteGroup(id); navigation.goBack() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
+            {
+                text: 'Eliminar', style: 'destructive', onPress: async () => {
+                    try { await deleteGroup(id); navigation.goBack() }
+                    catch { Alert.alert('Error', 'No se pudo eliminar') }
+                }
+            },
         ])
     }
 
     if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
 
     const isAdmin = myPermission === 'admin'
+    const canManageCollections = myPermission === 'admin' || myPermission === 'editor'
 
     return (
         <View style={styles.container}>
+            {/* Header */}
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+                <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
                     <Ionicons name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={styles.title} numberOfLines={1}>{group?.name}</Text>
                 {isAdmin && (
-                    <TouchableOpacity style={styles.backBtn} onPress={handleDelete}>
+                    <TouchableOpacity style={styles.iconBtn} onPress={handleDeleteGroup}>
                         <Ionicons name="trash-outline" size={22} color={colors.error} />
                     </TouchableOpacity>
                 )}
             </View>
 
-            <View style={styles.subHeader}>
-                <Text style={styles.subHeaderText}>{group?.members?.length || 0} miembro(s)</Text>
-                {isAdmin && (
-                    <TouchableOpacity style={styles.addMemberBtn} onPress={() => setShowAdd(true)}>
-                        <Ionicons name="person-add-outline" size={16} color={colors.primary} />
-                        <Text style={styles.addMemberText}>Agregar</Text>
-                    </TouchableOpacity>
-                )}
+            {/* Tabs */}
+            <View style={styles.tabBar}>
+                <TouchableOpacity
+                    style={[styles.tab, activeTab === 'collections' && styles.tabActive]}
+                    onPress={() => setActiveTab('collections')}
+                >
+                    <Ionicons name="albums-outline" size={16} color={activeTab === 'collections' ? colors.primary : colors.textMuted} />
+                    <Text style={[styles.tabText, activeTab === 'collections' && styles.tabTextActive]}>
+                        Colecciones
+                    </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={[styles.tab, activeTab === 'members' && styles.tabActive]}
+                    onPress={() => setActiveTab('members')}
+                >
+                    <Ionicons name="people-outline" size={16} color={activeTab === 'members' ? colors.primary : colors.textMuted} />
+                    <Text style={[styles.tabText, activeTab === 'members' && styles.tabTextActive]}>
+                        Miembros
+                    </Text>
+                </TouchableOpacity>
             </View>
 
-            <FlatList
-                data={group?.members || []}
-                keyExtractor={(item) => String(item.id_user)}
-                renderItem={({ item }) => {
-                    const ps = PERM_STYLES[item.permission] || { bg: '#F3F4F6', text: '#374151' }
-                    return (
-                        <View style={styles.memberRow}>
-                            <View style={styles.memberAvatar}>
-                                <Text style={styles.memberAvatarText}>{item.name?.charAt(0)?.toUpperCase() || '?'}</Text>
+            {/* Collections tab */}
+            {activeTab === 'collections' && (
+                <>
+                    <View style={styles.subHeader}>
+                        <Text style={styles.subHeaderText}>{collections.length} colección(es)</Text>
+                    </View>
+                    <FlatList
+                        data={collections}
+                        keyExtractor={(item) => String(item._id || item.id)}
+                        renderItem={({ item }) => (
+                            <View style={styles.collectionRow}>
+                                <View style={{ flex: 1 }}>
+                                    <CollectionCard
+                                        collection={item}
+                                        onPress={() => navigation.navigate('CollectionDetail', { id: item._id || item.id })}
+                                    />
+                                </View>
+                                {canManageCollections && (
+                                    <TouchableOpacity
+                                        style={styles.deleteBtn}
+                                        onPress={() => handleDeleteCollection(item._id || item.id, item.id_user === user?.id)}
+                                    >
+                                        <Ionicons name="trash-outline" size={20} color={colors.error} />
+                                    </TouchableOpacity>
+                                )}
                             </View>
-                            <View style={styles.memberInfo}>
-                                <Text style={styles.memberName}>
-                                    {item.name}{item.id_user === user?.id ? ' (yo)' : ''}
+                        )}
+                        contentContainerStyle={styles.list}
+                        ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
+                        ListEmptyComponent={
+                            <View style={styles.empty}>
+                                <Ionicons name="albums-outline" size={56} color={colors.border} />
+                                <Text style={styles.emptyTitle}>Sin colecciones</Text>
+                                <Text style={styles.emptyText}>
+                                    {canManageCollections
+                                        ? 'Asigna una colección a este grupo desde el detalle de la colección'
+                                        : 'Aún no hay colecciones en este grupo'}
                                 </Text>
                             </View>
-                            <View style={[styles.permBadge, { backgroundColor: ps.bg }]}>
-                                <Text style={[styles.permText, { color: ps.text }]}>{PERM_LABELS[item.permission]}</Text>
-                            </View>
-                            {isAdmin && item.id_user !== user?.id && (
-                                <TouchableOpacity onPress={() => handleRemove(item.id_user)} style={styles.removeBtn}>
-                                    <Ionicons name="remove-circle" size={22} color={colors.error} />
-                                </TouchableOpacity>
-                            )}
-                        </View>
-                    )
-                }}
-                contentContainerStyle={styles.list}
-                ItemSeparatorComponent={() => <View style={styles.separator} />}
-                ListEmptyComponent={<View style={styles.empty}><Ionicons name="people-outline" size={56} color={colors.border} /><Text style={styles.emptyTitle}>Sin miembros</Text></View>}
-            />
+                        }
+                    />
+                </>
+            )}
 
+            {/* Members tab */}
+            {activeTab === 'members' && (
+                <>
+                    <View style={styles.subHeader}>
+                        <Text style={styles.subHeaderText}>{group?.members?.length || 0} miembro(s)</Text>
+                        {isAdmin && (
+                            <TouchableOpacity style={styles.addMemberBtn} onPress={() => setShowAdd(true)}>
+                                <Ionicons name="person-add-outline" size={16} color={colors.primary} />
+                                <Text style={styles.addMemberText}>Agregar</Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                    <FlatList
+                        data={group?.members || []}
+                        keyExtractor={(item) => String(item.id_user)}
+                        renderItem={({ item }) => {
+                            const ps = PERM_STYLES[item.permission] || { bg: '#F3F4F6', text: '#374151' }
+                            return (
+                                <View style={styles.memberRow}>
+                                    <View style={styles.memberAvatar}>
+                                        <Text style={styles.memberAvatarText}>{item.name?.charAt(0)?.toUpperCase() || '?'}</Text>
+                                    </View>
+                                    <View style={styles.memberInfo}>
+                                        <Text style={styles.memberName}>
+                                            {item.name}{item.id_user === user?.id ? ' (yo)' : ''}
+                                        </Text>
+                                    </View>
+                                    <View style={[styles.permBadge, { backgroundColor: ps.bg }]}>
+                                        <Text style={[styles.permText, { color: ps.text }]}>{PERM_LABELS[item.permission]}</Text>
+                                    </View>
+                                    {isAdmin && item.id_user !== user?.id && (
+                                        <TouchableOpacity onPress={() => handleRemoveMember(item.id_user)} style={styles.iconBtn}>
+                                            <Ionicons name="remove-circle" size={22} color={colors.error} />
+                                        </TouchableOpacity>
+                                    )}
+                                </View>
+                            )
+                        }}
+                        contentContainerStyle={styles.list}
+                        ItemSeparatorComponent={() => <View style={styles.separator} />}
+                        ListEmptyComponent={
+                            <View style={styles.empty}>
+                                <Ionicons name="people-outline" size={56} color={colors.border} />
+                                <Text style={styles.emptyTitle}>Sin miembros</Text>
+                            </View>
+                        }
+                    />
+                </>
+            )}
+
+            {/* Add member modal */}
             <Modal visible={showAdd} transparent animationType="slide">
                 <View style={styles.overlay}>
                     <View style={styles.sheet}>
@@ -167,36 +298,74 @@ export default function GroupDetail() {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-    header: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, paddingTop: 52, paddingBottom: spacing.md, paddingHorizontal: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm },
-    backBtn: { padding: spacing.xs },
+    header: {
+        flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white,
+        paddingTop: 52, paddingBottom: spacing.md, paddingHorizontal: spacing.md,
+        borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm,
+    },
+    iconBtn: { padding: spacing.xs },
     title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
-    subHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.background },
+    tabBar: {
+        flexDirection: 'row', backgroundColor: colors.white,
+        borderBottomWidth: 1, borderBottomColor: colors.border,
+    },
+    tab: {
+        flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+        paddingVertical: spacing.sm, gap: 6, borderBottomWidth: 2, borderBottomColor: 'transparent',
+    },
+    tabActive: { borderBottomColor: colors.primary },
+    tabText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+    tabTextActive: { color: colors.primary },
+    subHeader: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.background,
+    },
     subHeaderText: { fontSize: 13, color: colors.textSecondary },
     addMemberBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     addMemberText: { fontSize: 14, fontWeight: '600', color: colors.primary },
-    list: { paddingBottom: 40 },
-    memberRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, paddingHorizontal: spacing.md, paddingVertical: spacing.md, gap: spacing.md },
-    memberAvatar: { width: 40, height: 40, borderRadius: radius.full, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
+    list: { padding: spacing.md, paddingBottom: 40 },
+    collectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    deleteBtn: { padding: spacing.sm },
+    memberRow: {
+        flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white,
+        paddingHorizontal: spacing.md, paddingVertical: spacing.md, gap: spacing.md,
+    },
+    memberAvatar: {
+        width: 40, height: 40, borderRadius: radius.full,
+        backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center',
+    },
     memberAvatarText: { fontSize: 16, fontWeight: '700', color: colors.primary },
     memberInfo: { flex: 1 },
     memberName: { fontSize: 14, fontWeight: '600', color: colors.text },
     permBadge: { borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 3 },
     permText: { fontSize: 12, fontWeight: '700' },
-    removeBtn: { padding: spacing.xs },
     separator: { height: 1, backgroundColor: colors.border, marginLeft: spacing.md + 40 + spacing.md },
     empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
     emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
+    emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-    sheet: { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
+    sheet: {
+        backgroundColor: colors.white, borderTopLeftRadius: radius.xl,
+        borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md,
+    },
     sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
     fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.text },
-    sheetInput: { height: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: spacing.md, fontSize: 15, color: colors.text, backgroundColor: colors.background },
+    sheetInput: {
+        height: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md,
+        paddingHorizontal: spacing.md, fontSize: 15, color: colors.text, backgroundColor: colors.background,
+    },
     permRow: { flexDirection: 'row', gap: spacing.sm },
-    permOption: { flex: 1, height: 40, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+    permOption: {
+        flex: 1, height: 40, borderRadius: radius.md, borderWidth: 1.5,
+        borderColor: colors.border, alignItems: 'center', justifyContent: 'center',
+    },
     permOptionActive: { backgroundColor: colors.primary, borderColor: colors.primary },
     permOptionText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
     permOptionTextActive: { color: colors.white },
-    btnPrimary: { height: 52, borderRadius: radius.full, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', ...shadow.primary },
+    btnPrimary: {
+        height: 52, borderRadius: radius.full, backgroundColor: colors.primary,
+        alignItems: 'center', justifyContent: 'center', ...shadow.primary,
+    },
     btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
     btnCancelText: { fontSize: 15, color: colors.textSecondary },

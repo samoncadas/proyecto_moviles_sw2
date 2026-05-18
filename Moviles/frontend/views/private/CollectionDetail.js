@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
-import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, StyleSheet } from 'react-native'
+import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, StyleSheet } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { getCollection, deleteCollection, removeSongFromCollection } from '../../services/collections'
+import { getCollection, deleteCollection, removeSongFromCollection, assignCollectionToGroup, updateCollection } from '../../services/collections'
+import { getGroups } from '../../services/groups'
 import { getSong } from '../../services/songs'
+import { useAuth } from '../../store/authStore'
 import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 
@@ -11,9 +13,16 @@ export default function CollectionDetail() {
     const route = useRoute()
     const { id } = route.params
     const navigation = useNavigation()
+    const { user } = useAuth()
+
     const [collection, setCollection] = useState(null)
     const [songs, setSongs] = useState([])
     const [loading, setLoading] = useState(true)
+
+    const [showGroupModal, setShowGroupModal] = useState(false)
+    const [groups, setGroups] = useState([])
+    const [loadingGroups, setLoadingGroups] = useState(false)
+    const [assigning, setAssigning] = useState(false)
 
     useEffect(() => { loadCollection() }, [id])
 
@@ -23,40 +32,128 @@ export default function CollectionDetail() {
             const col = res.data.collection || res.data
             setCollection(col)
             if (col.songs?.length > 0) {
-                const details = await Promise.all(col.songs.map((s) => getSong(s.id_song).then((r) => r.data).catch(() => null)))
+                const details = await Promise.all(
+                    col.songs.map((s) => getSong(s.id_song).then((r) => r.data).catch(() => null))
+                )
                 setSongs(details.filter(Boolean))
+            } else {
+                setSongs([])
             }
-        } catch { Alert.alert('Error', 'No se pudo cargar'); navigation.goBack() }
-        finally { setLoading(false) }
+        } catch {
+            Alert.alert('Error', 'No se pudo cargar')
+            navigation.goBack()
+        } finally {
+            setLoading(false)
+        }
     }
 
     const handleRemoveSong = (songId) => {
         Alert.alert('Quitar canción', '¿Quitar de esta colección?', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Quitar', style: 'destructive', onPress: async () => { try { await removeSongFromCollection(id, songId); setSongs((p) => p.filter((s) => s.id !== songId)) } catch { Alert.alert('Error', 'No se pudo quitar') } } },
+            {
+                text: 'Quitar', style: 'destructive', onPress: async () => {
+                    try {
+                        await removeSongFromCollection(id, songId)
+                        setSongs((p) => p.filter((s) => s.id !== songId))
+                    } catch { Alert.alert('Error', 'No se pudo quitar') }
+                }
+            },
         ])
     }
 
     const handleDelete = () => {
         Alert.alert('Eliminar colección', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteCollection(id); navigation.goBack() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
+            {
+                text: 'Eliminar', style: 'destructive', onPress: async () => {
+                    try { await deleteCollection(id); navigation.goBack() }
+                    catch { Alert.alert('Error', 'No se pudo eliminar') }
+                }
+            },
+        ])
+    }
+
+    const openGroupModal = async () => {
+        setShowGroupModal(true)
+        setLoadingGroups(true)
+        try {
+            const res = await getGroups()
+            const all = res.data.groups || res.data || []
+            // list_groups returns {id, name, permission} — permission is the current user's role
+            const eligible = all.filter((g) => g.permission === 'admin' || g.permission === 'editor')
+            setGroups(eligible)
+        } catch {
+            Alert.alert('Error', 'No se pudieron cargar los grupos')
+            setShowGroupModal(false)
+        } finally {
+            setLoadingGroups(false)
+        }
+    }
+
+    const handleAssignToGroup = async (groupId) => {
+        setAssigning(true)
+        try {
+            await assignCollectionToGroup(id, groupId)
+            setShowGroupModal(false)
+            loadCollection()
+        } catch {
+            Alert.alert('Error', 'No se pudo asignar la colección al grupo')
+        } finally {
+            setAssigning(false)
+        }
+    }
+
+    const handleRemoveFromGroup = () => {
+        Alert.alert('Quitar del grupo', '¿Quitar esta colección del grupo?', [
+            { text: 'Cancelar', style: 'cancel' },
+            {
+                text: 'Quitar', style: 'destructive', onPress: async () => {
+                    try {
+                        await updateCollection(id, { id_group: null })
+                        loadCollection()
+                    } catch { Alert.alert('Error', 'No se pudo quitar del grupo') }
+                }
+            },
         ])
     }
 
     if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
 
+    const isOwner = collection?.id_user === user?.id
+    const isGroupCollection = collection?.id_group != null
+
     return (
         <View style={styles.container}>
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+                <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.goBack()}>
                     <Ionicons name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={styles.title} numberOfLines={1}>{collection?.name}</Text>
-                <TouchableOpacity style={styles.backBtn} onPress={handleDelete}>
-                    <Ionicons name="trash-outline" size={22} color={colors.error} />
-                </TouchableOpacity>
+                <View style={styles.headerActions}>
+                    {isOwner && !isGroupCollection && (
+                        <TouchableOpacity style={styles.iconBtn} onPress={openGroupModal}>
+                            <Ionicons name="people-circle-outline" size={24} color={colors.primary} />
+                        </TouchableOpacity>
+                    )}
+                    {isOwner && isGroupCollection && (
+                        <TouchableOpacity style={styles.iconBtn} onPress={handleRemoveFromGroup}>
+                            <Ionicons name="people-circle" size={24} color={colors.primary} />
+                        </TouchableOpacity>
+                    )}
+                    {isOwner && (
+                        <TouchableOpacity style={styles.iconBtn} onPress={handleDelete}>
+                            <Ionicons name="trash-outline" size={22} color={colors.error} />
+                        </TouchableOpacity>
+                    )}
+                </View>
             </View>
+
+            {isGroupCollection && (
+                <View style={styles.groupBadgeRow}>
+                    <Ionicons name="people" size={14} color={colors.primary} />
+                    <Text style={styles.groupBadgeText}>Colección de grupo</Text>
+                </View>
+            )}
 
             <FlatList
                 data={songs}
@@ -66,9 +163,11 @@ export default function CollectionDetail() {
                         <View style={{ flex: 1 }}>
                             <SongCard song={item} onPress={() => navigation.navigate('SongDetail', { id: item.id })} />
                         </View>
-                        <TouchableOpacity style={styles.removeBtn} onPress={() => handleRemoveSong(item.id)}>
-                            <Ionicons name="remove-circle" size={24} color={colors.error} />
-                        </TouchableOpacity>
+                        {isOwner && (
+                            <TouchableOpacity style={styles.removeBtn} onPress={() => handleRemoveSong(item.id)}>
+                                <Ionicons name="remove-circle" size={24} color={colors.error} />
+                            </TouchableOpacity>
+                        )}
                     </View>
                 )}
                 contentContainerStyle={styles.list}
@@ -81,6 +180,51 @@ export default function CollectionDetail() {
                     </View>
                 }
             />
+
+            {/* Assign to group modal */}
+            <Modal visible={showGroupModal} transparent animationType="slide">
+                <View style={styles.overlay}>
+                    <View style={styles.sheet}>
+                        <Text style={styles.sheetTitle}>Agregar a grupo</Text>
+                        {loadingGroups ? (
+                            <ActivityIndicator size="large" color={colors.primary} style={{ paddingVertical: spacing.lg }} />
+                        ) : groups.length === 0 ? (
+                            <View style={styles.emptyModal}>
+                                <Ionicons name="people-outline" size={40} color={colors.border} />
+                                <Text style={styles.emptyModalText}>No tienes grupos donde seas admin o editor</Text>
+                            </View>
+                        ) : (
+                            <FlatList
+                                data={groups}
+                                keyExtractor={(item) => String(item.id)}
+                                renderItem={({ item }) => (
+                                    <TouchableOpacity
+                                        style={styles.groupOption}
+                                        onPress={() => handleAssignToGroup(item.id)}
+                                        disabled={assigning}
+                                        activeOpacity={0.7}
+                                    >
+                                        <View style={styles.groupOptionIcon}>
+                                            <Ionicons name="people" size={18} color={colors.primary} />
+                                        </View>
+                                        <Text style={styles.groupOptionText} numberOfLines={1}>{item.name}</Text>
+                                        {assigning ? (
+                                            <ActivityIndicator size="small" color={colors.primary} />
+                                        ) : (
+                                            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                                        )}
+                                    </TouchableOpacity>
+                                )}
+                                ItemSeparatorComponent={() => <View style={styles.groupSeparator} />}
+                                style={styles.groupList}
+                            />
+                        )}
+                        <TouchableOpacity style={styles.btnCancel} onPress={() => setShowGroupModal(false)}>
+                            <Text style={styles.btnCancelText}>Cancelar</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
         </View>
     )
 }
@@ -88,13 +232,45 @@ export default function CollectionDetail() {
 const styles = StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-    header: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white, paddingTop: 52, paddingBottom: spacing.md, paddingHorizontal: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm },
-    backBtn: { padding: spacing.xs },
+    header: {
+        flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white,
+        paddingTop: 52, paddingBottom: spacing.md, paddingHorizontal: spacing.md,
+        borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm,
+    },
+    iconBtn: { padding: spacing.xs },
     title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
+    headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+    groupBadgeRow: {
+        flexDirection: 'row', alignItems: 'center', gap: 6,
+        paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+        backgroundColor: colors.primaryLight,
+    },
+    groupBadgeText: { fontSize: 13, fontWeight: '600', color: colors.primary },
     list: { padding: spacing.md, paddingBottom: 40 },
     songRow: { flexDirection: 'row', alignItems: 'center' },
     removeBtn: { padding: spacing.sm },
     empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
     emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
     emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+    sheet: {
+        backgroundColor: colors.white, borderTopLeftRadius: radius.xl,
+        borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md,
+        maxHeight: '70%',
+    },
+    sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+    groupList: { flexGrow: 0 },
+    groupOption: {
+        flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.md,
+    },
+    groupOptionIcon: {
+        width: 36, height: 36, borderRadius: radius.full,
+        backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center',
+    },
+    groupOptionText: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
+    groupSeparator: { height: 1, backgroundColor: colors.border },
+    emptyModal: { alignItems: 'center', paddingVertical: spacing.lg, gap: spacing.sm },
+    emptyModalText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+    btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
+    btnCancelText: { fontSize: 15, color: colors.textSecondary },
 })

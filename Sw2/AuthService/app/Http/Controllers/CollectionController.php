@@ -48,13 +48,27 @@ class CollectionController extends Controller
         ];
     }
 
+    public function get_group_collections($groupId){
+        $response = Http::withHeaders([
+            'Authorization' => env('SERVICE_TOKEN'),
+        ])->get(env('COLLECTION_SERVICE_URL') . "/group/$groupId", [
+            'user_id' => auth()->id()
+        ]);
+
+        return[
+            'status' => $response->status(),
+            'body' => $response->body()
+        ];
+    }
+
     public function update_collection(Request $request, $id){
+        $data = ['user_id' => auth()->id()];
+        if ($request->has('name')) $data['name'] = $request->name;
+        if ($request->exists('id_group')) $data['id_group'] = $request->id_group;
+
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN')
-        ])->put(env('COLLECTION_SERVICE_URL') . "/$id",[
-            'name' => $request -> name,
-            'user_id' => auth() -> id()
-        ]);
+        ])->put(env('COLLECTION_SERVICE_URL') . "/$id", $data);
 
         return[
             'status' => $response -> status(),
@@ -62,12 +76,13 @@ class CollectionController extends Controller
         ];
     }
 
-    public function delete_collection($id){
+    public function delete_collection(Request $request, $id){
+        $data = ['user_id' => auth()->id()];
+        if ($request->group_admin_delete) $data['group_admin_delete'] = true;
+
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN')
-        ])-> delete(env('COLLECTION_SERVICE_URL') . "/$id", [
-            'user_id' => auth() -> id()
-        ]);
+        ])-> delete(env('COLLECTION_SERVICE_URL') . "/$id", $data);
 
         return[
             'status' => $response -> status(),
