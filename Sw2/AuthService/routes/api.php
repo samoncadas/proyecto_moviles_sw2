@@ -53,6 +53,7 @@ Route::middleware(['auth:api'])->group(function () {
     Route::delete('/groups/{group_id}/members/{user_id}', [GroupController::class, 'remove_member']);
 
     //Collection
+    Route::get('/collections/group/{groupId}', [CollectionController::class, 'get_group_collections']);
     Route::get('/collections', [CollectionController::class, 'get_collections']);
     Route::get('/collection/{id}', [CollectionController::class, 'get_collection']);
     Route::post('/createCollection', [CollectionController::class, 'create_collection']);
