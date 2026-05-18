@@ -7,10 +7,13 @@ use Illuminate\Support\Facades\Http;
 
 class SongController extends Controller
 {
-    public function get_songs(){
+    public function get_songs(Request $request){
+        $params = [];
+        if ($request->has('search')) $params['search'] = $request->search;
+
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
-        ])->get(env('SONG_SERVICE_URL') . '/songs');
+        ])->get(env('SONG_SERVICE_URL') . '/songs', $params);
         return [
             'status' => $response->status(),
             'body' => $response->body(),
@@ -32,7 +35,7 @@ class SongController extends Controller
 
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
-        ]) -> post(env('SONG_SERVICE_URL'). '/songs',[
+        ])->asJson()->post(env('SONG_SERVICE_URL'). '/songs',[
             'name' => $request -> name,
             'lyric' => $request -> lyric,
             'tone' => $request -> tone,
@@ -50,7 +53,7 @@ class SongController extends Controller
 
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
-        ]) -> put(env('SONG_SERVICE_URL') . "/songs/$id",[
+        ])->asJson()->put(env('SONG_SERVICE_URL') . "/songs/$id",[
             'name' => $request -> name,
             'lyric' => $request -> lyric,
             'tone' => $request -> tone,
