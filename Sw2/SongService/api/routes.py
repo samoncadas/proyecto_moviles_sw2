@@ -114,7 +114,7 @@ def update_song(id):
     song.lyric = data.get('lyric', song.lyric)
     song.tone = data.get('tone', song.tone)
 
-    if 'authors_ids' in data:
+    if 'author_ids' in data:
         song.authors.clear()
         for author_id in data['author_ids']:
             author = Author.query.get(author_id)

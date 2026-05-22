@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, TextInput, StyleSheet } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { getGroup, deleteGroup, addMember, removeMember } from '../../services/groups'
+import { getGroup, deleteGroup, addMember, removeMember, updateMember } from '../../services/groups'
 import { getGroupCollections, deleteCollection, deleteGroupCollection } from '../../services/collections'
 import { useAuth } from '../../store/authStore'
 import CollectionCard from '../../components/CollectionCard'
@@ -32,6 +32,11 @@ export default function GroupDetail() {
     const [newEmail, setNewEmail] = useState('')
     const [newPerm, setNewPerm] = useState('reader')
     const [adding, setAdding] = useState(false)
+
+    const [showEditPerm, setShowEditPerm] = useState(false)
+    const [editingMember, setEditingMember] = useState(null)
+    const [editPerm, setEditPerm] = useState('reader')
+    const [savingPerm, setSavingPerm] = useState(false)
 
     useEffect(() => { loadAll() }, [id])
 
@@ -69,6 +74,29 @@ export default function GroupDetail() {
             setGroup(res.data.group || res.data)
         } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al agregar') }
         finally { setAdding(false) }
+    }
+
+    const openEditPerm = (member) => {
+        setEditingMember(member)
+        setEditPerm(member.permission)
+        setShowEditPerm(true)
+    }
+
+    const handleUpdatePermission = async () => {
+        if (!editingMember) return
+        setSavingPerm(true)
+        try {
+            await updateMember(id, editingMember.id_user, editPerm)
+            setShowEditPerm(false)
+            const res = await getGroup(id)
+            const g = res.data.group || res.data
+            setGroup(g)
+            setMyPermission(g.members?.find((m) => m.id_user === user?.id)?.permission)
+        } catch (e) {
+            Alert.alert('Error', e.response?.data?.message || 'No se pudo actualizar el permiso')
+        } finally {
+            setSavingPerm(false)
+        }
     }
 
     const handleRemoveMember = (userId) => {
@@ -233,9 +261,14 @@ export default function GroupDetail() {
                                         <Text style={[styles.permText, { color: ps.text }]}>{PERM_LABELS[item.permission]}</Text>
                                     </View>
                                     {isAdmin && item.id_user !== user?.id && (
-                                        <TouchableOpacity onPress={() => handleRemoveMember(item.id_user)} style={styles.iconBtn}>
-                                            <Ionicons name="remove-circle" size={22} color={colors.error} />
-                                        </TouchableOpacity>
+                                        <View style={styles.memberActions}>
+                                            <TouchableOpacity onPress={() => openEditPerm(item)} style={styles.iconBtn}>
+                                                <Ionicons name="shield-outline" size={22} color={colors.primary} />
+                                            </TouchableOpacity>
+                                            <TouchableOpacity onPress={() => handleRemoveMember(item.id_user)} style={styles.iconBtn}>
+                                                <Ionicons name="remove-circle" size={22} color={colors.error} />
+                                            </TouchableOpacity>
+                                        </View>
                                     )}
                                 </View>
                             )
@@ -251,6 +284,35 @@ export default function GroupDetail() {
                     />
                 </>
             )}
+
+            {/* Edit permission modal */}
+            <Modal visible={showEditPerm} transparent animationType="slide">
+                <View style={styles.overlay}>
+                    <View style={styles.sheet}>
+                        <Text style={styles.sheetTitle}>Cambiar permiso</Text>
+                        <Text style={styles.fieldLabel}>{editingMember?.name}</Text>
+                        <View style={styles.permRow}>
+                            {PERMISSIONS.map((p) => (
+                                <TouchableOpacity
+                                    key={p}
+                                    style={[styles.permOption, editPerm === p && styles.permOptionActive]}
+                                    onPress={() => setEditPerm(p)}
+                                >
+                                    <Text style={[styles.permOptionText, editPerm === p && styles.permOptionTextActive]}>
+                                        {PERM_LABELS[p]}
+                                    </Text>
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                        <TouchableOpacity style={styles.btnPrimary} onPress={handleUpdatePermission} disabled={savingPerm} activeOpacity={0.85}>
+                            {savingPerm ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Guardar</Text>}
+                        </TouchableOpacity>
+                        <TouchableOpacity style={styles.btnCancel} onPress={() => setShowEditPerm(false)}>
+                            <Text style={styles.btnCancelText}>Cancelar</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
 
             {/* Add member modal */}
             <Modal visible={showAdd} transparent animationType="slide">
@@ -339,6 +401,7 @@ const styles = StyleSheet.create({
     memberName: { fontSize: 14, fontWeight: '600', color: colors.text },
     permBadge: { borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 3 },
     permText: { fontSize: 12, fontWeight: '700' },
+    memberActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     separator: { height: 1, backgroundColor: colors.border, marginLeft: spacing.md + 40 + spacing.md },
     empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
     emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
