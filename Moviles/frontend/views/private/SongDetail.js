@@ -16,6 +16,13 @@ import {
     saveOfflineData,
     getOfflineData
 } from '../../services/offlineCache'
+import {
+    enqueueOfflineSongDelete
+} from '../../services/offlineSongs'
+import {
+    removeOfflineData
+} from '../../services/offlineCache'
+
 
 export default function SongDetail() {
     const route = useRoute()
@@ -33,6 +40,51 @@ export default function SongDetail() {
     const [transposedSections, setTransposedSections] = useState(null)
 
     useEffect(() => { loadSong() }, [id])
+
+    const deleteCurrentSong = async() => {
+        try{
+            const result = await enqueueOfflineSongDelete(user?.id,id)
+
+            if(result === 'local-draft'){
+                Alert.alert('Borrador eliminado', 'Se quitó del dispositivo')
+            } else if(result === 'queued'){
+                Alert.alert(
+                    'Eliminacion pendiente',
+                    'La canción se eliminará del servdor cuando vuelva la conexión'
+                )
+            }
+            navigation.goBack()
+        }catch (error) {
+            try{
+                await deleteSong(id)
+                await removeOfflineData(user?.id, 'song', id)
+                await removeOfflineData(user?.id, 'song-summary', id)
+            } catch (deleteError) {
+                if (deleteError.response) {
+                    Alert.alert(
+                        'Error',
+                        deleteError.response.data?.message || 'No se pudo eliminar la canción'
+                    )
+
+                    return
+                }
+
+                try{
+                    const result = await enqueueOfflineSongDelete(user?.id, id)
+
+                    if(result === 'queued') {
+                        Alert.alert(
+                            'Eliminacion pendiente',
+                            'La canción se eliminará del servidor cuando vuelva la conexión'
+                        )
+                        navigation.goBack
+                    }
+                }catch{
+                    Alert.alert('Error', 'No se pudo guardar la eliminación offline')
+                }
+            }
+        }
+    }
 
     const loadSong = async () => {
         try {
@@ -87,7 +139,7 @@ export default function SongDetail() {
     const handleDelete = () => {
         Alert.alert('Eliminar', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteSong(id); navigation.goBack() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
+            { text: 'Eliminar', style: 'destructive', onPress: deleteCurrentSong},
         ])
     }
 

@@ -160,3 +160,80 @@ export async function removePendingSongUpdate(userId, queueId) {
         await saveOfflineData(userId, 'song-summary', operation.songId, syncedSong)
     }
 }
+
+export async function enqueueOfflineSongDelete(userId, songId) {
+    if (!userId || songId == null) {
+        throw new Error('Falta el usuario o el identificador de canción')
+    }
+
+    const queue = await readQueue(userId)
+
+    // Si la canción solo existía en el dispositivo, cancela su creación.
+    if (String(songId).startsWith('local-')) {
+        const createOperation = queue.find(
+            (item) => item.localId === songId
+        )
+
+        const nextQueue = queue.filter(
+            (item) =>
+                item.localId !== songId &&
+                String(item.songId) !== String(songId)
+        )
+
+        await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
+        await removeOfflineData(userId, 'song', songId)
+        await removeOfflineData(userId, 'song-summary', songId)
+
+        return createOperation ? 'local-draft' : 'local-only'
+    }
+
+    const existingDelete = queue.find(
+        (item) =>
+            item.type === 'delete' &&
+            String(item.songId) === String(songId)
+    )
+
+    // Eliminar cancela una edición pendiente de esa misma canción.
+    const nextQueue = queue.filter(
+        (item) =>
+            !(item.type === 'update' &&
+                String(item.songId) === String(songId))
+    )
+
+    if (!existingDelete) {
+        nextQueue.push({
+            type: 'delete',
+            queueId: `delete-${userId}-${songId}-${Date.now()}`,
+            songId,
+        })
+    }
+
+    const song = await getOfflineData(userId, 'song', songId)
+
+    if (song) {
+        const markedForDeletion = { ...song, pendingDelete: true }
+        await saveOfflineData(userId, 'song', songId, markedForDeletion)
+        await saveOfflineData(
+            userId,
+            'song-summary',
+            songId,
+            markedForDeletion
+        )
+    }
+
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
+    return 'queued'
+}
+
+export async function removePendingSongDelete(userId, queueId) {
+    const queue = await readQueue(userId)
+    const operation = queue.find((item) => item.queueId === queueId)
+
+    if (!operation) return
+
+    const nextQueue = queue.filter((item) => item.queueId !== queueId)
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
+
+    await removeOfflineData(userId, 'song', operation.songId)
+    await removeOfflineData(userId, 'song-summary', operation.songId)
+}

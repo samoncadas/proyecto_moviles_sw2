@@ -43,7 +43,7 @@ export default function Home() {
             )
         } catch {
             const cachedSongs = await getOfflineData(user?.id, 'song-summary')
-            setAllSongs(cachedSongs)
+            setAllSongs(cachedSongs.filter((song) => !song.pendingDelete))
 
             if (cachedSongs.length === 0) {
                 Alert.alert('Sin conexión', 'No hay canciones guardadas en este dispositivo')
@@ -61,6 +61,25 @@ export default function Home() {
         : allSongs
 
     const handleSearch = (text) => setSearch(text)
+
+    const hiddenIds = new Set(
+        cachedSongs
+            .filter((song) => song.pendingDelete)
+            .map((song) => String(song.id))
+    )
+
+    const visibleServerSongs = serverSongs.filter(
+        (song) => !hiddenIds.has(String(song.id))
+    )
+
+    setAllSongs([
+        ...visibleServerSongs,
+        ...pendingSongs.filter(
+            (localSong) => !visibleServerSongs.some(
+                (song) => String(song.id) === String(localSong.id)
+            )
+        )
+    ])
 
     return (
         <View style={styles.container}>
