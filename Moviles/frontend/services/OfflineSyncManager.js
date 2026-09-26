@@ -9,7 +9,7 @@ import {
 } from './offlineSongs'
 import { createSong, updateSong, deleteSong } from './songs'
 import { removeSongFromCollection } from './collections'
-import { getPendingCollectionRemovals, removePendingCollectionRemoval } from './offlineCollections'
+import { getAllPendingCollectionRemovals, removePendingCollectionRemoval } from './offlineCollections'
 
 export default function OfflineSyncManager() {
     const { user } = useAuth()
@@ -56,7 +56,7 @@ export default function OfflineSyncManager() {
                     break
                 }
             }
-            const collectionOperations = await getPendingCollectionRemovals(user.id)
+            const collectionOperations = await getAllPendingCollectionRemovals(user.id)
 
             for(const item of collectionOperations){
                 try{

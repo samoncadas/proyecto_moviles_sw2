@@ -11,7 +11,9 @@ import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {useAuth} from '../../store/authStore'
 import {
     saveOfflineData,
-    getOfflineData
+    getOfflineData,
+    getOfflineList,
+    getCollections
 } from '../../services/offlineCache'
 
 export default function Collections() {
@@ -36,7 +38,7 @@ export default function Collections() {
                 )
             )
         } catch {
-            const cached = await getOfflineData(user?.id, 'collection-summary')
+            const cached = await getOfflineList(user?.id, 'collection-summary')
             setCollections(cached)
 
             if (cached.length === 0) {
