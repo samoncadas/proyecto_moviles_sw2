@@ -12,6 +12,7 @@ import {useAuth} from '../../store/authStore'
 import {
     saveOfflineData,
     getOfflineList,
+    enqueueOfflineCollection
 } from '../../services/offlineCache'
 
 export default function Collections() {
@@ -51,13 +52,41 @@ export default function Collections() {
     useFocusEffect(useCallback(() => { fetchCollections() }, [fetchCollections]))
 
     const handleCreate = async () => {
-        if (!newName.trim()) return
+        const name = newName.trim()
+        if (!name) return
+
         setCreating(true)
+
         try {
-            await createCollection({ name: newName.trim() })
-            setNewName(''); setShowCreate(false); fetchCollections()
-        } catch {
-            Alert.alert('Error', 'No se pudo crear la colección')
+            await createCollection({ name })
+            setNewName('')
+            setShowCreate(false)
+            fetchCollections()
+        } catch (error) {
+            if (error.response) {
+                Alert.alert(
+                    'Error',
+                    error.response.data?.message || 'No se pudo crear la colección'
+                )
+                return
+            }
+
+            try {
+                const localCollection = await enqueueOfflineCollection(user?.id, name)
+
+                setCollections((current) => [...current, localCollection])
+                setNewName('')
+                setShowCreate(false)
+                Alert.alert(
+                    'Guardada',
+                    'La colección se creará en el servidor cuando vuelva la conexión'
+                )
+            } catch {
+                Alert.alert(
+                    'Error',
+                    'No se pudo guardar la colección en este dispositivo'
+                )
+            }
         } finally {
             setCreating(false)
         }

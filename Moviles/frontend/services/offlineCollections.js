@@ -165,7 +165,19 @@ export async function enqueueCollectionDeletion(userId, collectionId) {
 
     const queue = await readQueue(userId)
 
-    // Al eliminar la colección, sus otras operaciones pendientes ya no aplican.
+    if (String(collectionId).startsWith('local-collection-')) {
+        const nextQueue = queue.filter(
+            (item) =>
+                String(item.collectionId) !== String(collectionId) &&
+                String(item.localId) !== String(collectionId)
+        )
+
+        await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
+        await removeOfflineData(userId, 'collection', collectionId)
+        await removeOfflineData(userId, 'collection-summary', collectionId)
+        return
+    }
+
     const nextQueue = queue.filter(
         (item) => String(item.collectionId) !== String(collectionId)
     )
@@ -177,7 +189,92 @@ export async function enqueueCollectionDeletion(userId, collectionId) {
     })
 
     await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
-
     await removeOfflineData(userId, 'collection', collectionId)
     await removeOfflineData(userId, 'collection-summary', collectionId)
+}
+
+export async function enqueueOfflineCollection(userId, name) {
+    if (!userId || !name?.trim()) {
+        throw new Error('Faltan datos para crear la colección')
+    }
+
+    const clientId = `${userId}-${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2)}`
+    const localId = `local-collection-${clientId}`
+
+    const collection = {
+        id: localId,
+        _id: localId,
+        name: name.trim(),
+        id_user: userId,
+        id_group: null,
+        songs: [],
+        pendingSync: true,
+        client_id: clientId,
+    }
+
+    const queue = await readQueue(userId)
+    queue.push({
+        type: 'create',
+        queueId: `collection-create-${clientId}`,
+        localId,
+        clientId,
+        payload: {
+            name: collection.name,
+            client_id: clientId,
+        },
+    })
+
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(queue))
+    await saveOfflineData(userId, 'collection-summary', localId, collection)
+    await saveOfflineData(userId, 'collection', localId, {
+        collection,
+        songs: [],
+    })
+
+    return collection
+}
+
+export async function replaceLocalCollectionId(userId, localId, serverId) {
+    const queue = await readQueue(userId)
+
+    const nextQueue = queue.map((item) =>
+        String(item.collectionId) === String(localId)
+            ? { ...item, collectionId: serverId }
+            : item
+    )
+
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
+
+    const cachedSummary = await getOfflineData(
+        userId,
+        'collection-summary',
+        localId
+    )
+    const cachedDetail = await getOfflineData(userId, 'collection', localId)
+
+    if (cachedSummary) {
+        await saveOfflineData(userId, 'collection-summary', serverId, {
+            ...cachedSummary,
+            id: serverId,
+            _id: serverId,
+            pendingSync: false,
+        })
+    }
+
+    if (cachedDetail) {
+        await saveOfflineData(userId, 'collection', serverId, {
+            ...cachedDetail,
+            collection: {
+                ...cachedDetail.collection,
+                id: serverId,
+                _id: serverId,
+                pendingSync: false,
+            },
+        })
+    }
+
+    await removeOfflineData(userId, 'collection-summary', localId)
+    await removeOfflineData(userId, 'collection', localId)
 }

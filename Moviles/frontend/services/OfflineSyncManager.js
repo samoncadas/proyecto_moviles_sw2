@@ -8,8 +8,8 @@ import {
     removePendingSongDelete
 } from './offlineSongs'
 import { createSong, updateSong, deleteSong } from './songs'
-import { addSongToCollection, removeSongFromCollection, deleteCollection } from './collections'
-import { getAllPendingCollectionOperations, removePendingCollectionRemoval } from './offlineCollections'
+import { addSongToCollection, removeSongFromCollection, deleteCollection, createCollection } from './collections'
+import { getAllPendingCollectionOperations, removePendingCollectionRemoval, replaceLocalCollectionId } from './offlineCollections'
 
 export default function OfflineSyncManager() {
     const { user } = useAuth()
@@ -62,6 +62,29 @@ export default function OfflineSyncManager() {
             for (const item of collectionOperations) {
                 try {
                     
+                    if (item.type === 'create') {
+                        const response = await createCollection(item.payload)
+
+                        let body = response.data?.body
+                        if (typeof body === 'string') {
+                            body = JSON.parse(body)
+                        }
+
+                        const serverId =
+                            body?.collection?.id ||
+                            body?.collection?._id ||
+                            response.data?.collection?.id ||
+                            response.data?.collection?._id
+
+                        if (!serverId) {
+                            throw new Error('El servidor no devolvió la ID de la colección')
+                        }
+
+                        await replaceLocalCollectionId(user.id, item.localId, serverId)
+                        await removePendingCollectionRemoval(user.id, item.queueId)
+                        continue
+                    }
+
                     if(item.type === 'delete'){
                         try{
                             await deleteCollection(item.collectionId)

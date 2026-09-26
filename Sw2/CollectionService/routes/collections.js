@@ -60,16 +60,35 @@ router.get('/:id', authenticate, async(req,res) =>{
 
 router.post('/', authenticate, async (req, res) => {
     try{
-        const { name, id_group} = req.body
+        const { name, id_group, client_id } = req.body
 
         if (!name || !name.trim()){
             return res.status(422).json({success: false, errors: {name: 'El nombre es requerido para crear la coleccion'}})
         }
 
+        if(client_id){
+            const exisiting = await Collection.findOne({
+                id_user: req.body.user_id,
+                client_id
+            })
+
+            if(exisiting){
+                return res.json({
+                    success: true,
+                    collection: {
+                        id: existing._id,
+                        name: existing.name
+                    }
+                })
+            }
+        }
+
+
         const collection = await Collection.create({
             name: name.trim(),
             id_user: req.body.user_id,
-            id_group: id_group || null
+            id_group: id_group || null,
+            client_id: client_id || null
         })
 
         return res.status(201).json({
