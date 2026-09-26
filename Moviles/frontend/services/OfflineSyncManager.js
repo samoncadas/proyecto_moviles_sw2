@@ -81,6 +81,14 @@ export default function OfflineSyncManager() {
                         }
 
                         await replaceLocalCollectionId(user.id, item.localId, serverId)
+
+                        for (const pendingOperation of collectionOperations){
+                            if(
+                                String(pendingOperation.collectionId) === String(item.localId)
+                            ){
+                                pendingOperation.collectionId = serverId
+                            }
+                        }
                         await removePendingCollectionRemoval(user.id, item.queueId)
                         continue
                     }

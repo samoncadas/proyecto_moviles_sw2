@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { getOfflineData, saveOfflineData } from './offlineCache'
 import {
     getOfflineData,
     saveOfflineData,
@@ -38,6 +37,7 @@ export async function enqueueCollectionSongRemoval(
     const queue = await readQueue(userId)
     const exists = queue.some(
         (item) =>
+            item.type !== 'add' &&
             String(item.collectionId) === String(collectionId) &&
             String(item.songId) === String(songId)
     )

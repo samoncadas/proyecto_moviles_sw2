@@ -11,9 +11,9 @@ import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {useAuth} from '../../store/authStore'
 import {
     saveOfflineData,
-    getOfflineList,
-    enqueueOfflineCollection
+    getOfflineList
 } from '../../services/offlineCache'
+import { enqueueOfflineCollection } from '../../services/offlineCollections'
 
 export default function Collections() {
     const [collections, setCollections] = useState([])
