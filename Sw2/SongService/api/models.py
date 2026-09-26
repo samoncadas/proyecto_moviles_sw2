@@ -17,6 +17,7 @@ class Song(db.Model):
     tone = db.Column(db.String(10), nullable = False)
     id_user = db.Column(db.Integer, nullable = False)
     created_at = db.Column(db.DateTime, server_default = db.func.now())
+    sections = db.Column(db.JSON, nullable= False, default=list)
     authors = db.relationship('Author', secondary = 'author_song', back_populates = 'songs')
 
 

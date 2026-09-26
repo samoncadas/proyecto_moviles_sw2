@@ -48,6 +48,7 @@ def get_song(id):
         'id': song.id,
         'name': song.name,
         'lyric': song.lyric,
+        'sections': song.sections or [],
         'tone': song.tone,
         'id_user': song.id_user,
         'authors': [{'id': a.id, 'name': a.name} for a in song.authors],
@@ -58,11 +59,23 @@ def get_song(id):
 def create_song():
     data = request.get_json()
 
+    sections = data.get('sections', [])
+
+    if not isinstance(sections, list):
+        return jsonify({
+            'succes': False,
+            'errors': {'sections': 'Las secciones deber ser una lista'}
+        }), 422
+
+    if not data.get('lyric') and not sections:
+        return jsonify({
+            'succes': False,
+            'errors': {'sections': 'La cancion debe tener al menos una sección'}
+        }),  422
+    
     errors = {}
     if not data.get('name'):
         errors['name'] = 'Se requiere el nombre para completar el guardado'
-    if not data.get('lyric'):
-        errors['lyric'] = 'Se requiere la letra para completar el guardado'
     if not data.get('tone'):
         errors['tone'] = 'Se requiere la tonalidad para completar el guardado'
     
@@ -74,6 +87,7 @@ def create_song():
     song = Song(
         name = data['name'],
         lyric = data['lyric'],
+        sections=sections,
         tone = data['tone'],
         id_user = current_user_id
     )
@@ -112,6 +126,13 @@ def update_song(id):
     data = request.get_json()
     song.name = data.get('name', song.name)
     song.lyric = data.get('lyric', song.lyric)
+    if 'sections' in data:
+        if not isinstance(data['sections'], list):
+            return jsonify({
+                'succes': False,
+                'errors': {'sections': 'Las secciones deber ser una lista'}
+            }), 422
+        song.sections = data['sections']
     song.tone = data.get('tone', song.tone)
 
     if 'author_ids' in data:
