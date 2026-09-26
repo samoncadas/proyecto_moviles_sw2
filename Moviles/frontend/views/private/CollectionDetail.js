@@ -9,6 +9,7 @@ import { useAuth } from '../../store/authStore'
 import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {saveOfflineData, getOfflineData} from '../../services/offlineCache' 
+import { getPendingCollectionRemovals, enqueueCollectionSongRemoval } from '../../services/offlineCollections'
 
 export default function CollectionDetail() {
     const route = useRoute()
@@ -31,8 +32,21 @@ export default function CollectionDetail() {
         try{
             const res = await getCollection(id)
             const col = res.data.collection || res.data
+
+            const pendingRemovals = await getPendingCollectionRemovals(user?.id,id)
+            const pendingSongsIds = new Set(
+                pendingRemovals.map((item) => String(item.songId))
+            )
+
+            const visibleCollection = {
+                ...col,
+                songs: (col.songs || []).filter(
+                    (item) => !pendingSongsIds.has(String(item.id_song))
+                )
+            }
+
             const details = await Promise.all(
-                (col.songs || []).map(async (item) => {
+                (visibleCollection.songs || []).map(async (item) => {
                     const songId = item.id_song
 
                     try{
@@ -47,11 +61,11 @@ export default function CollectionDetail() {
             )
 
             const cachedCollection = {
-                collection: col,
+                collection: visibleCollection,
                 songs: details.filter(Boolean),
             }
 
-            setCollection(col)
+            setCollection(visibleCollection)
             setSongs(cachedCollection.songs)
             await saveOfflineData(user?.id, 'collection', id, cachedCollection)
         } catch{
@@ -73,7 +87,10 @@ export default function CollectionDetail() {
         Alert.alert('Quitar canción', '¿Quitar de esta colección?', [
             { text: 'Cancelar', style: 'cancel' },
             {
-                text: 'Quitar', style: 'destructive', onPress: async () => {
+                text: 'Quitar', 
+                style: 'destructive', 
+                onPress: async () => {
+                    
                     try {
                         await removeSongFromCollection(id, songId)
                         setSongs((p) => p.filter((s) => s.id !== songId))

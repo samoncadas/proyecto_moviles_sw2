@@ -8,6 +8,8 @@ import {
     removePendingSongDelete
 } from './offlineSongs'
 import { createSong, updateSong, deleteSong } from './songs'
+import { removeSongFromCollection } from './collections'
+import { getPendingCollectionRemovals, removePendingCollectionRemoval } from './offlineCollections'
 
 export default function OfflineSyncManager() {
     const { user } = useAuth()
@@ -51,6 +53,21 @@ export default function OfflineSyncManager() {
                     }
                 } catch {
                     // Conserva esta operación y las siguientes para otro intento.
+                    break
+                }
+            }
+            const collectionOperations = await getPendingCollectionRemovals(user.id)
+
+            for(const item of collectionOperations){
+                try{
+                    await removeSongFromCollection(item.collectionId, item.songId)        
+                    await removePendingCollectionRemoval(user.id, item.queueId)        
+                } catch (error){
+                    if(error.response?.status === 404){
+                        await removePendingCollectionRemoval(user.id, item.queueId)
+                        continue
+                    }
+
                     break
                 }
             }
