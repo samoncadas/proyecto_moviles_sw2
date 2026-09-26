@@ -4,10 +4,12 @@ import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getSong, updateSong, getAuthors, createAuthor } from '../../services/songs'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {useAccessibility} from '../../store/accessibilityStore'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
 export default function EditSong() {
+    const {fontScale} = useAccessibility()
     const route = useRoute()
     const { id } = route.params
     const navigation = useNavigation()
@@ -96,7 +98,7 @@ export default function EditSong() {
 
                 <View style={styles.field}>
                     <Text style={styles.label}>Letra *</Text>
-                    <TextInput style={styles.textarea} value={lyric} onChangeText={setLyric} multiline textAlignVertical="top" placeholderTextColor={colors.textMuted} />
+                    <TextInput style={[styles.textarea, {fontSize: 15 * fontScale}]} value={lyric} onChangeText={setLyric} multiline textAlignVertical="top" placeholderTextColor={colors.textMuted} />
                 </View>
             </ScrollView>
 

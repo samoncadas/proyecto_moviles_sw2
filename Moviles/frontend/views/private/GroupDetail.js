@@ -7,6 +7,7 @@ import { getGroupCollections, deleteCollection, deleteGroupCollection } from '..
 import { useAuth } from '../../store/authStore'
 import CollectionCard from '../../components/CollectionCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {saveOfflineData, getOfflineData} from '../../services/offlineCache'
 
 const PERMISSIONS = ['admin', 'editor', 'reader']
 const PERM_LABELS = { admin: 'Admin', editor: 'Editor', reader: 'Lector' }
@@ -44,12 +45,22 @@ export default function GroupDetail() {
         try {
             const groupRes = await getGroup(id)
             const g = groupRes.data.group || groupRes.data
+            await saveOfflineData(user?.id, 'group', id, g)
             setGroup(g)
             setMyPermission(g.members?.find((m) => m.id_user === user?.id)?.permission)
         } catch {
-            Alert.alert('Error', 'No se pudo cargar el grupo')
-            navigation.goBack()
-            return
+            const cachedGroup = await getOfflineData(user?.id, 'group', id)
+
+            if(cachedGroup){
+                setGroup(cachedGroup)
+                setMyPermission(
+                    cachedGroup.members?.find((m) => m.id_user === user?.id)?.permission
+                )
+            } else{
+                Alert.alert('Error', 'No hay conexión y este grupo no está guardado')
+                navigation.goBack()
+                return
+            }
         } finally {
             setLoading(false)
         }
@@ -58,10 +69,19 @@ export default function GroupDetail() {
     }
 
     const loadCollections = async () => {
-        try {
+        try{
             const res = await getGroupCollections(id)
-            setCollections(res.data.collections || res.data || [])
-        } catch { /* silently ignore */ }
+            const data = res.data.collections || res.data || []
+            setCollections(data)
+            await saveOfflineData(user?.id, 'groups-collections', id, data)
+        } catch{
+            const cachedCollections = await getOfflineData(
+                user?.id,
+                'group-collections',
+                id
+            )
+            setCollections(cachedCollections || [])
+        }
     }
 
     const handleAddMember = async () => {

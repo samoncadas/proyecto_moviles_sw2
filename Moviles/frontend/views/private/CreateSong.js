@@ -4,10 +4,12 @@ import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { createSong, getAuthors, createAuthor } from '../../services/songs'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { useAccessibility } from '../../store/accessibilityStore'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
 export default function CreateSong() {
+    const {fontScale} = useAccessibility()
     const navigation = useNavigation()
     const [name, setName] = useState('')
     const [lyric, setLyric] = useState('')
@@ -88,7 +90,7 @@ export default function CreateSong() {
                     <Text style={styles.label}>Letra en formato ChordPro *</Text>
                     <Text style={styles.hint}>Ejemplo: [C]Amazing [G]grace how [Am]sweet</Text>
                     <TextInput
-                        style={styles.textarea} placeholder="[C]Escribe la letra con acordes..."
+                        style={[styles.textarea, {fontSize: 15 * fontScale}]} placeholder="[C]Escribe la letra con acordes..."
                         placeholderTextColor={colors.textMuted} value={lyric} onChangeText={setLyric}
                         multiline textAlignVertical="top"
                     />

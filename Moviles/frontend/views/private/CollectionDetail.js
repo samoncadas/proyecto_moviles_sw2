@@ -8,6 +8,7 @@ import { getSong } from '../../services/songs'
 import { useAuth } from '../../store/authStore'
 import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {saveOfflineData, getOfflineData} from '../../services/offlineCache' 
 
 export default function CollectionDetail() {
     const route = useRoute()
@@ -27,22 +28,43 @@ export default function CollectionDetail() {
     useEffect(() => { loadCollection() }, [id])
 
     const loadCollection = async () => {
-        try {
+        try{
             const res = await getCollection(id)
             const col = res.data.collection || res.data
-            setCollection(col)
-            if (col.songs?.length > 0) {
-                const details = await Promise.all(
-                    col.songs.map((s) => getSong(s.id_song).then((r) => r.data).catch(() => null))
-                )
-                setSongs(details.filter(Boolean))
-            } else {
-                setSongs([])
+            const details = await Promise.all(
+                (col.songs || []).map(async (item) => {
+                    const songId = item.id_song
+
+                    try{
+                        const songRes = await getSong(songId)
+                        const song = songRes.data
+                        await saveOfflineData(user?.id, 'song', songId, song)
+                        return song
+                    } catch{
+                        return getOfflineData(user?.id, 'song', songId)
+                    }
+                })
+            )
+
+            const cachedCollection = {
+                collection: col,
+                songs: details.filter(Boolean),
             }
-        } catch {
-            Alert.alert('Error', 'No se pudo cargar')
-            navigation.goBack()
-        } finally {
+
+            setCollection(col)
+            setSongs(cachedCollection.songs)
+            await saveOfflineData(user?.id, 'collection', id, cachedCollection)
+        } catch{
+            const cachedCollection = await getOfflineData(user?.id, 'collection', id)
+
+            if (cachedCollection){
+                setCollection(cachedCollection.collection)
+                setSongs(cachedCollection.songs || [])
+            } else{
+                Alert.alert('Error', 'No hay conexión y esta collección no está guardada')
+                navigation.goBack()
+            }
+        }finally {
             setLoading(false)
         }
     }

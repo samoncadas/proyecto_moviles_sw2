@@ -10,12 +10,14 @@ import { transpose, getNotes } from '../../services/transpose'
 import { getCollections, addSongToCollection } from '../../services/collections'
 import ChordProViewer from '../../components/ChordProViewer'
 import { useAuth } from '../../store/authStore'
+import { useAccessibility } from '../../store/accessibilityStore'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 export default function SongDetail() {
     const route = useRoute()
     const { id } = route.params
     const { user } = useAuth()
+    const { fontScale } = useAccessibility()
     const navigation = useNavigation()
     const [song, setSong] = useState(null)
     const [loading, setLoading] = useState(true)
@@ -125,7 +127,7 @@ export default function SongDetail() {
             )}
 
             <ScrollView style={styles.lyricsScroll} contentContainerStyle={styles.lyricsContent}>
-                <ChordProViewer lyrics={transposedLyric || song?.lyric} />
+                <ChordProViewer lyrics={transposedLyric || song?.lyric} fontScale={fontScale} />
             </ScrollView>
 
             <Modal visible={showAddToCollection} transparent animationType="slide">

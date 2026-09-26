@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
     View, Text, TextInput, TouchableOpacity,
     Alert, KeyboardAvoidingView, Platform,
@@ -15,8 +15,14 @@ export default function Login() {
     const [password, setPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
     const [loading, setLoading] = useState(false)
-    const { singIn } = useAuth()
+    const { singIn, user, loading: authLoading } = useAuth()
     const navigation = useNavigation()
+
+    useEffect(() => {
+        if (!authLoading && user) {
+            navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] })
+        }
+    }, [authLoading, user, navigation])
 
     const handleLogin = async () => {
         if (!email || !password) {
@@ -27,12 +33,19 @@ export default function Login() {
         try {
             const data = await login(email, password)
             singIn(data.user, data.token)
-            navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] })
         } catch (error) {
             Alert.alert('Error', error.response?.data?.message || 'Credenciales incorrectas')
         } finally {
             setLoading(false)
         }
+    }
+
+    if(authLoading || user){
+        return(
+            <View style={styles.container}>
+                <ActivityIndicator size="large" color={colors.primary}/>
+            </View>
+        )
     }
 
     return (
