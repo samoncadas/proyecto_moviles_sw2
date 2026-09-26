@@ -56,3 +56,39 @@ export async function removePendingSongCreate(userId, clientId, localId) {
     await removeOfflineData(userId, 'song', localId)
     await removeOfflineData(userId, 'song-summary', localId)
 }
+
+export async function updateOfflinePendingSong(
+    userId,
+    localId,
+    payload,
+    authors = []
+) {
+    if (!userId || !String(localId).startsWith('local-')) {
+        throw new Error('Esta canción no es un borrador local')
+    }
+
+    const queue = await readQueue(userId)
+    const pendingCreate = queue.find((item) => item.localId === localId)
+
+    if (!pendingCreate) {
+        throw new Error('El borrador ya fue sincronizado o no existe')
+    }
+
+    pendingCreate.payload = {
+        ...pendingCreate.payload,
+        ...payload,
+        client_id: pendingCreate.clientId,
+    }
+
+    const localSong = {
+        ...pendingCreate.payload,
+        id: localId,
+        id_user: userId,
+        authors,
+        pendingSync: true,
+    }
+
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(queue))
+    await saveOfflineData(userId, 'song', localId, localSong)
+    await saveOfflineData(userId, 'song-summary', localId, localSong)
+}

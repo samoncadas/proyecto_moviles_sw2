@@ -15,7 +15,7 @@ export default function CreateSong() {
     const {fontScale} = useAccessibility()
     const navigation = useNavigation()
     const [name, setName] = useState('')
-    const [section, setSection] = useState([])
+    const [sections, setSections] = useState([])
     const [tone, setTone] = useState('C')
     const [selectedAuthors, setSelectedAuthors] = useState([])
     const [authors, setAuthors] = useState([])

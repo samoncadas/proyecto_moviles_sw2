@@ -6,6 +6,12 @@ import { getSong, updateSong, getAuthors, createAuthor } from '../../services/so
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {useAccessibility} from '../../store/accessibilityStore'
 import SongSectionEditor from '../../components/SongSectionsEditor'
+import { useAuth } from '../../store/authStore'
+import {
+    getOfflineData,
+    saveOfflineData,
+} from '../../services/offlineCache'
+import { updateOfflinePendingSong } from '../../services/offlineSongs'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
@@ -24,22 +30,57 @@ export default function EditSong() {
     const [saving, setSaving] = useState(false)
     const [showTone, setShowTone] = useState(false)
     const [showAuthors, setShowAuthors] = useState(false)
+    const {user} = useAuth()
 
     useEffect(() => {
-        Promise.all([getSong(id), getAuthors()])
-            .then(([s, a]) => { const sg = s.data; setName(sg.name); setSections(
-                Array.isArray(sqrt.sections) && sg.sections.length > 0
-                    ? sg.sections
-                    : [{
-                        id:`Legacy-${sg.id}`,
-                        type: 'Letra',
-                        title: 'Letra',
-                        lyric: sg.lyric || '',
-                    }]
-            ); setTone(sg.tone); setSelectedAuthors(sg.authors || []); setAuthors(a.data) })
-            .catch(() => { Alert.alert('Error', 'No se pudo cargar'); navigation.goBack() })
-            .finally(() => setLoading(false))
-    }, [id])
+        const loadSong = async () => {
+            try {
+                let song
+
+                if (String(id).startsWith('local-')) {
+                    song = await getOfflineData(user?.id, 'song', id)
+                } else {
+                    try {
+                        const response = await getSong(id)
+                        song = response.data
+                        await saveOfflineData(user?.id, 'song', id, song)
+                    } catch {
+                        song = await getOfflineData(user?.id, 'song', id)
+                    }
+                }
+
+                if (!song) {
+                    throw new Error('La canción no está guardada en este dispositivo')
+                }
+
+                const authorsResponse = await getAuthors().catch(() => ({
+                    data: song.authors || [],
+                }))
+
+                setName(song.name || '')
+                setSections(
+                    Array.isArray(song.sections) && song.sections.length > 0
+                        ? song.sections
+                        : [{
+                            id: `legacy-${song.id}`,
+                            type: 'Letra',
+                            title: 'Letra',
+                            lyric: song.lyric || '',
+                        }]
+                )
+                setTone(song.tone || 'C')
+                setSelectedAuthors(song.authors || [])
+                setAuthors(authorsResponse.data || [])
+            } catch {
+                Alert.alert('Error', 'No se pudo cargar la canción guardada')
+                navigation.goBack()
+            } finally {
+                setLoading(false)
+            }
+        }
+
+        loadSong()
+    }, [id, user?.id])
 
     const handleAddAuthor = async () => {
         if (!newAuthor.trim()) return
@@ -75,7 +116,26 @@ export default function EditSong() {
         
         setSaving(true)
         try {
-            await updateSong(id, { name: name.trim(), lyric, sections, tone, author_ids: selectedAuthors.map((authos) => authos.id) })
+            const payload = {
+                name: name.trim(),
+                lyric,
+                sections,
+                tone,
+                author_ids: selectedAuthors.map((author) => author.id),
+            }
+
+            if (String(id).startsWith('local-')) {
+                await updateOfflinePendingSong(user?.id, id, payload, selectedAuthors)
+
+                Alert.alert(
+                    'Borrador actualizado',
+                    'Los cambios se sincronizarán junto con la canción cuando vuelva la conexión.'
+                )
+                navigation.goBack()
+                return
+            }
+
+            await updateSong(id, payload)
             navigation.goBack()
         } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al guardar') }
         finally { setSaving(false) }
