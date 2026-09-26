@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors, spacing, radius } from "../../styles/theme";
+import { colors, spacing, radius } from "../styles/theme";
 import ChordPicker from "./ChordPicker";
 
 const SECTION_TYPES = ["Intro", "Verso", "Pre-coro", "Coro", "Puente", "Outro"];
@@ -52,7 +52,7 @@ export default function SongSectionsEditor({ sections, onChange, fontScale = 1 }
     }
 
     const insertChord = (chord) => {
-        const section = sections.find((item) => item.id === chordSectionsId)
+        const section = sections.find((item) => item.id === chordSectionId)
         if(!section) return
 
         const selection = selections[chordSectionId] || {
@@ -119,7 +119,7 @@ export default function SongSectionsEditor({ sections, onChange, fontScale = 1 }
                 </TouchableOpacity>
             </View>
 
-            {sections-length === 0 ? (
+            {sections.length === 0 ? (
                 <Text style={styles.empty}>
                     Todavía no hay secciones. Agreag una para comenzar
                 </Text>
@@ -133,7 +133,7 @@ export default function SongSectionsEditor({ sections, onChange, fontScale = 1 }
                                 onPress={() => moveSection(index, -1)}
                                 disabled={index === 0}
                                 accessibilityRole="button"
-                                accessibilityLabel={`Subir $section.title}`}
+                                accessibilityLabel={`Subir ${section.title}`}
                             >
                                 <Ionicons
                                     name="arrow-up-circle-outline"
@@ -170,13 +170,13 @@ export default function SongSectionsEditor({ sections, onChange, fontScale = 1 }
                     </View>
                     
                     <TouchableOpacity
-                        style={styles.chorButton}
+                        style={styles.chordButton}
                         onPress={() => setChordSectionId(section.id)}
                         accessibilityRole="button"
-                        accessibilityLable={`Insertar acorde en ${section.title}`}
+                        accessibilityLabel={`Insertar acorde en ${section.title}`}
                     >
                         <Ionicons name="musical-note" size={16} color={colors.primary}/>
-                        <Text style={styles.chorButtonText}>Insertar acorde</Text>
+                        <Text style={styles.chordButtonText}>Insertar acorde</Text>
                     </TouchableOpacity>
 
                     <TextInput

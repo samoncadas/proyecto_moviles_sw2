@@ -14,7 +14,7 @@ import { useAccessibility } from '../../store/accessibilityStore'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {
     saveOfflineData,
-    getOfflineList
+    getOfflineData
 } from '../../services/offlineCache'
 
 export default function SongDetail() {
@@ -30,7 +30,7 @@ export default function SongDetail() {
     const [showTranspose, setShowTranspose] = useState(false)
     const [collections, setCollections] = useState([])
     const [showAddToCollection, setShowAddToCollection] = useState(false)
-    const [transposedSecions, setTransposedSections] = useState(null)
+    const [transposedSections, setTransposedSections] = useState(null)
 
     useEffect(() => { loadSong() }, [id])
 

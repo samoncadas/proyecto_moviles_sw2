@@ -111,7 +111,7 @@ export default function CreateSong() {
                     </View>
                 </View>
 
-                <SongSectionEdit
+                <SongSectionEditor
                     sections={sections}
                     onChange={setSections}
                     fontScale={fontScale}
