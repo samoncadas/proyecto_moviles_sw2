@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, radius } from "../../styles/theme";
+import ChordPicker from "./ChordPicker";
 
 const SECTION_TYPES = ["Intro", "Verso", "Pre-coro", "Coro", "Puente", "Outro"];
 
@@ -18,6 +19,9 @@ function makeSection(type, sections){
 
 export default function SongSectionsEditor({ sections, onChange, fontScale = 1 }) {
     const [customType, setCustomType] = useState('');
+    const [chordSectionId, setChordSectionId] = useState(null)
+    const [selections, setSelections] = useState({})
+    const inputRefs = useRef({})
 
     const addSection = (type) => {
         const cleanType = type.trim()
@@ -45,6 +49,36 @@ export default function SongSectionsEditor({ sections, onChange, fontScale = 1 }
 
     const removeSection = (id) => {
         onChange(sections.filter((section) => section.id !== id))
+    }
+
+    const insertChord = (chord) => {
+        const section = sections.find((item) => item.id === chordSectionsId)
+        if(!section) return
+
+        const selection = selections[chordSectionId] || {
+            start: section.lyric.length,
+            end: section.lyric.length
+        }
+
+        const start = selection.start
+        const end = selection.end
+        const chordText = `[${chord}]`
+        const nextLyric =
+            section.lyric.slice(0, start) +
+            chordText +
+            section.lyric.slice(end)
+        const cursor = start + chordText.length
+
+        updateLyric(chordSectionId, nextLyric)
+        setSelections((previous) => ({
+            ...previous,
+            [chordSectionId]: {start: cursor, end: cursor}
+        }))
+
+        const input = inputRefs.current[chordSectionId]
+        setChordSectionId(null)
+
+        requestAnimationFrame(() => input?.focus())
     }
 
     return(
@@ -134,18 +168,43 @@ export default function SongSectionsEditor({ sections, onChange, fontScale = 1 }
                             </TouchableOpacity>
                         </View>
                     </View>
+                    
+                    <TouchableOpacity
+                        style={styles.chorButton}
+                        onPress={() => setChordSectionId(section.id)}
+                        accessibilityRole="button"
+                        accessibilityLable={`Insertar acorde en ${section.title}`}
+                    >
+                        <Ionicons name="musical-note" size={16} color={colors.primary}/>
+                        <Text style={styles.chorButtonText}>Insertar acorde</Text>
+                    </TouchableOpacity>
 
                     <TextInput
+                        ref={(input) => {
+                            inputRefs.current[section.id] = input
+                        }}
                         style={[styles.textarea, {fontSize: 15 * fontScale}]}
-                        value={section-lyric}
+                        value={section.lyric}
+                        selection={selections[section.id]}
+                        onSelectionChange={({nativeEvent}) => {
+                            setSelections((previous) => ({
+                                ...previous,
+                                [section.id]: nativeEvent.selection,
+                            }))
+                        }}
                         onChangeText={(text) => updateLyric(section.id, text)}
-                        placeholder={`Escribe aqui la letra de ${section.title} en formato ChordPro...`}
+                        placeholder={`Escribe aqui la letra de ${section.title} en formato ChordPro`}
                         placeholderTextColor={colors.textMuted}
                         multiline
                         textAlignVertical="top"
                     />
                 </View>
             ))}
+            <ChordPicker
+                visible={chordSectionId !== null}
+                onClose={() => setChordSectionId(null)}
+                onInsert={insertChord}
+            />
         </View>
 
     )
@@ -208,5 +267,21 @@ const styles = StyleSheet.create({
         padding: spacing.md,
         color: colors.text,
         backgroundColor: colors.background,
+    },
+
+    chordButton: {
+        alignSelf: 'flex-start',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.xs,
+        borderWidth: 1,
+        borderColor: colors.primary,
+        borderRadius: radius.full,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+    },
+    chordButtonText: {
+        color: colors.primary,
+        fontWeight: '700',
     },
 })
