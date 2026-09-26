@@ -77,7 +77,7 @@ export default function GroupDetail() {
         } catch{
             const cachedCollections = await getOfflineData(
                 user?.id,
-                'group-collections',
+                'groups-collections',
                 id
             )
             setCollections(cachedCollections || [])

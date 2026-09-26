@@ -8,6 +8,11 @@ import { Ionicons } from '@expo/vector-icons'
 import { getCollections, createCollection } from '../../services/collections'
 import CollectionCard from '../../components/CollectionCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {useAuth} from '../../store/authStore'
+import {
+    saveOfflineData,
+    getOfflineList
+} from '../../services/offlineCache'
 
 export default function Collections() {
     const [collections, setCollections] = useState([])
@@ -17,18 +22,31 @@ export default function Collections() {
     const [newName, setNewName] = useState('')
     const [creating, setCreating] = useState(false)
     const navigation = useNavigation()
+    const {user} = useAuth()
 
     const fetchCollections = useCallback(async () => {
         try {
             const res = await getCollections()
-            setCollections(res.data.collections || res.data)
+            const list = res.data.collections || res.data || []
+            setCollections(list)
+
+            await Promise.all(
+                list.map((item) =>
+                    saveOfflineData(user?.id, 'collection-summary', item._id || item.id, item)
+                )
+            )
         } catch {
-            Alert.alert('Error', 'No se pudieron cargar las colecciones')
+            const cached = await getOfflineList(user?.id, 'collection-summary')
+            setCollections(cached)
+
+            if (cached.length === 0) {
+                Alert.alert('Sin conexión', 'No hay colecciones guardadas en este dispositivo')
+            }
         } finally {
             setLoading(false)
             setRefreshing(false)
         }
-    }, [])
+    }, [user?.id])
 
     useFocusEffect(useCallback(() => { fetchCollections() }, [fetchCollections]))
 

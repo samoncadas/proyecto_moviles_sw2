@@ -8,6 +8,11 @@ import { Ionicons } from '@expo/vector-icons'
 import { getGroups, createGroup } from '../../services/groups'
 import GroupCard from '../../components/GroupCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {useAuth} from '../../store/authStore'
+import {
+    saveOfflineData,
+    getOfflineList
+} from '../../services/offlineCache'
 
 export default function Groups() {
     const [groups, setGroups] = useState([])
@@ -17,18 +22,31 @@ export default function Groups() {
     const [newName, setNewName] = useState('')
     const [creating, setCreating] = useState(false)
     const navigation = useNavigation()
+    const {user} = useAuth()
 
     const fetchGroups = useCallback(async () => {
         try {
             const res = await getGroups()
-            setGroups(res.data.groups || res.data)
+            const list = res.data.groups || res.data || []
+            setGroups(list)
+
+            await Promise.all(
+                list.map((group) =>
+                    saveOfflineData(user?.id, 'group-summary', group.id, group)
+                )
+            )
         } catch {
-            Alert.alert('Error', 'No se pudieron cargar los grupos')
+            const cached = await getOfflineList(user?.id, 'group-summary')
+            setGroups(cached)
+
+            if (cached.length === 0) {
+                Alert.alert('Sin conexión', 'No hay grupos guardados en este dispositivo')
+            }
         } finally {
             setLoading(false)
             setRefreshing(false)
         }
-    }, [])
+    }, [user?.id])
 
     useFocusEffect(useCallback(() => { fetchGroups() }, [fetchGroups]))
 

@@ -12,6 +12,10 @@ import ChordProViewer from '../../components/ChordProViewer'
 import { useAuth } from '../../store/authStore'
 import { useAccessibility } from '../../store/accessibilityStore'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {
+    saveOfflineData,
+    getOfflineList
+} from '../../services/offlineCache'
 
 export default function SongDetail() {
     const route = useRoute()
@@ -33,9 +37,22 @@ export default function SongDetail() {
     const loadSong = async () => {
         try {
             const res = await getSong(id)
-            setSong(res.data); setCurrentTone(res.data.tone)
-        } catch { Alert.alert('Error', 'No se pudo cargar la canción'); navigation.goBack() }
-        finally { setLoading(false) }
+            setSong(res.data)
+            setCurrentTone(res.data.tone)
+            await saveOfflineData(user?.id, 'song', id, res.data)
+        } catch {
+            const cachedSong = await getOfflineData(user?.id, 'song', id)
+
+            if (cachedSong) {
+                setSong(cachedSong)
+                setCurrentTone(cachedSong.tone)
+            } else {
+                Alert.alert('Sin conexión', 'Esta canción no se ha guardado en el dispositivo')
+                navigation.goBack()
+            }
+        } finally {
+            setLoading(false)
+        }
     }
 
     const handleTranspose = (targetTone) => {

@@ -8,6 +8,11 @@ import { Ionicons } from '@expo/vector-icons'
 import { getSongs } from '../../services/songs'
 import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {useAuth} from '../../store/authStore'
+import {
+    saveOfflineData,
+    getOfflineList
+} from '../../services/offlineCache'
 
 export default function Home() {
     const [allSongs, setAllSongs] = useState([])
@@ -15,18 +20,32 @@ export default function Home() {
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
     const navigation = useNavigation()
+    const {user} = useAuth()
 
     const fetchSongs = useCallback(async () => {
         try {
             const res = await getSongs()
-            setAllSongs(res.data)
+            const songList = Array.isArray(res.data) ? res.data : []
+
+            setAllSongs(songList)
+
+            await Promise.all(
+                songList.map((song) =>
+                    saveOfflineData(user?.id, 'song-summary', song.id, song)
+                )
+            )
         } catch {
-            Alert.alert('Error', 'No se pudieron cargar las canciones')
+            const cachedSongs = await getOfflineList(user?.id, 'song-summary')
+            setAllSongs(cachedSongs)
+
+            if (cachedSongs.length === 0) {
+                Alert.alert('Sin conexión', 'No hay canciones guardadas en este dispositivo')
+            }
         } finally {
             setLoading(false)
             setRefreshing(false)
         }
-    }, [])
+    }, [user?.id])
 
     useFocusEffect(useCallback(() => { fetchSongs() }, [fetchSongs]))
 
