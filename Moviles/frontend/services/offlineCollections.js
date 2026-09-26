@@ -17,7 +17,7 @@ export async function getPendingCollectionRemovals(userId, collectionId) {
     const queue = await readQueue(userId)
 
     return queue.filter(
-        (item) => String(item.collectionId) === String(collectionId)
+        (item) => item.type !== 'add' && String(item.collectionId) === String(collectionId)
     )
 }
 
@@ -81,5 +81,74 @@ export async function removePendingCollectionRemoval(userId, queueId) {
 }
 
 export async function getAllPendingCollectionRemovals(userId) {
+    return readQueue(userId)
+}
+
+export async function enqueueCollectionSongAddition(
+    userId,
+    collectionId,
+    song
+) {
+    if (!userId || collectionId == null || !song?.id) {
+        throw new Error('Faltan datos para agregar la canción a la colección')
+    }
+
+    const queue = await readQueue(userId)
+    const alreadyQueued = queue.some(
+        (item) =>
+            item.type === 'add' &&
+            String(item.collectionId) === String(collectionId) &&
+            String(item.songId) === String(song.id)
+    )
+
+    if (!alreadyQueued) {
+        queue.push({
+            type: 'add',
+            queueId: `collection-add-${userId}-${collectionId}-${song.id}`,
+            collectionId,
+            songId: song.id,
+        })
+    }
+
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(queue))
+
+    const cached = await getOfflineData(userId, 'collection', collectionId)
+
+    if (cached) {
+        const currentIds = new Set(
+            (cached.collection?.songs || []).map((item) => String(item.id_song))
+        )
+
+        const nextCollection = {
+            ...cached,
+            collection: {
+                ...cached.collection,
+                songs: currentIds.has(String(song.id))
+                    ? cached.collection.songs
+                    : [
+                          ...(cached.collection?.songs || []),
+                          {
+                              id_song: song.id,
+                              order: cached.collection?.songs?.length || 0,
+                          },
+                      ],
+            },
+            songs: (cached.songs || []).some(
+                (item) => String(item.id) === String(song.id)
+            )
+                ? cached.songs
+                : [...(cached.songs || []), song],
+        }
+
+        await saveOfflineData(
+            userId,
+            'collection',
+            collectionId,
+            nextCollection
+        )
+    }
+}
+
+export async function getAllPendingCollectionOperations(userId) {
     return readQueue(userId)
 }

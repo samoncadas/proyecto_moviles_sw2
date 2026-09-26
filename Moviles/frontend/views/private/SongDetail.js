@@ -14,14 +14,12 @@ import { useAccessibility } from '../../store/accessibilityStore'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {
     saveOfflineData,
-    getOfflineData
+    getOfflineData,
+    removeOfflineData,
+    getOfflineList
 } from '../../services/offlineCache'
-import {
-    enqueueOfflineSongDelete
-} from '../../services/offlineSongs'
-import {
-    removeOfflineData
-} from '../../services/offlineCache'
+import { enqueueOfflineSongDelete } from '../../services/offlineSongs'
+import {enqueueCollectionSongAddition} from '../../services/offlineCollections'
 
 
 export default function SongDetail() {
@@ -138,13 +136,61 @@ export default function SongDetail() {
     }
 
     const openCollections = async () => {
-        try { const res = await getCollections(); setCollections(res.data.collections || res.data) } catch {}
+        try {
+            const res = await getCollections()
+            const list = res.data.collections || res.data || []
+            setCollections(list)
+
+            await Promise.all(
+                list.map((collection) =>
+                    saveOfflineData(
+                        user?.id,
+                        'collection-summary',
+                        collection._id || collection.id,
+                        collection
+                    )
+                )
+            )
+        } catch {
+            const cached = await getOfflineList(user?.id, 'collection-summary')
+            setCollections(cached)
+        }
+
         setShowAddToCollection(true)
     }
 
-    const handleAddToCollection = async (colId) => {
-        try { await addSongToCollection(colId, song.id); Alert.alert('Listo', 'Canción agregada'); setShowAddToCollection(false) }
-        catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al agregar') }
+    const handleAddToCollection = async (collectionId) => {
+        try {
+            await addSongToCollection(collectionId, song.id)
+            Alert.alert('Listo', 'Canción agregada')
+            setShowAddToCollection(false)
+        } catch (error) {
+            if (error.response) {
+                Alert.alert(
+                    'Error',
+                    error.response.data?.message || 'No se pudo agregar la canción'
+                )
+                return
+            }
+
+            try {
+                await enqueueCollectionSongAddition(
+                    user?.id,
+                    collectionId,
+                    song
+                )
+                Alert.alert(
+                    'Guardado',
+                    'La canción se agregará a la colección cuando vuelva la conexión'
+                )
+                setShowAddToCollection(false)
+            } catch {
+                Alert.alert(
+                    'Error',
+                    'No se pudo guardar la operación en este dispositivo'
+                )
+            }
+        }
     }
 
     if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>

@@ -8,8 +8,8 @@ import {
     removePendingSongDelete
 } from './offlineSongs'
 import { createSong, updateSong, deleteSong } from './songs'
-import { removeSongFromCollection } from './collections'
-import { getAllPendingCollectionRemovals, removePendingCollectionRemoval } from './offlineCollections'
+import { addSongToCollection, removeSongFromCollection } from './collections'
+import { getAllPendingCollectionOperations, removePendingCollectionRemoval } from './offlineCollections'
 
 export default function OfflineSyncManager() {
     const { user } = useAuth()
@@ -56,14 +56,24 @@ export default function OfflineSyncManager() {
                     break
                 }
             }
-            const collectionOperations = await getAllPendingCollectionRemovals(user.id)
+            const collectionOperations =
+                await getAllPendingCollectionOperations(user.id)
 
-            for(const item of collectionOperations){
-                try{
-                    await removeSongFromCollection(item.collectionId, item.songId)        
-                    await removePendingCollectionRemoval(user.id, item.queueId)        
-                } catch (error){
-                    if(error.response?.status === 404){
+            for (const item of collectionOperations) {
+                try {
+                    if (item.type === 'add') {
+                        await addSongToCollection(item.collectionId, item.songId)
+                    } else {
+                        await removeSongFromCollection(item.collectionId, item.songId)
+                    }
+
+                    await removePendingCollectionRemoval(user.id, item.queueId)
+                } catch (error) {
+                    // 404: colección eliminada; 409 al agregar: ya estaba agregada.
+                    if (
+                        error.response?.status === 404 ||
+                        (item.type === 'add' && error.response?.status === 409)
+                    ) {
                         await removePendingCollectionRemoval(user.id, item.queueId)
                         continue
                     }

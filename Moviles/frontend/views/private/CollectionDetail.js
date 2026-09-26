@@ -90,11 +90,44 @@ export default function CollectionDetail() {
                 text: 'Quitar', 
                 style: 'destructive', 
                 onPress: async () => {
-                    
+                    const nextSongs = songs.filter(
+                        (song) => String(song.id) !== String(songId)
+                    )
+
                     try {
                         await removeSongFromCollection(id, songId)
-                        setSongs((p) => p.filter((s) => s.id !== songId))
-                    } catch { Alert.alert('Error', 'No se pudo quitar') }
+
+                        setSongs(nextSongs)
+                        await saveOfflineData(user?.id, 'collection', id, {
+                            collection: {
+                                ...collection,
+                                songs: (collection?.songs || []).filter(
+                                    (item) =>
+                                        String(item.id_song) !== String(songId)
+                                )
+                            },
+                            songs: nextSongs,
+                        })
+                    } catch (error){
+                        if(error.response){
+                            Alert.alert('Error', 'No se pudo quitar la cancion')
+                            return
+                        }
+
+                        try{
+                            await enqueueCollectionSongRemoval(
+                                user?.id,
+                                id,
+                                songId
+                            )
+                            setSongs(nextSongs)
+                        }catch{
+                            Alert.alert(
+                                'Error',
+                                'No se pudo guardar el cambio en este dispositivo'
+                            )
+                        }
+                    }
                 }
             },
         ])
