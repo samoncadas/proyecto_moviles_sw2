@@ -2,6 +2,41 @@ const DEFAULT_GATEWAY = 'http://localhost:8000'
 const TONES = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B']
 const PERMISSIONS = ['admin', 'editor', 'reader']
 
+const SHARP_NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+const FLAT_NOTES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
+
+function localNoteIndex(note) {
+  let index = SHARP_NOTES.indexOf(note)
+  if (index === -1) index = FLAT_NOTES.indexOf(note)
+  return index
+}
+
+function localSemitones(fromTone, toTone) {
+  const from = localNoteIndex(fromTone)
+  const to = localNoteIndex(toTone)
+  if (from === -1 || to === -1) return null
+  return (to - from + 12) % 12
+}
+
+function localTransposeChord(chord, semitones, preferFlats = false) {
+  const notes = preferFlats ? FLAT_NOTES : SHARP_NOTES
+
+  return chord.split('/').map((part) => {
+    const match = part.match(/^([A-G](?:#|b)?)(.*)$/)
+    if (!match) return part
+
+    const index = localNoteIndex(match[1])
+    if (index === -1) return part
+
+    return `${notes[(index + semitones + 12) % 12]}${match[2]}`
+  }).join('/')
+}
+
+function localTransposeLyrics(lyrics, semitones, preferFlats = false) {
+  return lyrics.replace(/\[([^\]]+)\]/g, (match, chord) =>
+    `[${localTransposeChord(chord, semitones, preferFlats)}]`
+  )
+}
 const state = {
   route: location.hash.replace(/^#/, '') || '/songs',
   token: localStorage.getItem('cl_token') || '',
@@ -85,8 +120,6 @@ const api = {
   updateMember: (group_id, user_id, permission) => request(`/api/groups/${group_id}/members/${user_id}`, { method: 'PUT', body: JSON.stringify({ permission }) }),
   removeMember: (group_id, user_id) => request(`/api/groups/${group_id}/members/${user_id}`, { method: 'DELETE' }),
   groupCollections: (groupId) => request(`/api/collections/group/${groupId}`),
-  transpose: (data) => request('/api/transpose', { method: 'POST', body: JSON.stringify(data) }),
-  notes: () => request('/api/transpose/notes'),
 }
 
 function escapeHtml(value = '') {
@@ -285,12 +318,11 @@ function songCard(song) {
 
 function renderSongDetail(id) {
   loadIntoView(async (view) => {
-    const [song, notesData, collectionsData] = await Promise.all([
+    const [song, collectionsData] = await Promise.all([
       api.song(id),
-      api.notes().catch(() => ({ notes: TONES })),
       api.collections().catch(() => ({ collections: [] })),
     ])
-    const notes = notesData.notes || TONES
+    const notes = TONES
     const collections = normalizeList(collectionsData, 'collections')
     const isOwner = song.id_user === state.user?.id
     view.innerHTML = `

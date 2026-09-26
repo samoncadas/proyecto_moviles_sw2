@@ -6,7 +6,7 @@ import {
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getSong, deleteSong } from '../../services/songs'
-import { transpose, getNotes } from '../../services/transpose'
+import { NOTES, getSemitones, transposeLyrics } from '../../services/transpose'
 import { getCollections, addSongToCollection } from '../../services/collections'
 import ChordProViewer from '../../components/ChordProViewer'
 import { useAuth } from '../../store/authStore'
@@ -23,13 +23,12 @@ export default function SongDetail() {
     const [loading, setLoading] = useState(true)
     const [transposedLyric, setTransposedLyric] = useState(null)
     const [currentTone, setCurrentTone] = useState(null)
-    const [notes, setNotes] = useState([])
     const [showTranspose, setShowTranspose] = useState(false)
-    const [transposing, setTransposing] = useState(false)
     const [collections, setCollections] = useState([])
     const [showAddToCollection, setShowAddToCollection] = useState(false)
+    const [transposedSecions, setTransposedSections] = useState(null)
 
-    useEffect(() => { loadSong(); loadNotes() }, [id])
+    useEffect(() => { loadSong() }, [id])
 
     const loadSong = async () => {
         try {
@@ -39,18 +38,33 @@ export default function SongDetail() {
         finally { setLoading(false) }
     }
 
-    const loadNotes = async () => {
-        try { const res = await getNotes(); setNotes(res.data.notes || []) } catch {}
-    }
+    const handleTranspose = (targetTone) => {
+        if (!song || targetTone === currentTone) return
 
-    const handleTranspose = async (targetTone) => {
-        if (targetTone === currentTone) return
-        setTransposing(true)
-        try {
-            const res = await transpose({ id_song: song.id, lyric: transposedLyric || song.lyric, tone_origin: currentTone, tone_destiny: targetTone })
-            setTransposedLyric(res.data.letra_transpuesta); setCurrentTone(targetTone)
-        } catch { Alert.alert('Error', 'No se pudo transponar') }
-        finally { setTransposing(false) }
+        const semitones = getSemitones(currentTone, targetTone)
+
+        if (semitones === null) {
+            Alert.alert('Error', 'La tonalidad seleccionada no es válida')
+            return
+        }
+
+        const preferFlats = targetTone.includes('b')
+
+        if (song.sections?.length) {
+            const sectionsToTranspose = transposedSections || song.sections
+
+            setTransposedSections(sectionsToTranspose.map((section) => ({
+                ...section,
+                lyric: transposeLyrics(section.lyric || '', semitones, preferFlats),
+            })))
+        } else {
+            const lyricToTranspose = transposedLyric ?? song.lyric ?? ''
+            setTransposedLyric(
+                transposeLyrics(lyricToTranspose, semitones, preferFlats)
+            )
+        }
+
+        setCurrentTone(targetTone)
     }
 
     const handleDelete = () => {
@@ -112,26 +126,37 @@ export default function SongDetail() {
 
             {showTranspose && (
                 <View style={styles.notePicker}>
-                    {transposing ? <ActivityIndicator color={colors.primary} /> : (
-                        notes.map((note) => (
-                            <TouchableOpacity
-                                key={note}
-                                style={[styles.noteChip, currentTone === note && styles.noteChipActive]}
-                                onPress={() => handleTranspose(note)}
+                    {NOTES.map((note) => (
+                        <TouchableOpacity
+                            key={note}
+                            style={[
+                                styles.noteChip,
+                                currentTone === note && styles.noteChipActive,
+                            ]}
+                            onPress={() => handleTranspose(note)}
+                        >
+                            <Text
+                                style={[
+                                    styles.noteChipText,
+                                    currentTone === note && styles.noteChipTextActive,
+                                ]}
                             >
-                                <Text style={[styles.noteChipText, currentTone === note && styles.noteChipTextActive]}>{note}</Text>
-                            </TouchableOpacity>
-                        ))
-                    )}
+                                {note}
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
                 </View>
             )}
 
             <ScrollView style={styles.lyricsScroll} contentContainerStyle={styles.lyricsContent}>
-                {transposedLyric ? (
-                    <ChordProViewer lyrics={transposedLyric} fontScale={fontScale}/>
-                ) : song?.sections.length ? (
-                    songs.sections.map((section) => (
-                        <View key={section.id} styles={styles.songSection}>
+                {transposedLyric !== null ? (
+                    <ChordProViewer
+                        lyrics={transposedLyric}
+                        fontScale={fontScale}
+                    />
+                ) : (transposedSections || song?.sections)?.length ? (
+                    (transposedSections || song.sections).map((section) => (
+                        <View key={section.id} style={styles.songSection}>
                             <Text style={styles.sectionTitle}>{section.title}</Text>
                             <ChordProViewer
                                 lyrics={section.lyric}
@@ -140,7 +165,10 @@ export default function SongDetail() {
                         </View>
                     ))
                 ) : (
-                    <ChordProViewer lyrics={song?.lyric} fontScale={fontScale}/>
+                    <ChordProViewer
+                        lyrics={song?.lyric}
+                        fontScale={fontScale}
+                    />
                 )}
             </ScrollView>
 
