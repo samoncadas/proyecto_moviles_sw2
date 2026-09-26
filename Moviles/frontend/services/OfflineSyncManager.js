@@ -5,7 +5,9 @@ import { createSong } from './songs'
 import {
     getPendingSongCreates,
     removePendingSongCreate,
+    removePendingSongUpdate,
 } from './offlineSongs'
+import { createSong, updateSong } from './songs'
 
 export default function OfflineSyncManager() {
     const { user } = useAuth()
@@ -24,14 +26,19 @@ export default function OfflineSyncManager() {
 
             for (const item of queue) {
                 try {
-                    await createSong(item.payload)
-                    await removePendingSongCreate(
-                        user.id,
-                        item.clientId,
-                        item.localId
-                    )
+                    if (item.type === 'update') {
+                        await updateSong(item.songId, item.payload)
+                        await removePendingSongUpdate(user.id, item.queueId)
+                    } else {
+                        await createSong(item.payload)
+                        await removePendingSongCreate(
+                            user.id,
+                            item.clientId,
+                            item.localId
+                        )
+                    }
                 } catch {
-                    // Mantiene esta canción y las siguientes para otro intento.
+                    // Conserva esta operación y las siguientes para otro intento.
                     break
                 }
             }

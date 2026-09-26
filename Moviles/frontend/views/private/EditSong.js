@@ -12,6 +12,7 @@ import {
     saveOfflineData,
 } from '../../services/offlineCache'
 import { updateOfflinePendingSong } from '../../services/offlineSongs'
+import { enqueueOfflineSongUpdate } from '../../services/offlineSongs'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
@@ -99,12 +100,12 @@ export default function EditSong() {
     const toggleAuthor = (a) => setSelectedAuthors((p) => p.find((x) => x.id === a.id) ? p.filter((x) => x.id !== a.id) : [...p, a])
 
     const handleSave = async () => {
-        if (!name.trim()) { 
-            Alert.alert('Error', 'El nombre de la cancion es requerido')
+        if (!name.trim()) {
+            Alert.alert('Error', 'El nombre de la canción es requerido')
             return
         }
 
-        if(sections.length === 0){
+        if (sections.length === 0) {
             Alert.alert('Error', 'La canción debe tener al menos una sección')
             return
         }
@@ -113,120 +114,90 @@ export default function EditSong() {
             .map((section) => section.lyric.trim())
             .filter(Boolean)
             .join('\n\n')
-        
-        setSaving(true)
-        try {
-            const payload = {
-                name: name.trim(),
-                lyric,
-                sections,
-                tone,
-                author_ids: selectedAuthors.map((author) => author.id),
-            }
 
+        const payload = {
+            name: name.trim(),
+            lyric,
+            sections,
+            tone,
+            author_ids: selectedAuthors.map((author) => author.id),
+        }
+
+        setSaving(true)
+
+        try {
             if (String(id).startsWith('local-')) {
-                await updateOfflinePendingSong(user?.id, id, payload, selectedAuthors)
+                await updateOfflinePendingSong(
+                    user?.id,
+                    id,
+                    payload,
+                    selectedAuthors
+                )
 
                 Alert.alert(
                     'Borrador actualizado',
-                    'Los cambios se sincronizarán junto con la canción cuando vuelva la conexión.'
+                    'Se sincronizará cuando vuelva la conexión.'
                 )
                 navigation.goBack()
                 return
             }
 
-            await updateSong(id, payload)
-            navigation.goBack()
-        } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al guardar') }
-        finally { setSaving(false) }
+            try {
+                await updateSong(id, payload)
+
+                const cachedSong = await getOfflineData(user?.id, 'song', id)
+
+                if (cachedSong) {
+                    const updatedSong = {
+                        ...cachedSong,
+                        ...payload,
+                        id,
+                        authors: selectedAuthors,
+                        pendingSync: false,
+                    }
+
+                    await saveOfflineData(user?.id, 'song', id, updatedSong)
+                    await saveOfflineData(
+                        user?.id,
+                        'song-summary',
+                        id,
+                        updatedSong
+                    )
+                }
+
+                navigation.goBack()
+            } catch (error) {
+                if (error.response) {
+                    Alert.alert(
+                        'Error',
+                        error.response.data?.message ||
+                            'No se pudo guardar la canción'
+                    )
+                    return
+                }
+
+                await enqueueOfflineSongUpdate(
+                    user?.id,
+                    id,
+                    payload,
+                    selectedAuthors
+                )
+
+                Alert.alert(
+                    'Guardada sin conexión',
+                    'Los cambios se sincronizarán cuando vuelva la conexión.'
+                )
+                navigation.goBack()
+            }
+        } catch {
+            Alert.alert(
+                'Error',
+                'No se pudo guardar el cambio en este dispositivo'
+            )
+        } finally {
+            setSaving(false)
+        }
     }
-
-    if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
-
-    return (
-        <View style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-                    <Ionicons name="close" size={24} color={colors.text} />
-                </TouchableOpacity>
-                <Text style={styles.headerTitle}>Editar canción</Text>
-                <TouchableOpacity onPress={handleSave} disabled={saving} style={styles.saveBtn}>
-                    {saving ? <ActivityIndicator color={colors.primary} size="small" /> : <Text style={styles.saveBtnText}>Guardar</Text>}
-                </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-                <View style={styles.field}>
-                    <Text style={styles.label}>Nombre *</Text>
-                    <TextInput style={styles.input} value={name} onChangeText={setName} placeholderTextColor={colors.textMuted} />
-                </View>
-
-                <View style={styles.row}>
-                    <View style={[styles.field, { flex: 1 }]}>
-                        <Text style={styles.label}>Tono</Text>
-                        <TouchableOpacity style={styles.selector} onPress={() => setShowTone(true)}>
-                            <Text style={styles.selectorText}>{tone}</Text>
-                            <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
-                        </TouchableOpacity>
-                    </View>
-                    <View style={[styles.field, { flex: 2 }]}>
-                        <Text style={styles.label}>Autores</Text>
-                        <TouchableOpacity style={styles.selector} onPress={() => setShowAuthors(true)}>
-                            <Text style={styles.selectorText} numberOfLines={1}>
-                                {selectedAuthors.length > 0 ? selectedAuthors.map((a) => a.name).join(', ') : 'Seleccionar...'}
-                            </Text>
-                            <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
-                        </TouchableOpacity>
-                    </View>
-                </View>
-
-                <SongSectionEditor
-                    sections={sections}
-                    onChange={setSections}
-                    fontScale={fontScale}
-                />
-            </ScrollView>
-
-            <Modal visible={showTone} transparent animationType="slide">
-                <View style={styles.overlay}>
-                    <View style={styles.sheet}>
-                        <Text style={styles.sheetTitle}>Seleccionar tono</Text>
-                        <FlatList data={TONES} keyExtractor={(i) => i} renderItem={({ item }) => (
-                            <TouchableOpacity style={styles.optionRow} onPress={() => { setTone(item); setShowTone(false) }}>
-                                <Text style={styles.optionText}>{item}</Text>
-                                {tone === item && <Ionicons name="checkmark" size={18} color={colors.primary} />}
-                            </TouchableOpacity>
-                        )} style={{ maxHeight: 320 }} />
-                        <TouchableOpacity style={styles.btnCancel} onPress={() => setShowTone(false)}><Text style={styles.btnCancelText}>Cancelar</Text></TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
-
-            <Modal visible={showAuthors} transparent animationType="slide">
-                <View style={styles.overlay}>
-                    <View style={styles.sheet}>
-                        <Text style={styles.sheetTitle}>Autores</Text>
-                        <View style={styles.addAuthorRow}>
-                            <TextInput style={styles.addAuthorInput} placeholder="Nuevo autor..." placeholderTextColor={colors.textMuted} value={newAuthor} onChangeText={setNewAuthor} />
-                            <TouchableOpacity onPress={handleAddAuthor} style={styles.addAuthorBtn}>
-                                <Ionicons name="add-circle" size={28} color={colors.primary} />
-                            </TouchableOpacity>
-                        </View>
-                        <FlatList data={authors} keyExtractor={(i) => String(i.id)} renderItem={({ item }) => {
-                            const sel = !!selectedAuthors.find((a) => a.id === item.id)
-                            return (
-                                <TouchableOpacity style={styles.optionRow} onPress={() => toggleAuthor(item)}>
-                                    <Text style={styles.optionText}>{item.name}</Text>
-                                    {sel && <Ionicons name="checkmark" size={18} color={colors.primary} />}
-                                </TouchableOpacity>
-                            )
-                        }} style={{ maxHeight: 280 }} />
-                        <TouchableOpacity style={styles.btnPrimary} onPress={() => setShowAuthors(false)}><Text style={styles.btnPrimaryText}>Listo</Text></TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
-        </View>
-    )
 }
 
 const styles = StyleSheet.create({

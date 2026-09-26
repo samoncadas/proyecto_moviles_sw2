@@ -11,7 +11,7 @@ import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {useAuth} from '../../store/authStore'
 import {
     saveOfflineData,
-    getOfflineList
+    getOfflineData
 } from '../../services/offlineCache'
 
 export default function Home() {
@@ -26,7 +26,7 @@ export default function Home() {
         try {
             const res = await getSongs()
             const serverSongs = Array.isArray(res.data) ? res.data : []
-            const cachedSongs = await getOfflineList(user?.id, 'song-summary')
+            const cachedSongs = await getOfflineData(user?.id, 'song-summary')
             const pendingSongs = cachedSongs.filter((song) => song.pendingSync)
 
             setAllSongs([
@@ -42,7 +42,7 @@ export default function Home() {
                 )
             )
         } catch {
-            const cachedSongs = await getOfflineList(user?.id, 'song-summary')
+            const cachedSongs = await getOfflineData(user?.id, 'song-summary')
             setAllSongs(cachedSongs)
 
             if (cachedSongs.length === 0) {

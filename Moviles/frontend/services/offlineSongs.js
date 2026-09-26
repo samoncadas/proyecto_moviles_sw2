@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
     saveOfflineData,
     removeOfflineData,
+    getOfflineData
 } from './offlineCache'
 
 const queueKey = (userId) => `@chordLyrics:pending-song-creates:${userId}`
@@ -91,4 +92,71 @@ export async function updateOfflinePendingSong(
     await AsyncStorage.setItem(queueKey(userId), JSON.stringify(queue))
     await saveOfflineData(userId, 'song', localId, localSong)
     await saveOfflineData(userId, 'song-summary', localId, localSong)
+}
+
+export async function enqueueOfflineSongUpdate(
+    userId,
+    songId,
+    payload,
+    authors = []
+) {
+    if (!userId || songId == null) {
+        throw new Error('Falta el usuario o el identificador de canción')
+    }
+
+    const existingSong = await getOfflineData(userId, 'song', songId)
+
+    if (!existingSong) {
+        throw new Error('La canción no está guardada en este dispositivo')
+    }
+
+    const queue = await readQueue(userId)
+    const existingUpdate = [...queue].reverse().find(
+        (item) =>
+            item.type === 'update' &&
+            String(item.songId) === String(songId)
+    )
+
+    const operation = existingUpdate || {
+        type: 'update',
+        queueId: `update-${userId}-${songId}-${Date.now()}`,
+        songId,
+    }
+
+    operation.payload = payload
+
+    if (!existingUpdate) {
+        queue.push(operation)
+    }
+
+    const updatedSong = {
+        ...existingSong,
+        ...payload,
+        id: songId,
+        id_user: userId,
+        authors,
+        pendingSync: true,
+    }
+
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(queue))
+    await saveOfflineData(userId, 'song', songId, updatedSong)
+    await saveOfflineData(userId, 'song-summary', songId, updatedSong)
+}
+
+export async function removePendingSongUpdate(userId, queueId) {
+    const queue = await readQueue(userId)
+    const operation = queue.find((item) => item.queueId === queueId)
+
+    if (!operation) return
+
+    const nextQueue = queue.filter((item) => item.queueId !== queueId)
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
+
+    const song = await getOfflineData(userId, 'song', operation.songId)
+
+    if (song) {
+        const syncedSong = { ...song, pendingSync: false }
+        await saveOfflineData(userId, 'song', operation.songId, syncedSong)
+        await saveOfflineData(userId, 'song-summary', operation.songId, syncedSong)
+    }
 }
