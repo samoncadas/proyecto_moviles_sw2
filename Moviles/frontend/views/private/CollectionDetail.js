@@ -8,8 +8,8 @@ import { getSong } from '../../services/songs'
 import { useAuth } from '../../store/authStore'
 import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
-import {saveOfflineData, getOfflineData} from '../../services/offlineCache' 
-import { getPendingCollectionRemovals, enqueueCollectionSongRemoval } from '../../services/offlineCollections'
+import {saveOfflineData, getOfflineData, enqueueCollectionSongRemoval, removeOfflineData } from '../../services/offlineCache' 
+import { getPendingCollectionRemovals, enqueueCollectionSongRemoval, enqueueCollectionDeletion } from '../../services/offlineCollections'
 
 export default function CollectionDetail() {
     const route = useRoute()
@@ -138,8 +138,27 @@ export default function CollectionDetail() {
             { text: 'Cancelar', style: 'cancel' },
             {
                 text: 'Eliminar', style: 'destructive', onPress: async () => {
-                    try { await deleteCollection(id); navigation.goBack() }
-                    catch { Alert.alert('Error', 'No se pudo eliminar') }
+                    try { 
+                        await deleteCollection(id)
+                        await removeOfflineData(user?.id, 'colelction', id)
+                        await removeOfflineData(user?.id, 'colelction-summery', id)
+                        navigation.goBack()
+                    }catch (error){
+                        if(error.response){
+                            Alert.alert('Error', error.response.data?.message || 'No se pudo eliminar') }
+                            return
+                    }
+
+                    try{
+                        await enqueueCollectionDeletion(user?.id, id)
+                        Alert.alert(
+                            'Eliminación pendiente',
+                            'La colección se elimanará del servidor cuando vuelva la conexión'
+                        )
+                        navigation.goBack()
+                    } catch{
+                        Alert.alert('Error', 'No se pudo guardar la eliminación en este dispositivo')
+                    }
                 }
             },
         ])

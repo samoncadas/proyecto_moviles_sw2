@@ -1,5 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { getOfflineData, saveOfflineData } from './offlineCache'
+import {
+    getOfflineData,
+    saveOfflineData,
+    removeOfflineData
+} from './offlineCache'
 
 const queueKey = (userId) =>
     `@chordLyrics:pending-collection-removals:${userId}`
@@ -151,4 +156,28 @@ export async function enqueueCollectionSongAddition(
 
 export async function getAllPendingCollectionOperations(userId) {
     return readQueue(userId)
+}
+
+export async function enqueueCollectionDeletion(userId, collectionId) {
+    if (!userId || collectionId == null) {
+        throw new Error('Faltan datos para eliminar la colección')
+    }
+
+    const queue = await readQueue(userId)
+
+    // Al eliminar la colección, sus otras operaciones pendientes ya no aplican.
+    const nextQueue = queue.filter(
+        (item) => String(item.collectionId) !== String(collectionId)
+    )
+
+    nextQueue.push({
+        type: 'delete',
+        queueId: `collection-delete-${userId}-${collectionId}`,
+        collectionId,
+    })
+
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
+
+    await removeOfflineData(userId, 'collection', collectionId)
+    await removeOfflineData(userId, 'collection-summary', collectionId)
 }
