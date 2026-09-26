@@ -46,3 +46,13 @@ export async function getOfflineList(userId, type) {
         return []
     }
 }
+
+export async function removeOfflineData(userId, type, id) {
+    if (!userId || id == null) return
+
+    try {
+        await AsyncStorage.removeItem(cacheKey(userId, type, id))
+    } catch {
+        // La limpieza de caché no debe bloquear la app.
+    }
+}

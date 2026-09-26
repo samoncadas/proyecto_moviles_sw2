@@ -6,6 +6,8 @@ import { createSong, getAuthors, createAuthor } from '../../services/songs'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 import { useAccessibility } from '../../store/accessibilityStore'
 import SongSectionEditor from '../../components/SongSectionsEditor'
+import { useAuth } from '../../store/authStore'
+import { enqueueOfflineSong } from '../../services/offlineSongs'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
@@ -21,6 +23,7 @@ export default function CreateSong() {
     const [loading, setLoading] = useState(false)
     const [showTone, setShowTone] = useState(false)
     const [showAuthors, setShowAuthors] = useState(false)
+    const {user} = useAuth()
 
     useEffect(() => { getAuthors().then((r) => setAuthors(r.data)).catch(() => {}) }, [])
 
@@ -58,19 +61,43 @@ export default function CreateSong() {
 
         setLoading(true)
 
-        try{
-            await createSong({
+        try {
+            const payload = {
                 name: name.trim(),
                 lyric,
                 sections,
                 tone,
                 author_ids: selectedAuthors.map((author) => author.id),
-            })
+            }
+
+            await createSong(payload)
             navigation.goBack()
-        } catch(e){
-            Alert.alert('Error', e.response?.data?.message || 'Error al crear')
-        } finally{
-            setLoading(false)
+        } catch (error) {
+            if (error.response) {
+                Alert.alert(
+                    'Error',
+                    error.response.data?.message || 'No se pudo crear la canción'
+                )
+                return
+            }
+
+            try {
+                await enqueueOfflineSong(user?.id, {
+                    name: name.trim(),
+                    lyric,
+                    sections,
+                    tone,
+                    author_ids: selectedAuthors.map((author) => author.id),
+                }, selectedAuthors)
+
+                Alert.alert(
+                    'Guardada sin conexión',
+                    'La canción se sincronizará cuando vuelva la conexión.'
+                )
+                navigation.goBack()
+            } catch {
+                Alert.alert('Error', 'No se pudo guardar la canción en el dispositivo')
+            }
         }
     }
 

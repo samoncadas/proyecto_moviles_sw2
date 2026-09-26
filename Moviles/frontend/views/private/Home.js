@@ -25,9 +25,16 @@ export default function Home() {
     const fetchSongs = useCallback(async () => {
         try {
             const res = await getSongs()
-            const songList = Array.isArray(res.data) ? res.data : []
+            const serverSongs = Array.isArray(res.data) ? res.data : []
+            const cachedSongs = await getOfflineList(user?.id, 'song-summary')
+            const pendingSongs = cachedSongs.filter((song) => song.pendingSync)
 
-            setAllSongs(songList)
+            setAllSongs([
+                ...serverSongs,
+                ...pendingSongs.filter(
+                    (localSong) => !serverSongs.some((song) => song.id === localSong.id)
+                ),
+            ])
 
             await Promise.all(
                 songList.map((song) =>

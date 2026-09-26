@@ -41,7 +41,8 @@ class SongController extends Controller
             'sections' => $request -> input('sections', []),
             'tone' => $request -> tone,
             'author_ids' => $request -> author_ids,
-            'user_id' => auth()->id()
+            'user_id' => auth()->id(),
+            'client_id' => $request->input('client_id')
         ]);
 
         return [

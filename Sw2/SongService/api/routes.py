@@ -82,14 +82,36 @@ def create_song():
     if errors:
         return jsonify({'succes': False, 'errors': errors}), 422
     
-    current_user_id = request.json.get('user_id')
+    current_user_id = data.get('user_id')
+    client_id = data.get('client_id')
+
+    if client_id:
+        existing_song = Song.query.filter_by(client_id=client_id).first()
+
+        if existing_song:
+            if existing_song.id_user != current_user_id:
+                return jsonify({
+                    'succes': False,
+                    'message': 'El identificador de cliente ya está en uso'
+                }), 409
+
+            return jsonify({
+                'succes': True,
+                'message': 'La canción ya estaba sincronizada',
+                'song': {
+                    'id': existing_song.id,
+                    'name': existing_song.name,
+                    'tone': existing_song.tone,
+                }
+            }), 200
 
     song = Song(
-        name = data['name'],
-        lyric = data['lyric'],
+        name=data['name'],
+        lyric=data.get('lyric', ''),
         sections=sections,
-        tone = data['tone'],
-        id_user = current_user_id
+        tone=data['tone'],
+        id_user=current_user_id,
+        client_id=client_id,
     )
 
     db.session.add(song)
