@@ -11,9 +11,7 @@ import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {useAuth} from '../../store/authStore'
 import {
     saveOfflineData,
-    getOfflineData,
     getOfflineList,
-    getCollections
 } from '../../services/offlineCache'
 
 export default function Collections() {
