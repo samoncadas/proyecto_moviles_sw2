@@ -11,7 +11,7 @@ import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {useAuth} from '../../store/authStore'
 import {
     saveOfflineData,
-    getOfflineData
+    getOfflineList
 } from '../../services/offlineCache'
 
 export default function Home() {
@@ -26,13 +26,28 @@ export default function Home() {
         try {
             const res = await getSongs()
             const serverSongs = Array.isArray(res.data) ? res.data : []
-            const cachedSongs = await getOfflineData(user?.id, 'song-summary')
-            const pendingSongs = cachedSongs.filter((song) => song.pendingSync)
+            const cachedSongs = await getOfflineList(user?.id, 'song-summary')
+            
+            const hiddenIds = new Set(
+                cachedSongs
+                    .filter((song) => song.pendingDelete)
+                    .map((song) => String(song.id))
+            )
+
+            const visibleServerSOngs = songList.filter(
+                (song) => !hiddenIds.has(String(song.id))
+            )
+
+            const pendingSongs = cachedSongs.filter(
+                (song) => song.pendingSync && !song.pendingDelete
+            )
 
             setAllSongs([
-                ...serverSongs,
+                ...visibleServerSOngs,
                 ...pendingSongs.filter(
-                    (localSong) => !serverSongs.some((song) => song.id === localSong.id)
+                    (localSong) => !serverSongs.some(
+                        (song) => String(song.id) === String(localSong.id)
+                    )
                 ),
             ])
 
@@ -42,7 +57,7 @@ export default function Home() {
                 )
             )
         } catch {
-            const cachedSongs = await getOfflineData(user?.id, 'song-summary')
+            const cachedSongs = await getOfflineList(user?.id, 'song-summary')
             setAllSongs(cachedSongs.filter((song) => !song.pendingDelete))
 
             if (cachedSongs.length === 0) {

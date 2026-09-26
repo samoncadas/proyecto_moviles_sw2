@@ -23,7 +23,7 @@ export async function getOfflineData(userId, type, id) {
     }
 }
 
-export async function getOfflineData(userId, type) {
+export async function getOfflineList(userId, type) {
     if (!userId) return []
 
     try {

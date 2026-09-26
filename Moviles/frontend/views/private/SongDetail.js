@@ -42,46 +42,40 @@ export default function SongDetail() {
     useEffect(() => { loadSong() }, [id])
 
     const deleteCurrentSong = async() => {
-        try{
-            const result = await enqueueOfflineSongDelete(user?.id,id)
-
-            if(result === 'local-draft'){
-                Alert.alert('Borrador eliminado', 'Se quitó del dispositivo')
-            } else if(result === 'queued'){
-                Alert.alert(
-                    'Eliminacion pendiente',
-                    'La canción se eliminará del servdor cuando vuelva la conexión'
-                )
-            }
-            navigation.goBack()
-        }catch (error) {
+        if(String(id).startsWith('local-')){
             try{
-                await deleteSong(id)
-                await removeOfflineData(user?.id, 'song', id)
-                await removeOfflineData(user?.id, 'song-summary', id)
-            } catch (deleteError) {
-                if (deleteError.response) {
-                    Alert.alert(
-                        'Error',
-                        deleteError.response.data?.message || 'No se pudo eliminar la canción'
-                    )
+                await enqueueOfflineSongDelete(user?.id,id)
+                Alert.alert('Borrador eliminado', 'Se quitó del dispositivo')
+                navigation.goBack()
+            }catch{
+                Alert.alert('Error', 'No se pudo eliminar el borrador')
+            }
+            return
+        }
 
-                    return
-                }
+        try{
+            await deleteSong(id)
+            await removeOfflineData(user?.id, 'song', id)
+            await removeOfflineData(user?.id, 'song-summary', id)
+            navigation.goBack()
+        } catch(error){
+            if(error.response){
+                Alert.alert(
+                    'Error',
+                    error.response.data?.message || 'No se pudo eliminar la cancion'
+                )
+                return
+            }
 
-                try{
-                    const result = await enqueueOfflineSongDelete(user?.id, id)
-
-                    if(result === 'queued') {
-                        Alert.alert(
-                            'Eliminacion pendiente',
-                            'La canción se eliminará del servidor cuando vuelva la conexión'
-                        )
-                        navigation.goBack
-                    }
-                }catch{
-                    Alert.alert('Error', 'No se pudo guardar la eliminación offline')
-                }
+            try{
+                await enqueueOfflineSongDelete(user?.id, id)
+                Alert.alert(
+                    'Eliminación pendiente',
+                    'La canción se eliminará del servidor cuando vuelva la conexión'
+                )
+                navigation.goBack()
+            } catch{
+                Alert.alert('Error', 'No se pudo guardar la elimnación offline')
             }
         }
     }

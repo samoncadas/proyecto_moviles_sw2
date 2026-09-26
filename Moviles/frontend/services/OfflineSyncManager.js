@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import NetInfo from '@react-native-community/netinfo'
 import { useAuth } from '../store/authStore'
-import { createSong } from './songs'
 import {
     getPendingSongCreates,
     removePendingSongCreate,
