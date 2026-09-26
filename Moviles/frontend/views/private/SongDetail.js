@@ -127,7 +127,21 @@ export default function SongDetail() {
             )}
 
             <ScrollView style={styles.lyricsScroll} contentContainerStyle={styles.lyricsContent}>
-                <ChordProViewer lyrics={transposedLyric || song?.lyric} fontScale={fontScale} />
+                {transposedLyric ? (
+                    <ChordProViewer lyrics={transposedLyric} fontScale={fontScale}/>
+                ) : song?.sections.length ? (
+                    songs.sections.map((section) => (
+                        <View key={section.id} styles={styles.songSection}>
+                            <Text style={styles.sectionTitle}>{section.title}</Text>
+                            <ChordProViewer
+                                lyrics={section.lyric}
+                                fontScale={fontScale}
+                            />
+                        </View>
+                    ))
+                ) : (
+                    <ChordProViewer lyrics={song?.lyric} fontScale={fontScale}/>
+                )}
             </ScrollView>
 
             <Modal visible={showAddToCollection} transparent animationType="slide">
@@ -184,4 +198,11 @@ const styles = StyleSheet.create({
     colName: { fontSize: 15, color: colors.text },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
     btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    songSection: { marginBottom: spacing.lg },
+    sectionTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: colors.primary,
+        marginBottom: spacing.sm,
+},
 })

@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { getSong, updateSong, getAuthors, createAuthor } from '../../services/songs'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {useAccessibility} from '../../store/accessibilityStore'
+import SongSectionEditor from '../../components/SongSectionsEditor'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
@@ -14,7 +15,7 @@ export default function EditSong() {
     const { id } = route.params
     const navigation = useNavigation()
     const [name, setName] = useState('')
-    const [lyric, setLyric] = useState('')
+    const [sections, setSections] = useState([])
     const [tone, setTone] = useState('C')
     const [selectedAuthors, setSelectedAuthors] = useState([])
     const [authors, setAuthors] = useState([])
@@ -26,7 +27,16 @@ export default function EditSong() {
 
     useEffect(() => {
         Promise.all([getSong(id), getAuthors()])
-            .then(([s, a]) => { const sg = s.data; setName(sg.name); setLyric(sg.lyric); setTone(sg.tone); setSelectedAuthors(sg.authors || []); setAuthors(a.data) })
+            .then(([s, a]) => { const sg = s.data; setName(sg.name); setSections(
+                Array.isArray(sqrt.sections) && sg.sections.length > 0
+                    ? sg.sections
+                    : [{
+                        id:`Legacy-${sg.id}`,
+                        type: 'Letra',
+                        title: 'Letra',
+                        lyric: sg.lyric || '',
+                    }]
+            ); setTone(sg.tone); setSelectedAuthors(sg.authors || []); setAuthors(a.data) })
             .catch(() => { Alert.alert('Error', 'No se pudo cargar'); navigation.goBack() })
             .finally(() => setLoading(false))
     }, [id])
@@ -48,10 +58,24 @@ export default function EditSong() {
     const toggleAuthor = (a) => setSelectedAuthors((p) => p.find((x) => x.id === a.id) ? p.filter((x) => x.id !== a.id) : [...p, a])
 
     const handleSave = async () => {
-        if (!name.trim() || !lyric.trim()) { Alert.alert('Error', 'El nombre y la letra son requeridos'); return }
+        if (!name.trim()) { 
+            Alert.alert('Error', 'El nombre de la cancion es requerido')
+            return
+        }
+
+        if(sections.length === 0){
+            Alert.alert('Error', 'La canción debe tener al menos una sección')
+            return
+        }
+
+        const lyric = sections
+            .map((section) => section.lyric.trim())
+            .filter(Boolean)
+            .join('\n\n')
+        
         setSaving(true)
         try {
-            await updateSong(id, { name: name.trim(), lyric: lyric.trim(), tone, author_ids: selectedAuthors.map((a) => a.id) })
+            await updateSong(id, { name: name.trim(), lyric, sections, tone, author_ids: selectedAuthors.map((authos) => authos.id) })
             navigation.goBack()
         } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al guardar') }
         finally { setSaving(false) }
@@ -96,10 +120,11 @@ export default function EditSong() {
                     </View>
                 </View>
 
-                <View style={styles.field}>
-                    <Text style={styles.label}>Letra *</Text>
-                    <TextInput style={[styles.textarea, {fontSize: 15 * fontScale}]} value={lyric} onChangeText={setLyric} multiline textAlignVertical="top" placeholderTextColor={colors.textMuted} />
-                </View>
+                <SongSectionEditor
+                    sections={sections}
+                    onChange={setSections}
+                    fontScale={fontScale}
+                />
             </ScrollView>
 
             <Modal visible={showTone} transparent animationType="slide">

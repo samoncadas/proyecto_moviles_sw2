@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { createSong, getAuthors, createAuthor } from '../../services/songs'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 import { useAccessibility } from '../../store/accessibilityStore'
+import SongSectionEditor from '../../components/SongSectionsEditor'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
@@ -12,7 +13,7 @@ export default function CreateSong() {
     const {fontScale} = useAccessibility()
     const navigation = useNavigation()
     const [name, setName] = useState('')
-    const [lyric, setLyric] = useState('')
+    const [section, setSection] = useState([])
     const [tone, setTone] = useState('C')
     const [selectedAuthors, setSelectedAuthors] = useState([])
     const [authors, setAuthors] = useState([])
@@ -40,13 +41,37 @@ export default function CreateSong() {
     const toggleAuthor = (a) => setSelectedAuthors((p) => p.find((x) => x.id === a.id) ? p.filter((x) => x.id !== a.id) : [...p, a])
 
     const handleCreate = async () => {
-        if (!name.trim() || !lyric.trim()) { Alert.alert('Error', 'El nombre y la letra son requeridos'); return }
+        if (!name.trim()){
+            Alert.alert('Error', 'El nombre de la canción es requerido')
+            return
+        }
+
+        if (sections.length === 0){
+            Alert.alert('Error', 'Agrega al menos una sección')
+            return
+        }
+
+        const lyric = sections
+            .map((section) => section.lyric.trim())
+            .filter(Boolean)
+            .join('\n\n')
+
         setLoading(true)
-        try {
-            await createSong({ name: name.trim(), lyric: lyric.trim(), tone, author_ids: selectedAuthors.map((a) => a.id) })
+
+        try{
+            await createSong({
+                name: name.trim(),
+                lyric,
+                sections,
+                tone,
+                author_ids: selectedAuthors.map((author) => author.id),
+            })
             navigation.goBack()
-        } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al crear') }
-        finally { setLoading(false) }
+        } catch(e){
+            Alert.alert('Error', e.response?.data?.message || 'Error al crear')
+        } finally{
+            setLoading(false)
+        }
     }
 
     return (
@@ -86,15 +111,11 @@ export default function CreateSong() {
                     </View>
                 </View>
 
-                <View style={styles.field}>
-                    <Text style={styles.label}>Letra en formato ChordPro *</Text>
-                    <Text style={styles.hint}>Ejemplo: [C]Amazing [G]grace how [Am]sweet</Text>
-                    <TextInput
-                        style={[styles.textarea, {fontSize: 15 * fontScale}]} placeholder="[C]Escribe la letra con acordes..."
-                        placeholderTextColor={colors.textMuted} value={lyric} onChangeText={setLyric}
-                        multiline textAlignVertical="top"
-                    />
-                </View>
+                <SongSectionEdit
+                    sections={sections}
+                    onChange={setSections}
+                    fontScale={fontScale}
+                />
             </ScrollView>
 
             <Modal visible={showTone} transparent animationType="slide">
