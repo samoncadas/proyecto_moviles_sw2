@@ -141,24 +141,26 @@ export default function CollectionDetail() {
                     try { 
                         await deleteCollection(id)
                         await removeOfflineData(user?.id, 'collection', id)
-                        await removeOfflineData(user?.id, 'collection-summery', id)
+                        await removeOfflineData(user?.id, 'collection-summary', id)
                         navigation.goBack()
                     }catch (error){
                         if(error.response){
-                            Alert.alert('Error', error.response.data?.message || 'No se pudo eliminar') }
+                            Alert.alert('Error', error.response.data?.message || 'No se pudo eliminar'
+                            )
                             return
+                        }
+                        try{
+                            await enqueueCollectionDeletion(user?.id, id)
+                            Alert.alert(
+                                'Eliminación pendiente',
+                                'La colección se elimanará del servidor cuando vuelva la conexión'
+                            )
+                            navigation.goBack()
+                        } catch{
+                            Alert.alert('Error', 'No se pudo guardar la eliminación en este dispositivo')
+                        }
                     }
 
-                    try{
-                        await enqueueCollectionDeletion(user?.id, id)
-                        Alert.alert(
-                            'Eliminación pendiente',
-                            'La colección se elimanará del servidor cuando vuelva la conexión'
-                        )
-                        navigation.goBack()
-                    } catch{
-                        Alert.alert('Error', 'No se pudo guardar la eliminación en este dispositivo')
-                    }
                 }
             },
         ])
