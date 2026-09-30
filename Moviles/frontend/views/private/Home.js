@@ -23,18 +23,18 @@ export default function Home() {
     const {user} = useAuth()
 
     const fetchSongs = useCallback(async () => {
-        try {
+        try{
             const res = await getSongs()
             const serverSongs = Array.isArray(res.data) ? res.data : []
             const cachedSongs = await getOfflineList(user?.id, 'song-summary')
-            
+
             const hiddenIds = new Set(
                 cachedSongs
                     .filter((song) => song.pendingDelete)
                     .map((song) => String(song.id))
             )
 
-            const visibleServerSOngs = songList.filter(
+            const visibleServerSongs = serverSongs.filter(
                 (song) => !hiddenIds.has(String(song.id))
             )
 
@@ -43,27 +43,31 @@ export default function Home() {
             )
 
             setAllSongs([
-                ...visibleServerSOngs,
+                ...visibleServerSongs,
                 ...pendingSongs.filter(
-                    (localSong) => !serverSongs.some(
-                        (song) => String(song.id) === String(localSong.id)
-                    )
+                    (localSongs) =>
+                        !serverSongs.some(
+                            (song) => String(song.id) === String(localSongs.id)
+                        )
                 ),
             ])
 
             await Promise.all(
-                songList.map((song) =>
+                serverSongs.map((song) =>
                     saveOfflineData(user?.id, 'song-summary', song.id, song)
                 )
             )
-        } catch {
+        } catch{
             const cachedSongs = await getOfflineList(user?.id, 'song-summary')
             setAllSongs(cachedSongs.filter((song) => !song.pendingDelete))
 
-            if (cachedSongs.length === 0) {
-                Alert.alert('Sin conexión', 'No hay canciones guardadas en este dispositivo')
+            if (cachedSongs.length === 0){
+                Alert.alert(
+                    'Sin conexión',
+                    'No hay canciones guardadas en este dispositivo'
+                )
             }
-        } finally {
+        } finally{
             setLoading(false)
             setRefreshing(false)
         }
@@ -76,25 +80,6 @@ export default function Home() {
         : allSongs
 
     const handleSearch = (text) => setSearch(text)
-
-    const hiddenIds = new Set(
-        cachedSongs
-            .filter((song) => song.pendingDelete)
-            .map((song) => String(song.id))
-    )
-
-    const visibleServerSongs = serverSongs.filter(
-        (song) => !hiddenIds.has(String(song.id))
-    )
-
-    setAllSongs([
-        ...visibleServerSongs,
-        ...pendingSongs.filter(
-            (localSong) => !visibleServerSongs.some(
-                (song) => String(song.id) === String(localSong.id)
-            )
-        )
-    ])
 
     return (
         <View style={styles.container}>
