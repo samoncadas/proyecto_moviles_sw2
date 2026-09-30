@@ -8,6 +8,7 @@ import { useAccessibility } from '../../store/accessibilityStore'
 import SongSectionEditor from '../../components/SongSectionsEditor'
 import { useAuth } from '../../store/authStore'
 import { enqueueOfflineSong } from '../../services/offlineSongs'
+import { getOfflineList, saveOfflineData } from '../../services/offlineCache'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
@@ -25,8 +26,28 @@ export default function CreateSong() {
     const [showAuthors, setShowAuthors] = useState(false)
     const {user} = useAuth()
 
-    useEffect(() => { getAuthors().then((r) => setAuthors(r.data)).catch(() => {}) }, [])
+    const loadAuthors = async() => {
+        try{
+            const res = await getAuthors()
+            const list = Array.isArray(res.data)
+                ? res.data
+                : res.data.authors || []
 
+            setAuthors(list)
+            
+            await Promise.all(
+                list.map((author) =>
+                saveOfflineData(user?.id, 'author', author.id, author))
+            )
+        } catch{
+            const cachedAuthors = await getOfflineList(user?.id, 'author')
+        }
+    }
+
+    useEffect(() => {
+        loadAuthors()
+    }, [user?.id])
+    
     const handleAddAuthor = async () => {
         if (!newAuthor.trim()) return
         try {
@@ -35,8 +56,22 @@ export default function CreateSong() {
             setAuthors((p) => [...p, a]); setSelectedAuthors((p) => [...p, a])
         } catch (e) {
             if (e.response?.status === 409) {
-                const ex = authors.find((a) => a.name.toLowerCase() === newAuthor.toLowerCase())
-                if (ex && !selectedAuthors.find((a) => a.id === ex.id)) setSelectedAuthors((p) => [...p, ex])
+                const existing = authors.find(
+                    (author) => 
+                        author.name.toLowerCase() === newAuthor.trim().toLowerCase()
+                )
+
+                if (
+                    existing && 
+                    !selectedAuthors.some((author) => author.id === existing.id)
+                ){
+                    setSelectedAuthors((current) => [...current, existing])   
+                }
+            } else{
+                Alert.alert(
+                    'Sin conexión',
+                    'Puedes usar autores guardados, pero para crear una nuevo necesitas conexión'
+                )
             }
         } finally { setNewAuthor('') }
     }
