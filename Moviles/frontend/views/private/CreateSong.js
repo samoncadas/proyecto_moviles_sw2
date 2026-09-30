@@ -9,6 +9,8 @@ import SongSectionEditor from '../../components/SongSectionsEditor'
 import { useAuth } from '../../store/authStore'
 import { enqueueOfflineSong } from '../../services/offlineSongs'
 import { getOfflineList, saveOfflineData } from '../../services/offlineCache'
+import { enqueueOfflineAuthor, resolveAuthorId } from '../../services/offlineAuthors'
+import {useOfflineSync} from '../../store/offlineSyncStore'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
@@ -25,6 +27,7 @@ export default function CreateSong() {
     const [showTone, setShowTone] = useState(false)
     const [showAuthors, setShowAuthors] = useState(false)
     const {user} = useAuth()
+    const {retrySync} = useOfflineSync()
 
     const loadAuthors = async() => {
         try{
@@ -41,6 +44,7 @@ export default function CreateSong() {
             )
         } catch{
             const cachedAuthors = await getOfflineList(user?.id, 'author')
+            setAuthors(cachedAuthors)
         }
     }
 
@@ -49,28 +53,55 @@ export default function CreateSong() {
     }, [user?.id])
     
     const handleAddAuthor = async () => {
-        if (!newAuthor.trim()) return
+        const authorName = newAuthor.trim()
+        if (!authorName) return
+
         try {
-            const res = await createAuthor(newAuthor.trim())
-            const a = res.data.author
-            setAuthors((p) => [...p, a]); setSelectedAuthors((p) => [...p, a])
-        } catch (e) {
-            if (e.response?.status === 409) {
-                const existing = authors.find(
-                    (author) => 
-                        author.name.toLowerCase() === newAuthor.trim().toLowerCase()
+            const response = await createAuthor(authorName)
+            const author = response.data.author
+
+            await saveOfflineData(user?.id, 'author', author.id, author)
+
+            setAuthors((current) => 
+                current.some((item) => item.id === author.id)
+                    ? current
+                    : [...current, author]
+            
+            )
+
+            setSelectedAuthors((current) =>
+                current.some((item) => item.id === author.id)
+                    ? current
+                    : [...current, author]
+            )
+
+        } catch (error) {
+            if (error.response) {
+                Alert.alert(
+                    'Error',
+                    error.response.data?.message || 'No se pudo crear el autor'
+                )
+                return
+            }
+
+            try{
+                const localAuthor = await enqueueOfflineAuthor(
+                    user?.id,
+                    authorName
                 )
 
-                if (
-                    existing && 
-                    !selectedAuthors.some((author) => author.id === existing.id)
-                ){
-                    setSelectedAuthors((current) => [...current, existing])   
-                }
-            } else{
+                setAuthors((current) => [...current, localAuthor])
+                setSelectedAuthors((current) => [...current, localAuthor])
+                retrySync()
+
                 Alert.alert(
-                    'Sin conexión',
-                    'Puedes usar autores guardados, pero para crear una nuevo necesitas conexión'
+                    'Autor guardado',
+                    'Se sincronizará junto con la canción cuando vuelva la conexión'
+                )
+            } catch{
+                Alert.alert(
+                    'Error',
+                    'No se pudo guardar el autor en este dispositivo'
                 )
             }
         } finally { setNewAuthor('') }
@@ -79,12 +110,12 @@ export default function CreateSong() {
     const toggleAuthor = (a) => setSelectedAuthors((p) => p.find((x) => x.id === a.id) ? p.filter((x) => x.id !== a.id) : [...p, a])
 
     const handleCreate = async () => {
-        if (!name.trim()){
+        if (!name.trim()) {
             Alert.alert('Error', 'El nombre de la canción es requerido')
             return
         }
 
-        if (sections.length === 0){
+        if (sections.length === 0) {
             Alert.alert('Error', 'Agrega al menos una sección')
             return
         }
@@ -97,42 +128,70 @@ export default function CreateSong() {
         setLoading(true)
 
         try {
+            const authorIds = await Promise.all(
+                selectedAuthors.map((author) =>
+                    resolveAuthorId(user?.id, author)
+                )
+            )
+
+            const resolvedAuthors = selectedAuthors.map((author, index) => ({
+                ...author,
+                id: authorIds[index],
+            }))
+
             const payload = {
                 name: name.trim(),
                 lyric,
                 sections,
                 tone,
-                author_ids: selectedAuthors.map((author) => author.id),
+                author_ids: authorIds,
             }
 
-            await createSong(payload)
-            navigation.goBack()
-        } catch (error) {
-            if (error.response) {
+            const hasUnsyncedAuthor = authorIds.some((authorId) =>
+                String(authorId).startsWith('local-author-')
+            )
+
+            if (hasUnsyncedAuthor) {
+                await enqueueOfflineSong(user?.id, payload, resolvedAuthors)
+                await retrySync()
+
                 Alert.alert(
-                    'Error',
-                    error.response.data?.message || 'No se pudo crear la canción'
+                    'Guardada',
+                    'La canción y el autor se sincronizarán cuando haya conexión.'
                 )
+                navigation.goBack()
                 return
             }
 
             try {
-                await enqueueOfflineSong(user?.id, {
-                    name: name.trim(),
-                    lyric,
-                    sections,
-                    tone,
-                    author_ids: selectedAuthors.map((author) => author.id),
-                }, selectedAuthors)
+                await createSong(payload)
+                navigation.goBack()
+            } catch (error) {
+                if (error.response) {
+                    Alert.alert(
+                        'Error',
+                        error.response.data?.message ||
+                            'No se pudo crear la canción'
+                    )
+                    return
+                }
+
+                await enqueueOfflineSong(user?.id, payload, resolvedAuthors)
+                await retrySync()
 
                 Alert.alert(
                     'Guardada sin conexión',
                     'La canción se sincronizará cuando vuelva la conexión.'
                 )
                 navigation.goBack()
-            } catch {
-                Alert.alert('Error', 'No se pudo guardar la canción en el dispositivo')
             }
+        } catch {
+            Alert.alert(
+                'Error',
+                'No se pudo preparar la canción para guardarla'
+            )
+        } finally {
+            setLoading(false)
         }
     }
 

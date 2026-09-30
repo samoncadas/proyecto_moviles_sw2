@@ -22,6 +22,7 @@ class AuthorController extends Controller
             'Authorization' => env('SERVICE_TOKEN'),
         ])->post(env('SONG_SERVICE_URL') . '/authors/', [
             'name' => $request->name,
+            'client_id' => $request->input('client_id')
         ]);
 
         return [

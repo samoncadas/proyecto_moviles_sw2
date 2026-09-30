@@ -190,17 +190,53 @@ def get_authors():
 @authors_bp.route('/', methods=['POST'])
 @require_token
 def create_author():
-    data = request.get_json()
+    data = request.get_json() or {}
+    name = (data.get('name') or '').strip()
+    client_id = data.get('client_id')
 
-    if not data.get('name'):
-        return jsonify({'succes': False, 'errors': {'name': 'Se requiere el nombre para completar el guardado'}}), 422
+    if name:
+        return jsonify({
+            'succes': False,
+            'errors': {
+                'name': 'Se requiere el nombre para completar el guardado'
+            }
+        }), 422
+
+    if client_id:
+        author_by_client = Author.query.filter_by(
+            client_id = client_id
+        ).first()
+
+    if author_by_client:
+        return jsonify({
+            'succes': True,
+            'message': 'El autor ya estaba sincronizado',
+            'author':{
+                'id': author_by_client.id,
+                'name': 'author_by_client.name'
+            }
+        }), 200
     
-    existing = Author.query.filter_by(name = data['name']).first()
+    existing = Author.query.filter_by(name = name).first()
 
     if existing:
-        return jsonify({'succes': False, 'message': 'Este autor ya existe'}), 409
+        return jsonify({
+            'succes': True, 
+            'message': 'El autor ya existe',
+            'author':{
+                'id': existing.id,
+                'name': existing.name
+            },
+        }), 409
     
-    author = Author(name = data['name'])
+    author = Author(name = name, client_id = client_id)
     db.session.add(author)
     db.session.commit()
-    return jsonify({'succes': True, 'message': 'Autor creado correctamente', 'author': {'id': author.id, 'name': author.name}}), 201
+    return jsonify({
+        'succes': True,
+          'message': 'Autor creado correctamente',
+            'author': {
+                'id': author.id,
+                'name': author.name
+            },
+        }), 201

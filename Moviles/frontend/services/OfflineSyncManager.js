@@ -7,11 +7,13 @@ import {
     removePendingSongCreate,
     removePendingSongUpdate,
     removePendingSongDelete,
+    replaceLocalAuthorId
 } from './offlineSongs'
 import {
     createSong,
     updateSong,
     deleteSong,
+    createAuthor
 } from './songs'
 import {
     addSongToCollection,
@@ -25,6 +27,7 @@ import {
     replaceLocalCollectionId,
     replaceLocalSongId
 } from './offlineCollections'
+import {getPendingOfflineAuthors, removePendingOfflineAuthor, replaceOfflineAuthor } from './offlineAuthors'
 
 export default function OfflineSyncManager() {
     const { user } = useAuth()
@@ -34,13 +37,17 @@ export default function OfflineSyncManager() {
     const syncPendingOperations = useCallback(async () => {
         if (!user?.id || syncing.current) return
 
-        const [songQueue, collectionQueue] = await Promise.all([
-            getPendingSongCreates(user.id),
+        const [authorQueue, pendingSongQueue, collectionQueue] = await Promise.all([
+            getPendingOfflineAuthors(user.id),
             getAllPendingCollectionOperations(user.id),
+            getPendingSongCreates(user.id)
         ])
 
         updateStatus({
-            pendingCount: songQueue.length + collectionQueue.length,
+            pendingCount: 
+                authorQueue.length + 
+                collectionQueue.length +
+                collectionQueue.length,
         })
 
         const network = await NetInfo.fetch()
@@ -57,6 +64,38 @@ export default function OfflineSyncManager() {
         updateStatus({ isSyncing: true, hasError: false })
 
         try {
+            for (const item of authorQueue){
+                try{
+                    const response = await createAuthor(item.name, item.clientId)
+                    const serverAuthor = response.data?.authorQueue
+
+                    if(!serverAuthor?.id){
+                        throw new Error('El servidor no devolvió el ID del autor')
+                    }
+
+                    await replaceLocalAuthorId(
+                        user.id,
+                        item.localId,
+                        serverAuthor.id
+                    )
+
+                    await replaceOfflineAuthor(
+                        user.id,
+                        item.localId,
+                        serverAuthor
+                    )
+                    await removePendingOfflineAuthor(user.id, item,queueId)
+                } catch{
+                    hasError = true
+                    authorsSynced = false
+                    break
+                }
+            }
+
+            const songQueue = authorsSynced
+                ? await getPendingSongCreates(user.id)
+                : []
+
             for (const item of songQueue) {
                 try {
                     if (item.type === 'delete') {
@@ -199,14 +238,17 @@ export default function OfflineSyncManager() {
         } finally {
             syncing.current = false
 
-            const [remainingSongs, remainingCollections] = await Promise.all([
+            const [remainingAuthors, remainingSongs, remainingCollections] = await Promise.all([
+                getPendingOfflineAuthors(user.id),
                 getPendingSongCreates(user.id),
                 getAllPendingCollectionOperations(user.id),
             ])
 
             updateStatus({
                 pendingCount:
-                    remainingSongs.length + remainingCollections.length,
+                    remainingAuthors.length +
+                    remainingSongs.length + 
+                    remainingCollections.length,
                 isSyncing: false,
                 hasError,
             })

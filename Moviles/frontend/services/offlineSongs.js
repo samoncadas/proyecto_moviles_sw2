@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
     saveOfflineData,
     removeOfflineData,
-    getOfflineData
+    getOfflineData,
+    getOfflineList
 } from './offlineCache'
 import {removePendingCollectionOperationsForSong} from './offlineCollections'
 
@@ -238,4 +239,54 @@ export async function removePendingSongDelete(userId, queueId) {
 
     await removeOfflineData(userId, 'song', operation.songId)
     await removeOfflineData(userId, 'song-summary', operation.songId)
+}
+
+export async function replaceLocalAuthorId(userId, localId, serverAuthorId) {
+    const numericServerId = Number(serverAuthorId)
+    const resolvedServerId = Number.isNaN(numericServerId)
+        ? serverAuthorId
+        : numericServerId
+
+    const queue = await readQueue(userId)
+    const nextQueue = queue.map((item) => {
+        if (!Array.isArray(item.payload?.author_ids)) return item
+
+        return {
+            ...item,
+            payload: {
+                ...item.payload,
+                author_ids: item.payload.author_ids.map((authorId) =>
+                    String(authorId) === String(localId)
+                        ? resolvedServerId
+                        : authorId
+                ),
+            },
+        }
+    })
+
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
+
+    for (const type of ['song', 'song-summary']) {
+        const cachedSongs = await getOfflineList(userId, type)
+
+        for (const song of cachedSongs) {
+            const nextSong = {
+                ...song,
+                author_ids: Array.isArray(song.author_ids)
+                    ? song.author_ids.map((authorId) =>
+                          String(authorId) === String(localId)
+                              ? resolvedServerId
+                              : authorId
+                      )
+                    : song.author_ids,
+                authors: (song.authors || []).map((author) =>
+                    String(author.id) === String(localId)
+                        ? { ...author, id: resolvedServerId }
+                        : author
+                ),
+            }
+
+            await saveOfflineData(userId, type, song.id, nextSong)
+        }
+    }
 }
