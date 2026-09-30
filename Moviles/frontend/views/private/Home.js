@@ -13,6 +13,7 @@ import {
     saveOfflineData,
     getOfflineList
 } from '../../services/offlineCache'
+import { useOfflineSync } from '../../store/offlineSyncStore'
 
 export default function Home() {
     const [allSongs, setAllSongs] = useState([])
@@ -21,6 +22,13 @@ export default function Home() {
     const [refreshing, setRefreshing] = useState(false)
     const navigation = useNavigation()
     const {user} = useAuth()
+    const{
+        pendingCount,
+        isSyncing,
+        hasError,
+        isConnected,
+        retrySync,
+    } = useOfflineSync
 
     const fetchSongs = useCallback(async () => {
         try{
@@ -102,6 +110,40 @@ export default function Home() {
                 </View>
             </View>
 
+            {pendingCount > 0 && (
+                <View style={styles.syncBanner}> 
+                    <View style={styles.syncInfo}>
+                        <Text style={styles.syncTitle}>
+                            {isSyncing
+                                ? 'Sincronizando cambios...'
+                                : hasError
+                                    ? 'Hay cambios pendientes'
+                                    : 'Cambios pendientes'}
+                        </Text>
+                        <Text styles={styles.syncMessage}>
+                            {!isConnected
+                                ? 'Se enviarán cuando vuelva la conexión'
+                                : `${pendingCount} operación(es) por sincronizar`}
+                        </Text>
+                    </View>
+
+                    <TouchableOpacity
+                        accessibilityRole="button"
+                        accessibilityLabel="Reintentar sincronización"
+                        style={[
+                            styles.syncButton,
+                            (!isConnected || isSyncing) && styles.syncButtonDisabled,
+                        ]}
+                        onPress={retrySync}
+                        disabled={!isConnected || isSyncing}
+                    >
+                        <Text style={styles.syncButtonText}>
+                            {isSyncing ? 'En curso' : 'Reintentar'}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+            )}
+
             {loading ? (
                 <View style={styles.center}>
                     <ActivityIndicator size="large" color={colors.primary} />
@@ -156,5 +198,42 @@ const styles = StyleSheet.create({
         width: 56, height: 56, borderRadius: radius.full,
         backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
         ...shadow.primary,
+    },
+    syncBanner:{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        backgroundColor: colors.primaryLight,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+    },
+    syncInfo: {
+        flex: 1,
+    },
+    syncTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: colors.text,
+    },
+    syncMessage: {
+        marginTop: 2,
+        fontSize: 12,
+        color: colors.textSecondary,
+    },
+    syncButton: {
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        borderRadius: radius.full,
+        backgroundColor: colors.primary,
+    },
+    syncButtonDisabled: {
+        opacity: 0.5,
+    },
+    syncButtonText: {
+        color: colors.white,
+        fontSize: 12,
+        fontWeight: '700',
     },
 })
