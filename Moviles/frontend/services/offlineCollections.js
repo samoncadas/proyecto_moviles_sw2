@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
     getOfflineData,
     saveOfflineData,
-    removeOfflineData
+    removeOfflineData,
+    getOfflineList
 } from './offlineCache'
 
 const queueKey = (userId) =>
@@ -277,4 +278,65 @@ export async function replaceLocalCollectionId(userId, localId, serverId) {
 
     await removeOfflineData(userId, 'collection-summary', localId)
     await removeOfflineData(userId, 'collection', localId)
+}
+
+export async function replaceLocalSongId(userId, localId, serverId) {
+    const numericServerId = Number(serverId)
+    const resolvedServerId = Number.isNaN(numericServerId)
+        ? serverId
+        : numericServerId
+
+    const queue = await readQueue(userId)
+    const updatedQueue = queue.map((item) =>
+        String(item.songId) === String(localId)
+            ? { ...item, songId: resolvedServerId }
+            : item
+    )
+
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(updatedQueue))
+
+    const cachedCollections = await getOfflineList(userId, 'collection')
+
+    for (const cached of cachedCollections) {
+        const collectionId =
+            cached.collection?._id || cached.collection?.id
+
+        if (collectionId == null) continue
+
+        const nextCached = {
+            ...cached,
+            collection: {
+                ...cached.collection,
+                songs: (cached.collection?.songs || []).map((item) =>
+                    String(item.id_song) === String(localId)
+                        ? { ...item, id_song: resolvedServerId }
+                        : item
+                ),
+            },
+            songs: (cached.songs || []).map((song) =>
+                String(song.id) === String(localId)
+                    ? { ...song, id: resolvedServerId }
+                    : song
+            ),
+        }
+
+        await saveOfflineData(
+            userId,
+            'collection',
+            collectionId,
+            nextCached
+        )
+    }
+}
+
+export async function removePendingCollectionOperationsForSong(
+    userId,
+    songId
+) {
+    const queue = await readQueue(userId)
+    const nextQueue = queue.filter(
+        (item) => String(item.songId) !== String(songId)
+    )
+
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
 }

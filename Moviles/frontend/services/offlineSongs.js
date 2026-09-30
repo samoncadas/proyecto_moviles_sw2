@@ -4,6 +4,7 @@ import {
     removeOfflineData,
     getOfflineData
 } from './offlineCache'
+import {removePendingCollectionOperationsForSong} from './offlineCollections'
 
 const queueKey = (userId) => `@chordLyrics:pending-song-creates:${userId}`
 
@@ -181,6 +182,7 @@ export async function enqueueOfflineSongDelete(userId, songId) {
         )
 
         await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
+        await removePendingCollectionOperationsForSong(userId, songId)
         await removeOfflineData(userId, 'song', songId)
         await removeOfflineData(userId, 'song-summary', songId)
 

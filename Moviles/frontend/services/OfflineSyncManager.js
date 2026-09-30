@@ -23,6 +23,7 @@ import {
     getAllPendingCollectionOperations,
     removePendingCollectionRemoval,
     replaceLocalCollectionId,
+    replaceLocalSongId
 } from './offlineCollections'
 
 export default function OfflineSyncManager() {
@@ -73,7 +74,20 @@ export default function OfflineSyncManager() {
                         await updateSong(item.songId, item.payload)
                         await removePendingSongUpdate(user.id, item.queueId)
                     } else {
-                        await createSong(item.payload)
+                        const response = await createSong(item.payload)
+                        const serverSongId =
+                            response.data?.song?.id || response.data?.id
+
+                        if(!serverSongIs){
+                            throw new Error('El servidor no devolvió el ID de la canción')
+                        }
+
+                        await replaceLocalSongId(
+                            user.id,
+                            item.localId,
+                            serverSongId
+                        )
+
                         await removePendingSongCreate(
                             user.id,
                             item.clientId,
