@@ -8,7 +8,7 @@ import { getSong } from '../../services/songs'
 import { useAuth } from '../../store/authStore'
 import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
-import {saveOfflineData, getOfflineData, enqueueCollectionSongRemoval, removeOfflineData } from '../../services/offlineCache' 
+import {saveOfflineData, getOfflineData, removeOfflineData } from '../../services/offlineCache' 
 import { getPendingCollectionRemovals, enqueueCollectionSongRemoval, enqueueCollectionDeletion } from '../../services/offlineCollections'
 
 export default function CollectionDetail() {
@@ -140,8 +140,8 @@ export default function CollectionDetail() {
                 text: 'Eliminar', style: 'destructive', onPress: async () => {
                     try { 
                         await deleteCollection(id)
-                        await removeOfflineData(user?.id, 'colelction', id)
-                        await removeOfflineData(user?.id, 'colelction-summery', id)
+                        await removeOfflineData(user?.id, 'collection', id)
+                        await removeOfflineData(user?.id, 'collection-summery', id)
                         navigation.goBack()
                     }catch (error){
                         if(error.response){

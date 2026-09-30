@@ -11,7 +11,7 @@ import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {useAuth} from '../../store/authStore'
 import {
     saveOfflineData,
-    getOfflineData
+    getOfflineList
 } from '../../services/offlineCache'
 
 export default function Groups() {
@@ -36,7 +36,7 @@ export default function Groups() {
                 )
             )
         } catch {
-            const cached = await getOfflineData(user?.id, 'group-summary')
+            const cached = await getOfflineList(user?.id, 'group-summary')
             setGroups(cached)
 
             if (cached.length === 0) {
