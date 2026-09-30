@@ -10,9 +10,9 @@ import { useAuth } from '../../store/authStore'
 import {
     getOfflineData,
     saveOfflineData,
+    getOfflineList
 } from '../../services/offlineCache'
-import { updateOfflinePendingSong } from '../../services/offlineSongs'
-import { enqueueOfflineSongUpdate } from '../../services/offlineSongs'
+import { updateOfflinePendingSong, enqueueOfflineSongUpdate } from '../../services/offlineSongs'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
@@ -54,9 +54,22 @@ export default function EditSong() {
                     throw new Error('La canción no está guardada en este dispositivo')
                 }
 
-                const authorsResponse = await getAuthors().catch(() => ({
-                    data: song.authors || [],
-                }))
+                let authorsList
+
+                try{
+                    const authorsResponse = await getAuthors()
+                    authorsList = Array.isArray(authorsResponse.data)
+                        ? authorsResponse.data
+                        : authorsResponse.data.authors || []
+                    
+                    await Promise.all(
+                        authorsList.map((author) =>
+                            saveOfflineData(user?.id, 'author', author.id, author)
+                        )
+                    )
+                } catch{
+                    authorsList = await getOfflineList(user?.id, 'author')
+                }
 
                 setName(song.name || '')
                 setSections(
@@ -64,14 +77,16 @@ export default function EditSong() {
                         ? song.sections
                         : [{
                             id: `legacy-${song.id}`,
-                            type: 'Letra',
+                            type:'Letra',
                             title: 'Letra',
-                            lyric: song.lyric || '',
+                            lyric: song.lyric || ''
                         }]
                 )
+
                 setTone(song.tone || 'C')
                 setSelectedAuthors(song.authors || [])
-                setAuthors(authorsResponse.data || [])
+                setAuthors(authorsList)
+
             } catch {
                 Alert.alert('Error', 'No se pudo cargar la canción guardada')
                 navigation.goBack()
@@ -89,10 +104,23 @@ export default function EditSong() {
             const res = await createAuthor(newAuthor.trim())
             const a = res.data.author
             setAuthors((p) => [...p, a]); setSelectedAuthors((p) => [...p, a])
-        } catch (e) {
-            if (e.response?.status === 409) {
-                const ex = authors.find((a) => a.name.toLowerCase() === newAuthor.toLowerCase())
-                if (ex && !selectedAuthors.find((a) => a.id === ex.id)) setSelectedAuthors((p) => [...p, ex])
+        } catch (error) {
+            if (error.response?.status === 409) {
+                const existing = authors.find(
+                    (author) => 
+                        author.name.toLowerCase() === newAuthor.trim().toLowerCase()
+                )
+                if (
+                    existing && 
+                    !selectedAuthors.some((author) => author.id === existing.id)
+                ){
+                    setSelectedAuthors((current) => [...current, existing])
+                }
+            } else{
+                Alert.alert(
+                    'Sin conexión',
+                    'Puedes usar autores guardados, pero para crear uno nuevo necesitas conexión'
+                )
             }
         } finally { setNewAuthor('') }
     }
