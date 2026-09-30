@@ -78,7 +78,7 @@ export default function OfflineSyncManager() {
                         const serverSongId =
                             response.data?.song?.id || response.data?.id
 
-                        if(!serverSongIs){
+                        if(!serverSongId){
                             throw new Error('El servidor no devolvió el ID de la canción')
                         }
 
