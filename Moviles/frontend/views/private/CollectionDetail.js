@@ -134,6 +134,21 @@ export default function CollectionDetail() {
                                 songId
                             )
                             setSongs(nextSongs)
+
+                            const nextCollection ={
+                                ...collection,
+                                songs: (collection?.songs || []).filter(
+                                    (item) => String(item.id_song) !== String(songId)
+                                ),
+                            }
+
+                            setCollection(nextCollection)
+
+                            await saveOfflineData(user?.id, 'collection', id, {
+                                collection: nextCollection,
+                                songs: nextSongs,
+                            })
+                            
                         }catch{
                             Alert.alert(
                                 'Error',
