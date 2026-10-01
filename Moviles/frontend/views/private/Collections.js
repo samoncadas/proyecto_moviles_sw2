@@ -100,7 +100,7 @@ export default function Collections() {
                         item._id ||
                         item.id
                     )
-                    .filter((collectionId) => collection != null)
+                    .filter((collectionId) => collectionId != null)
                     .map(String)
             )
 
