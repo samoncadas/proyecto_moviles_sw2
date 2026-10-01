@@ -185,37 +185,44 @@ export default function Home() {
                 </View>
             </View>
 
-            {pendingCount > 0 && (
+            {(pendingCount > 0 || !isConnected) && (
                 <View style={styles.syncBanner}> 
                     <View style={styles.syncInfo}>
                         <Text style={styles.syncTitle}>
-                            {isSyncing
-                                ? 'Sincronizando cambios...'
-                                : hasError
-                                    ? 'Hay cambios pendientes'
-                                    : 'Cambios pendientes'}
+                            {!isConnected
+                                ? 'Modo sin conexión'
+                                : isSyncing
+                                    ? 'Sincronizando cambios...'
+                                    : hasError
+                                        ? 'Hay cambios pendientes'
+                                        : 'Cambios pendientes'}
                         </Text>
                         <Text style={styles.syncMessage}>
                             {!isConnected
-                                ? 'Se enviarán cuando vuelva la conexión'
-                                : `${pendingCount} operación(es) por sincronizar`}
+                                ? pendingCount > 0
+                                    ? `${pendingCount} operacion(es) se enviarán al recuperar la conexión`
+                                    : 'Puedes consultar tus canciones guardadas en este dispositivo'
+                                : `${pendingCount} operación(es) por sincronizar`
+                            }
                         </Text>
                     </View>
-
-                    <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel="Reintentar sincronización"
-                        style={[
-                            styles.syncButton,
-                            (!isConnected || isSyncing) && styles.syncButtonDisabled,
-                        ]}
-                        onPress={retrySync}
-                        disabled={!isConnected || isSyncing}
-                    >
-                        <Text style={styles.syncButtonText}>
-                            {isSyncing ? 'En curso' : 'Reintentar'}
-                        </Text>
-                    </TouchableOpacity>
+                    
+                    {pendingCount > 0 && (
+                        <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityLabel="Reintentar sincronización"
+                            style={[
+                                styles.syncButton,
+                                (!isConnected || isSyncing) && styles.syncButtonDisabled,
+                            ]}
+                            onPress={retrySync}
+                            disabled={!isConnected || isSyncing}
+                        >
+                            <Text style={styles.syncButtonText}>
+                                {isSyncing ? 'En curso' : 'Reintentar'}
+                            </Text>
+                        </TouchableOpacity>
+                    )}
                 </View>
             )}
 
