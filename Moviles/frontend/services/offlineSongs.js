@@ -228,17 +228,46 @@ export async function enqueueOfflineSongDelete(userId, songId) {
     return 'queued'
 }
 
-export async function removePendingSongDelete(userId, queueId) {
+export async function removePendingSongUpdate(
+    userId,
+    queueId,
+    syncedPayload
+) {
     const queue = await readQueue(userId)
     const operation = queue.find((item) => item.queueId === queueId)
 
     if (!operation) return
 
+    const payloadChanged =
+        JSON.stringify(operation.payload) !== JSON.stringify(syncedPayload)
+
+    if (payloadChanged) return
+
     const nextQueue = queue.filter((item) => item.queueId !== queueId)
     await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
 
-    await removeOfflineData(userId, 'song', operation.songId)
-    await removeOfflineData(userId, 'song-summary', operation.songId)
+    const song = await getOfflineData(userId, 'song', operation.songId)
+
+    if (song) {
+        const hasAnotherPendingUpdate = nextQueue.some(
+            (item) =>
+                item.type === 'update' &&
+                String(item.songId) === String(operation.songId)
+        )
+
+        const syncedSong = {
+            ...song,
+            pendingSync: hasAnotherPendingUpdate,
+        }
+
+        await saveOfflineData(userId, 'song', operation.songId, syncedSong)
+        await saveOfflineData(
+            userId,
+            'song-summary',
+            operation.songId,
+            syncedSong
+        )
+    }
 }
 
 export async function replaceLocalAuthorId(userId, localId, serverAuthorId) {

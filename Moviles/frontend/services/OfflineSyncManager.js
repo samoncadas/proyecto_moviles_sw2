@@ -111,8 +111,11 @@ export default function OfflineSyncManager() {
                     }
 
                     if (item.type === 'update') {
-                        await updateSong(item.songId, item.payload)
-                        await removePendingSongUpdate(user.id, item.queueId)
+                        const payloadBeingSynced = item.payload
+
+                        await updateSong(item.songId, payloadBeingSynced)
+
+                        await removePendingSongUpdate(user.id, item.queueId, payloadBeingSynced)
                     } else {
                         const response = await createSong(item.payload)
                         const serverSongId =
