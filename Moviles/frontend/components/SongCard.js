@@ -19,7 +19,7 @@ export default function SongCard({
 }) {
     const authors = song.authors?.map((author) => author.name).join(', ') || 'Sin autor'
     const downloadDisabled =
-        isSavingOffline || (!isSavedOfflnine && !canSaveOffline)
+        isSavedOffline || (!isSavedOffline && !canSaveOffline)
 
     return (
         <View style={styles.row}>
@@ -64,7 +64,7 @@ export default function SongCard({
                         styles.downloadButton,
                         downloadDisabled && styles.downloadDisabled,
                     ]}
-                    onPress={onSaveOffline}
+                    onPress={isSavedOffline ? onRemoveOffline : onSaveOffline}
                     disabled={downloadDisabled}
                     accessibilityRole="button"
                     accessibilityLabel={
