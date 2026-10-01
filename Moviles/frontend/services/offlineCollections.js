@@ -286,6 +286,29 @@ export async function replaceLocalSongId(userId, localId, serverId) {
         ? serverId
         : numericServerId
 
+    const [cachedSong, cachedSummary] = await Promise.all([
+        getOfflineData(userId, 'song', localId),
+        getOfflineData(userId, 'song-summary', localId),
+    ])
+
+    if(cachedSong){
+        await saveOfflineData(userId, 'song', resolvedServerId,{
+            ...cachedSong,
+            id: resolvedServerId,
+            pendingSync: false,
+        })
+    }
+
+    if(cachedSummary){
+        await saveOfflineData(userId, 'song-summary', resolvedServerId, {
+            ...cachedSummary,
+            id: resolvedServerId,
+            pendingSync: false
+        })
+    }
+
+        
+
     const queue = await readQueue(userId)
     const updatedQueue = queue.map((item) =>
         String(item.songId) === String(localId)

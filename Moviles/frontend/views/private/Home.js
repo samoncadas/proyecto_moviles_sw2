@@ -61,22 +61,38 @@ export default function Home() {
                 (song) => song.pendingSync && !song.pendingDelete
             )
 
+            const pendingById = new Map(
+                pendingSongs.map((song) => [String(song.id), song])
+            )
+
+            const serverIds = new Set(
+                serverSongs.map((song) => String(song.id))
+            )
+
+            const protectedIds = new Set(
+                cachedSongs
+                    .filter((song) => song.pendingSync || song.pendingDelete)
+                    .map((song) => String(song.id))
+            )
+
             await refreshOfflineSongIds()
 
-            setAllSongs([
-                ...visibleServerSongs,
-                ...pendingSongs.filter(
-                    (localSongs) =>
-                        !serverSongs.some(
-                            (song) => String(song.id) === String(localSongs.id)
-                        )
-                ),
-            ])
+            const mergedServerSongs = visibleServerSongs.map(
+                (song) => pendingById.get(String(song.id)) || song
+            )
+
+            const pendingOnlySongs = pendingSongs.filter(
+                (song) => !serverIds.has(String(song.id))
+            )
+
+            setAllSongs([...mergedServerSongs, ...pendingOnlySongs])
 
             await Promise.all(
-                serverSongs.map((song) =>
-                    saveOfflineData(user?.id, 'song-summary', song.id, song)
-                )
+                serverSongs
+                .filter((song) => !protectedIds.has(String(song.id)))
+                    .map((song) =>
+                        saveOfflineData(user?.id, 'song-summary', song.id, song)
+                    )
             )
         } catch{
             const cachedSummaries = await getOfflineList(user?.id, 'song-summary')
