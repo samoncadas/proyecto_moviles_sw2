@@ -37,12 +37,36 @@ export default function Collections() {
                 )
             )
         } catch {
-            const cached = await getOfflineList(user?.id, 'collection-summary')
-            setCollections(cached)
+            const [cachedSummaries, cachedDetails] = await Promise.all([
+                getOfflineList(user?.id, 'collection-summary'),
+                getOfflineList(user?.id, 'collection')
+            ])
 
-            if (cached.length === 0) {
-                Alert.alert('Sin conexión', 'No hay colecciones guardadas en este dispositivo')
+            const availableIds = new Set(
+                cachedDetails
+                    .map((item) =>
+                        item.collection?._id ||
+                        item.collection?.id ||
+                        item._id ||
+                        item.id
+                    )
+                    .filter((collectionId) => collection != null)
+                    .map(String)
+            )
+
+            const availableCollections = cachedSummaries.filter((collection) =>
+                availableIds.has(String(collection._id || collection.id))
+            )
+
+            setCollections(availableCollections)
+
+            if(availableCollections.length === 0){
+                Alert.alert(
+                    'Sin conexión',
+                    'No hay colecciones completas guardadas en este dispositivo'
+                )
             }
+
         } finally {
             setLoading(false)
             setRefreshing(false)

@@ -144,6 +144,12 @@ export default function OfflineSyncManager() {
                 await getAllPendingCollectionOperations(user.id)
 
             for (const item of collectionOperations) {
+                if(
+                    item.type === 'add' &&
+                    String(item.songId).startsWith('local-')
+                ){
+                    continue
+                }
                 try {
                     if (item.type === 'create') {
                         const response = await createCollection(item.payload)
