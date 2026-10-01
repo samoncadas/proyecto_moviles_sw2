@@ -12,13 +12,14 @@ export default function SongCard({
     song,
     onPress,
     onSaveOffline,
+    onRemoveOffline,
     isSavedOffline = false,
     isSavingOffline = false,
     canSaveOffline = true,
 }) {
     const authors = song.authors?.map((author) => author.name).join(', ') || 'Sin autor'
     const downloadDisabled =
-        !canSaveOffline || isSavedOffline || isSavingOffline
+        isSavingOffline || (!isSavedOfflnine && !canSaveOffline)
 
     return (
         <View style={styles.row}>
@@ -68,7 +69,7 @@ export default function SongCard({
                     accessibilityRole="button"
                     accessibilityLabel={
                         isSavedOffline
-                            ? 'Canción guardada para usar offline'
+                            ? 'Quitar canción guardada de este dispositivo'
                             : 'Guardar canción para usar offline'
                     }
                 >
@@ -81,7 +82,7 @@ export default function SongCard({
                         <Ionicons
                             name={
                                 isSavedOffline
-                                    ? 'checkmark-circle'
+                                    ? 'trash-outline'
                                     : 'download-outline'
                             }
                             size={22}

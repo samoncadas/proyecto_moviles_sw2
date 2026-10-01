@@ -11,7 +11,8 @@ import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {useAuth} from '../../store/authStore'
 import {
     saveOfflineData,
-    getOfflineList
+    getOfflineList,
+    removeOfflineData
 } from '../../services/offlineCache'
 import { useOfflineSync } from '../../store/offlineSyncStore'
 
@@ -142,6 +143,27 @@ export default function Home() {
         }
     }
 
+    const handleRemoveOffline = async(song) => {
+        const songId = String(song.id)
+
+        try{
+            await removeOfflineData(user?.id, 'song', song.id)
+
+            setOfflineSongIds((current) => {
+                const next = new Set(current)
+                next.delete(songId)
+                return next
+            })
+
+            Alert.alert(
+                'Descarga eliminada',
+                'La canción seguiré disponible cuando tengas conexión'
+            )
+        } catch{
+            Alert.alert('Error', 'No se pudo quitar la descarga')
+        }
+    }
+
     return (
         <View style={styles.container}>
             <View style={styles.header}>
@@ -212,6 +234,7 @@ export default function Home() {
                                 navigation.navigate('SongDetail', {id: item.id})
                             }
                             onSaveOffline={() => handleSaveOffline(item)}
+                            onRemoveOffline={() => handleRemoveOffline(item)}
                             isSavedOffline={
                                 offlineSongIds.has(String(item.id)) || Boolean(item.pendingSync)
                             }
