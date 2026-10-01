@@ -13,7 +13,7 @@ import {
     saveOfflineData,
     getOfflineList
 } from '../../services/offlineCache'
-import { enqueueOfflineCollection } from '../../services/offlineCollections'
+import { enqueueOfflineCollection, getAllPendingCollectionOperations } from '../../services/offlineCollections'
 
 export default function Collections() {
     const [collections, setCollections] = useState([])
@@ -29,13 +29,63 @@ export default function Collections() {
         try {
             const res = await getCollections()
             const list = res.data.collections || res.data || []
-            setCollections(list)
+
+            const [cachedSummaries, pendingOperations] = await Promise.all([
+                getOfflineList(user?.id, 'collection-summary'),
+                getAllPendingCollectionOperations(user?.id),
+            ])
+
+            const pendingDeleteIds = new Set(
+                pendingOperations
+                    .filter((operation) => operation.type === 'delete')
+                    .map((operation) => String(operation.collectionId))
+            )
+
+            const protectedIds = new Set(
+                cachedSummaries
+                    .filter((collection) => collection.pendingSync)
+                    .map((collection) => String(collection._id || collection.id))
+            )
+
+            const visibleServerCollections = list.filter(
+                (collection) =>
+                    !pendingDeleteIds.has(String(collection._id || collection.id))
+            )
+
+            const pendingLocalCollections = cachedSummaries.filter(
+                (collection) =>
+                    collection.pendingSync &&
+                    !pendingDeleteIds.has(String(collection._id || collection.id))
+            )
+
+            setCollections([
+                ...visibleServerCollections,
+                ...pendingLocalCollections.filter(
+                    (localCollection) =>
+                        !visibleServerCollections.some(
+                            (serverCollection) =>
+                                String(serverCollection._id || serverCollection.id) ===
+                                String(localCollection._id || localCollection.id)
+                        )
+                )
+            ])
 
             await Promise.all(
-                list.map((item) =>
-                    saveOfflineData(user?.id, 'collection-summary', item._id || item.id, item)
-                )
+                visibleServerCollections
+                    .filter(
+                        (collection) =>
+                            !protectedIds.has(String(collection._id || collection.id))
+                    )
+                    .map((collection) =>
+                        saveOfflineData(
+                            user?.id,
+                            'collection-summary',
+                            collection._id || collection.id,
+                            collection
+                        )
+                    )
             )
+
         } catch {
             const [cachedSummaries, cachedDetails] = await Promise.all([
                 getOfflineList(user?.id, 'collection-summary'),
