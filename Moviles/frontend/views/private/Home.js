@@ -78,17 +78,30 @@ export default function Home() {
                 )
             )
         } catch{
-            const cachedSongs = await getOfflineList(user?.id, 'song-summary')
-            setAllSongs(cachedSongs.filter((song) => !song.pendingDelete))
+            const cachedSummaries = await getOfflineList(user?.id, 'song-summary')
+            const cachedDetails = await getOfflineList(user?.id, 'song')
 
-            await refreshOfflineSongIds()
+            const availableIds = new Set(
+                cachedDetails.map((song) => String(song.id))
+            )
 
-            if (cachedSongs.length === 0){
+            setOfflineSongIds(availableIds)
+
+            const availableSongs = cachedSummaries.filter(
+                (song) =>
+                    !song.pendingDelete &&
+                    availableIds.has(String(song.id))
+            )
+
+            setAllSongs(availableSongs)
+            
+            if(availableSongs.length === 0){
                 Alert.alert(
                     'Sin conexión',
-                    'No hay canciones guardadas en este dispositivo'
+                    'No hay canciones completas guardadas en este dispositivo'
                 )
             }
+
         } finally{
             setLoading(false)
             setRefreshing(false)
