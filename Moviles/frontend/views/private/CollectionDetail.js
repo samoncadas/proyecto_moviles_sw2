@@ -166,6 +166,17 @@ export default function CollectionDetail() {
             { text: 'Cancelar', style: 'cancel' },
             {
                 text: 'Eliminar', style: 'destructive', onPress: async () => {
+
+                    if(String(id).startsWith('local-collection-')){
+                        try{
+                            await enqueueCollectionDeletion(user?.id, id)
+                            Alert.alert('Colección eliminada', 'Se quitó del dispositivo')
+                            navigation.goBack()
+                        } catch{
+                            Alert.alert('Error', 'No se pudo eliminar la colección local')
+                        }
+                    }
+
                     try { 
                         await deleteCollection(id)
                         await removeOfflineData(user?.id, 'collection', id)
