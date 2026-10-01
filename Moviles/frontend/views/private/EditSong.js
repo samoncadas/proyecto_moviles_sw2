@@ -13,6 +13,8 @@ import {
     getOfflineList
 } from '../../services/offlineCache'
 import { updateOfflinePendingSong, enqueueOfflineSongUpdate } from '../../services/offlineSongs'
+import {enqueueOfflineAuthorCreation, resolveAuthorId} from '../../services/offlineAuthors'
+import { useOfflineSync } from '../../store/offlineSyncStore'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
@@ -32,6 +34,7 @@ export default function EditSong() {
     const [showTone, setShowTone] = useState(false)
     const [showAuthors, setShowAuthors] = useState(false)
     const {user} = useAuth()
+    const { retrySync } = useOfflineSync()
 
     useEffect(() => {
         const loadSong = async () => {
@@ -99,30 +102,57 @@ export default function EditSong() {
     }, [id, user?.id])
 
     const handleAddAuthor = async () => {
-        if (!newAuthor.trim()) return
+        const authorName = newAuthor.trim()
+        if (!authorName) return
+
         try {
-            const res = await createAuthor(newAuthor.trim())
-            const a = res.data.author
-            setAuthors((p) => [...p, a]); setSelectedAuthors((p) => [...p, a])
+            const response = await createAuthor(authorName)
+            const author = response.data.author
+
+            await saveOfflineData(user?.id, 'author', author.id, author)
+
+            setAuthors((current) =>
+                current.some((item) => item.id === author.id)
+                    ? current
+                    : [...current, author]
+            )
+            setSelectedAuthors((current) =>
+                current.some((item) => item.id === author.id)
+                    ? current
+                    : [...current, author]
+            )
         } catch (error) {
-            if (error.response?.status === 409) {
-                const existing = authors.find(
-                    (author) => 
-                        author.name.toLowerCase() === newAuthor.trim().toLowerCase()
-                )
-                if (
-                    existing && 
-                    !selectedAuthors.some((author) => author.id === existing.id)
-                ){
-                    setSelectedAuthors((current) => [...current, existing])
-                }
-            } else{
+            if (error.response) {
                 Alert.alert(
-                    'Sin conexión',
-                    'Puedes usar autores guardados, pero para crear uno nuevo necesitas conexión'
+                    'Error',
+                    error.response.data?.message || 'No se pudo crear el autor'
+                )
+                return
+            }
+
+            try {
+                const localAuthor = await enqueueOfflineAuthor(
+                    user?.id,
+                    authorName
+                )
+
+                setAuthors((current) => [...current, localAuthor])
+                setSelectedAuthors((current) => [...current, localAuthor])
+                retrySync()
+
+                Alert.alert(
+                    'Autor guardado',
+                    'Se sincronizará junto con la canción cuando vuelva la conexión.'
+                )
+            } catch {
+                Alert.alert(
+                    'Error',
+                    'No se pudo guardar el autor en este dispositivo'
                 )
             }
-        } finally { setNewAuthor('') }
+        } finally {
+            setNewAuthor('')
+        }
     }
 
     const toggleAuthor = (a) => setSelectedAuthors((p) => p.find((x) => x.id === a.id) ? p.filter((x) => x.id !== a.id) : [...p, a])
@@ -143,12 +173,19 @@ export default function EditSong() {
             .filter(Boolean)
             .join('\n\n')
 
+        const resolvedAuthors = await Promise.all(
+            selectedAuthors.map(async (author) => ({
+                ...author,
+                id: await resolveAuthorId(user?.id, author),
+            }))
+        )
+
         const payload = {
             name: name.trim(),
             lyric,
             sections,
             tone,
-            author_ids: selectedAuthors.map((author) => author.id),
+            author_ids: resolvedAuthors.map((author) => author.id),
         }
 
         setSaving(true)
@@ -159,12 +196,36 @@ export default function EditSong() {
                     user?.id,
                     id,
                     payload,
-                    selectedAuthors
+                    resolvedAuthors
                 )
+
+                retrySync()
 
                 Alert.alert(
                     'Borrador actualizado',
                     'Se sincronizará cuando vuelva la conexión.'
+                )
+                navigation.goBack()
+                return
+            }
+
+            const hasUnsyncedAuthors = selectedAuthors.some((author) => 
+                String(author.id).startsWith('local-')
+            )
+
+            if (hasUnsyncedAuthors) {
+                await enqueueOfflineSongUpdate(
+                    user?.id,
+                    id,
+                    payload,
+                    resolvedAuthors
+                )
+
+                retrySync()
+
+                Alert.alert(
+                    'Cambios guardados',
+                    'La canción y el autor se sincronizarán cuando vuelva la conexión.'
                 )
                 navigation.goBack()
                 return

@@ -46,7 +46,7 @@ export default function OfflineSyncManager() {
         updateStatus({
             pendingCount: 
                 authorQueue.length + 
-                collectionQueue.length +
+                pendingSongQueue.length +
                 collectionQueue.length,
         })
 
@@ -64,10 +64,11 @@ export default function OfflineSyncManager() {
         updateStatus({ isSyncing: true, hasError: false })
 
         try {
+            let authorsSynced = true
             for (const item of authorQueue){
                 try{
                     const response = await createAuthor(item.name, item.clientId)
-                    const serverAuthor = response.data?.authorQueue
+                    const serverAuthor = response.data?.author
 
                     if(!serverAuthor?.id){
                         throw new Error('El servidor no devolvió el ID del autor')
@@ -84,7 +85,7 @@ export default function OfflineSyncManager() {
                         item.localId,
                         serverAuthor
                     )
-                    await removePendingOfflineAuthor(user.id, item,queueId)
+                    await removePendingOfflineAuthor(user.id, item.queueId)
                 } catch{
                     hasError = true
                     authorsSynced = false

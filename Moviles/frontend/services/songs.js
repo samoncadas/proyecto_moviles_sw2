@@ -17,5 +17,5 @@ export const getAuthors = (search = '') =>
 export const createAuthor = (name, clientId) =>
     api.post('/api/createAuthor', {
         name,
-        ...(clientId ? { cleint_id: clientId } : {})
+        ...(clientId ? { client_id: clientId } : {})
     })
