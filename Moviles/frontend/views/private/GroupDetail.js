@@ -7,7 +7,7 @@ import { getGroupCollections, deleteCollection, deleteGroupCollection } from '..
 import { useAuth } from '../../store/authStore'
 import CollectionCard from '../../components/CollectionCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
-import {saveOfflineData, getOfflineData} from '../../services/offlineCache'
+import {saveOfflineData, getOfflineData, getOfflineList} from '../../services/offlineCache'
 import NetInfo from '@react-native-community/netinfo'
 
 const PERMISSIONS = ['admin', 'editor', 'reader']
@@ -89,12 +89,28 @@ export default function GroupDetail() {
             setCollections(data)
             await saveOfflineData(user?.id, 'groups-collections', id, data)
         } catch{
-            const cachedCollections = await getOfflineData(
-                user?.id,
-                'groups-collections',
-                id
+            const [cachedCollections, cachedDetails] = await Promise.all([
+                getOfflineData(user?.id, 'grops.collection', id),
+                getOfflineList(user?.id, 'collection')
+            ])
+
+            const availableIds = new Set(
+                cachedDetails
+                    .map((item) =>
+                        item.collection?._id ||
+                        item.collection?.id ||
+                        item._id ||
+                        item.id
+                    )
+
+                    .filter((collectionId) => collectionId != null)
+                    .map(String)
             )
-            setCollections(cachedCollections || [])
+            
+            setCollections(
+                (cachedCollections || []).filter((collection) =>
+                    availableIds.has(String(collection._id || collection.id)))
+            )
         }
     }
 
@@ -348,7 +364,7 @@ export default function GroupDetail() {
                                 </TouchableOpacity>
                             ))}
                         </View>
-                        <TouchableOpacity style={[styles.btnPrimary, !isOnline && styles.disabledAction]} onPress={handleUpdatePermission} disabled={savingPerm} activeOpacity={0.85}>
+                        <TouchableOpacity style={[styles.btnPrimary, !isOnline && styles.disabledAction]} onPress={handleUpdatePermission} disabled={savingPerm || !isOnline} activeOpacity={0.85}>
                             {savingPerm ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Guardar</Text>}
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.btnCancel} onPress={() => setShowEditPerm(false)}>
@@ -378,9 +394,13 @@ export default function GroupDetail() {
                         <View style={styles.permRow}>
                             {PERMISSIONS.map((p) => (
                                 <TouchableOpacity
-                                    key={p}
-                                    style={[styles.permOption, newPerm === p && styles.permOptionActive]}
-                                    onPress={() => setNewPerm(p)}
+                                    style={[
+                                        styles.btnPrimary,
+                                        (!isOnline || adding) && styles.disabledAction,
+                                    ]}
+                                    onPress={habldeAddMember}
+                                    disabled={adding || !isOnline}
+                                    activeOpacity={0.85}
                                 >
                                     <Text style={[styles.permOptionText, newPerm === p && styles.permOptionTextActive]}>
                                         {PERM_LABELS[p]}
