@@ -155,9 +155,15 @@ export default function Home() {
                 return next
             })
 
+            if(!isConnected){
+                setAllsongs((current) =>
+                    current.filter((item) => String(item.id) !== songId)
+                )
+            }
+
             Alert.alert(
                 'Descarga eliminada',
-                'La canción seguiré disponible cuando tengas conexión'
+                'La canción seguirá disponible cuando tengas conexión'
             )
         } catch{
             Alert.alert('Error', 'No se pudo quitar la descarga')

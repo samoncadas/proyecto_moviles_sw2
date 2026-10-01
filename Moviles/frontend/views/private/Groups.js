@@ -13,6 +13,7 @@ import {
     saveOfflineData,
     getOfflineList
 } from '../../services/offlineCache'
+import {useOfflineSync} from '../../store/offlineSyncStore'
 
 export default function Groups() {
     const [groups, setGroups] = useState([])
@@ -23,6 +24,7 @@ export default function Groups() {
     const [creating, setCreating] = useState(false)
     const navigation = useNavigation()
     const {user} = useAuth()
+    const {isConnected} = useOfflineSync()
 
     const fetchGroups = useCallback(async () => {
         try {
@@ -107,7 +109,12 @@ export default function Groups() {
                             onChangeText={setNewName}
                             autoFocus
                         />
-                        <TouchableOpacity style={styles.btnPrimary} onPress={handleCreate} disabled={creating} activeOpacity={0.85}>
+                        {!isConnected && (
+                            <Text style={styles.offlineMessage}>
+                                Crear grupos requiere conexión a internet
+                            </Text>
+                        )}
+                        <TouchableOpacity style={[styles.btnPrimary, (!isConnected || creating) && styles.disabledAction]} onPress={handleCreate} disabled={creating || !isConnected} activeOpacity={0.85}>
                             {creating ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Crear</Text>}
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowCreate(false); setNewName('') }}>
@@ -145,4 +152,12 @@ const styles = StyleSheet.create({
     btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
     btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    offlineMessage: {
+        fontSize: 13,
+        color: colors.textSecondary,
+        textAlign: 'center',
+    },
+    disabledAction: {
+        opacity: 0.5,
+    },
 })
