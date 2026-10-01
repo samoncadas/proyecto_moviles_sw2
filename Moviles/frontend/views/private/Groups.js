@@ -38,12 +38,31 @@ export default function Groups() {
                 )
             )
         } catch {
-            const cached = await getOfflineList(user?.id, 'group-summary')
-            setGroups(cached)
+            const [cachedSummaries, cachedDetails] = await Promise.all([
+                getOfflineList(user?.id, 'group-summary'),
+                getOfflineList(user?.id, 'group')
+            ])
 
-            if (cached.length === 0) {
-                Alert.alert('Sin conexión', 'No hay grupos guardados en este dispositivo')
+            const availableIds = new Set(
+                cachedDetails
+                    .map((group) => group.id || group._id)
+                    .filter((groupId) => groupId != null)
+                    .map(String)
+            )
+
+            const availableGroups = cachedSummaries.filter((group) =>
+                availableIds.has(String(group.id || group._id))
+            )
+
+            setGroups(availableGroups)
+
+            if(availableGroups.length === 0){
+                Alert.alert(
+                    'Sin conexión',
+                    'No hay grupos completos guardado en este dispositivo'
+                )
             }
+            
         } finally {
             setLoading(false)
             setRefreshing(false)
