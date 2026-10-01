@@ -19,7 +19,7 @@ export default function SongCard({
 }) {
     const authors = song.authors?.map((author) => author.name).join(', ') || 'Sin autor'
     const downloadDisabled =
-        isSavedOffline || (!isSavedOffline && !canSaveOffline)
+        isSavingOffline || (!isSavedOffline && !canSaveOffline)
 
     return (
         <View style={styles.row}>

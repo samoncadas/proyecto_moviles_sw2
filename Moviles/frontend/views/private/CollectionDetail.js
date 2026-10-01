@@ -252,12 +252,12 @@ export default function CollectionDetail() {
                 <Text style={styles.title} numberOfLines={1}>{collection?.name}</Text>
                 <View style={styles.headerActions}>
                     {isOwner && !isGroupCollection && (
-                        <TouchableOpacity style={styles.iconBtn} onPress={openGroupModal}>
+                        <TouchableOpacity style={[styles.iconBtn, !isOnline && styles.disabledAction]} onPress={openGroupModal} disabled={!isOnline}>
                             <Ionicons name="people-circle-outline" size={24} color={colors.primary} />
                         </TouchableOpacity>
                     )}
                     {isOwner && isGroupCollection && (
-                        <TouchableOpacity style={styles.iconBtn} onPress={handleRemoveFromGroup}>
+                        <TouchableOpacity style={[styles.iconBtn, !isOnline && styles.disabledAction]} onPress={handleRemoveFromGroup} disabled={!isOnline}>
                             <Ionicons name="people-circle" size={24} color={colors.primary} />
                         </TouchableOpacity>
                     )}
