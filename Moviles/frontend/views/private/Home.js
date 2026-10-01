@@ -5,7 +5,7 @@ import {
 } from 'react-native'
 import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { getSongs } from '../../services/songs'
+import { getSongs, getSong } from '../../services/songs'
 import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {useAuth} from '../../store/authStore'
@@ -20,6 +20,8 @@ export default function Home() {
     const [search, setSearch] = useState('')
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
+    const [offlineSongIds, setOfflineSongIds] = useState(new Set())
+    const [savingOfflineId, setSavingOfflineId] = useState(null)
     const navigation = useNavigation()
     const {user} = useAuth()
     const{
@@ -29,6 +31,14 @@ export default function Home() {
         isConnected,
         retrySync,
     } = useOfflineSync()
+
+    const refreshOfflineSongIds = useCallback(async () => {
+        const cachedDetails = await getOfflineList(user?.id, 'song')
+
+        setOfflineSongIds(
+            new Set(cachedDetails.map((song) => String(song.id)))
+        )
+    }, [user?.id])
 
     const fetchSongs = useCallback(async () => {
         try{
@@ -50,6 +60,8 @@ export default function Home() {
                 (song) => song.pendingSync && !song.pendingDelete
             )
 
+            await refreshOfflineSongIds()
+
             setAllSongs([
                 ...visibleServerSongs,
                 ...pendingSongs.filter(
@@ -69,6 +81,8 @@ export default function Home() {
             const cachedSongs = await getOfflineList(user?.id, 'song-summary')
             setAllSongs(cachedSongs.filter((song) => !song.pendingDelete))
 
+            await refreshOfflineSongIds()
+
             if (cachedSongs.length === 0){
                 Alert.alert(
                     'Sin conexión',
@@ -79,7 +93,7 @@ export default function Home() {
             setLoading(false)
             setRefreshing(false)
         }
-    }, [user?.id])
+    }, [user?.id, refreshOfflineSongIds])
 
     useFocusEffect(useCallback(() => { fetchSongs() }, [fetchSongs]))
 
@@ -88,6 +102,32 @@ export default function Home() {
         : allSongs
 
     const handleSearch = (text) => setSearch(text)
+
+    const handleSaveOffline = async (song) => {
+        const songId = String(song.id)
+        setSavingOfflineId(songId)
+
+        try{
+            const response = await getSong(song.id)
+
+            await saveOfflineData(
+                user?.id,
+                'song',
+                song.id,
+                response.data
+            )
+
+            setOfflineSongIds((current) => new Set(current).add(songId))
+            AudioListener.alert('Guardada', 'Podrás abrir esta canción sin conexión')
+        } catch{
+            Alert.alert(
+                'Error',
+                'No se pudo guardar la canción. Comprueba tu conexión a internet e inténtalo de nuevo'
+            )
+        } finally{
+            setSavingOfflineId(null)
+        }
+    }
 
     return (
         <View style={styles.container}>
@@ -153,7 +193,18 @@ export default function Home() {
                     data={songs}
                     keyExtractor={(item) => String(item.id)}
                     renderItem={({ item }) => (
-                        <SongCard song={item} onPress={() => navigation.navigate('SongDetail', { id: item.id })} />
+                        <SongCard
+                            song={item}
+                            onPress={() =>
+                                navigation.navigate('SongDetail', {id: item.id})
+                            }
+                            onSaveOffline={() => handleSaveOffline(item)}
+                            isSavedOffline={
+                                offlineSongIds.has(String(item.id)) || Boolean(item.pendingSync)
+                            }
+                            isSavingOffline={savingOfflineId === String(item.id)}
+                            canSaveOffline={isConnected}
+                        />
                     )}
                     contentContainerStyle={styles.list}
                     ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
