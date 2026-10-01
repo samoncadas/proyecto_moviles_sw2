@@ -28,7 +28,7 @@ export default function Home() {
         hasError,
         isConnected,
         retrySync,
-    } = useOfflineSync
+    } = useOfflineSync()
 
     const fetchSongs = useCallback(async () => {
         try{
@@ -120,7 +120,7 @@ export default function Home() {
                                     ? 'Hay cambios pendientes'
                                     : 'Cambios pendientes'}
                         </Text>
-                        <Text styles={styles.syncMessage}>
+                        <Text style={styles.syncMessage}>
                             {!isConnected
                                 ? 'Se enviarán cuando vuelva la conexión'
                                 : `${pendingCount} operación(es) por sincronizar`}
