@@ -118,7 +118,7 @@ export default function Home() {
             )
 
             setOfflineSongIds((current) => new Set(current).add(songId))
-            AudioListener.alert('Guardada', 'Podrás abrir esta canción sin conexión')
+            Alert.alert('Guardada', 'Podrás abrir esta canción sin conexión')
         } catch{
             Alert.alert(
                 'Error',
