@@ -8,6 +8,7 @@ import { useAuth } from '../../store/authStore'
 import CollectionCard from '../../components/CollectionCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {saveOfflineData, getOfflineData} from '../../services/offlineCache'
+import NetInfo from '@react-native-community/netinfo'
 
 const PERMISSIONS = ['admin', 'editor', 'reader']
 const PERM_LABELS = { admin: 'Admin', editor: 'Editor', reader: 'Lector' }
@@ -39,7 +40,20 @@ export default function GroupDetail() {
     const [editPerm, setEditPerm] = useState('reader')
     const [savingPerm, setSavingPerm] = useState(false)
 
+    const [isOnline, setIsOnline] = useState(true)
+
+
     useEffect(() => { loadAll() }, [id])
+    useEffect(() => {
+        const unsubscribe = NetInfo.addEventListener((network) => {
+            setIsOnline(
+                network.isConnected === true &&
+                network.isInternetReachable !== false
+            )
+        })
+
+        return unsubscribe
+    }, [])
 
     const loadAll = async () => {
         try {
@@ -178,7 +192,11 @@ export default function GroupDetail() {
                 </TouchableOpacity>
                 <Text style={styles.title} numberOfLines={1}>{group?.name}</Text>
                 {isAdmin && (
-                    <TouchableOpacity style={styles.iconBtn} onPress={handleDeleteGroup}>
+                    <TouchableOpacity 
+                        style={[styles.iconBtn, !isOnline && styles.disabledAction]}
+                        onPress={handleDeleteGroup}
+                        disabled={!isOnline}    
+                    >
                         <Ionicons name="trash-outline" size={22} color={colors.error} />
                     </TouchableOpacity>
                 )}
@@ -225,8 +243,9 @@ export default function GroupDetail() {
                                 </View>
                                 {canManageCollections && (
                                     <TouchableOpacity
-                                        style={styles.deleteBtn}
+                                        style={[styles.deleteBtn, !isOnline && styles.disabledAction]}
                                         onPress={() => handleDeleteCollection(item._id || item.id, item.id_user === user?.id)}
+                                        disabled={!isOnline}
                                     >
                                         <Ionicons name="trash-outline" size={20} color={colors.error} />
                                     </TouchableOpacity>
@@ -256,7 +275,11 @@ export default function GroupDetail() {
                     <View style={styles.subHeader}>
                         <Text style={styles.subHeaderText}>{group?.members?.length || 0} miembro(s)</Text>
                         {isAdmin && (
-                            <TouchableOpacity style={styles.addMemberBtn} onPress={() => setShowAdd(true)}>
+                            <TouchableOpacity 
+                                style={[styles.addMemberBtn, !isOnline && styles.disabledAction]} 
+                                onPress={() => setShowAdd(true)} 
+                                disabled={!isOnline}    
+                            >
                                 <Ionicons name="person-add-outline" size={16} color={colors.primary} />
                                 <Text style={styles.addMemberText}>Agregar</Text>
                             </TouchableOpacity>
@@ -282,10 +305,10 @@ export default function GroupDetail() {
                                     </View>
                                     {isAdmin && item.id_user !== user?.id && (
                                         <View style={styles.memberActions}>
-                                            <TouchableOpacity onPress={() => openEditPerm(item)} style={styles.iconBtn}>
+                                            <TouchableOpacity onPress={() => openEditPerm(item)} style={[styles.iconBtn, !isOnline && styles.disabledAction]} disabled={!isOnline}>
                                                 <Ionicons name="shield-outline" size={22} color={colors.primary} />
                                             </TouchableOpacity>
-                                            <TouchableOpacity onPress={() => handleRemoveMember(item.id_user)} style={styles.iconBtn}>
+                                            <TouchableOpacity onPress={() => handleRemoveMember(item.id_user)} style={[styles.iconBtn, !isOnline && styles.disabledAction]} disabled={!isOnline}>
                                                 <Ionicons name="remove-circle" size={22} color={colors.error} />
                                             </TouchableOpacity>
                                         </View>
@@ -315,8 +338,9 @@ export default function GroupDetail() {
                             {PERMISSIONS.map((p) => (
                                 <TouchableOpacity
                                     key={p}
-                                    style={[styles.permOption, editPerm === p && styles.permOptionActive]}
+                                    style={[styles.permOption, editPerm === p && styles.permOptionActive, !isOnline && styles.disabledAction]}
                                     onPress={() => setEditPerm(p)}
+                                    disabled={!isOnline}
                                 >
                                     <Text style={[styles.permOptionText, editPerm === p && styles.permOptionTextActive]}>
                                         {PERM_LABELS[p]}
@@ -324,7 +348,7 @@ export default function GroupDetail() {
                                 </TouchableOpacity>
                             ))}
                         </View>
-                        <TouchableOpacity style={styles.btnPrimary} onPress={handleUpdatePermission} disabled={savingPerm} activeOpacity={0.85}>
+                        <TouchableOpacity style={[styles.btnPrimary, !isOnline && styles.disabledAction]} onPress={handleUpdatePermission} disabled={savingPerm} activeOpacity={0.85}>
                             {savingPerm ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Guardar</Text>}
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.btnCancel} onPress={() => setShowEditPerm(false)}>
@@ -452,4 +476,7 @@ const styles = StyleSheet.create({
     btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
     btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    disabledAction: {
+        opacity: 0.45,
+    },
 })

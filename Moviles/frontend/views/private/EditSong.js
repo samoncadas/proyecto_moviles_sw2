@@ -13,7 +13,7 @@ import {
     getOfflineList
 } from '../../services/offlineCache'
 import { updateOfflinePendingSong, enqueueOfflineSongUpdate } from '../../services/offlineSongs'
-import {enqueueOfflineAuthorCreation, resolveAuthorId} from '../../services/offlineAuthors'
+import {enqueueOfflineAuthor, resolveAuthorId} from '../../services/offlineAuthors'
 import { useOfflineSync } from '../../store/offlineSyncStore'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']

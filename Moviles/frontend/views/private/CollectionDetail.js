@@ -10,6 +10,7 @@ import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {saveOfflineData, getOfflineData, removeOfflineData } from '../../services/offlineCache' 
 import { getPendingCollectionRemovals, enqueueCollectionSongRemoval, enqueueCollectionDeletion } from '../../services/offlineCollections'
+import NetInfo from '@react-native-community/netinfo'
 
 export default function CollectionDetail() {
     const route = useRoute()
@@ -25,6 +26,18 @@ export default function CollectionDetail() {
     const [groups, setGroups] = useState([])
     const [loadingGroups, setLoadingGroups] = useState(false)
     const [assigning, setAssigning] = useState(false)
+    const [isOnline, setIsOnline] = useState(true)
+
+    useEffect(() => {
+        const unsubscribe = NetInfo.addEventListener((network) => {
+            setIsOnline(
+                network.isConnected === true &&
+                network.isInternetReachable !== false
+            )
+        })
+
+        return unsubscribe
+    }, [])
 
     useEffect(() => { loadCollection() }, [id])
 
@@ -292,7 +305,7 @@ export default function CollectionDetail() {
                                 keyExtractor={(item) => String(item.id)}
                                 renderItem={({ item }) => (
                                     <TouchableOpacity
-                                        style={styles.groupOption}
+                                        style={[styles.groupOption, assigning && styles.disabledAction]}
                                         onPress={() => handleAssignToGroup(item.id)}
                                         disabled={assigning}
                                         activeOpacity={0.7}
@@ -366,4 +379,7 @@ const styles = StyleSheet.create({
     emptyModalText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
     btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    disabledAction: {
+        opacity: 0.45,
+    },
 })
