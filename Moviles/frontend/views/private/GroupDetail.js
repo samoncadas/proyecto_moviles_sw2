@@ -90,7 +90,7 @@ export default function GroupDetail() {
             await saveOfflineData(user?.id, 'groups-collections', id, data)
         } catch{
             const [cachedCollections, cachedDetails] = await Promise.all([
-                getOfflineData(user?.id, 'grops.collection', id),
+                getOfflineData(user?.id, 'groups.collection', id),
                 getOfflineList(user?.id, 'collection')
             ])
 
@@ -398,7 +398,7 @@ export default function GroupDetail() {
                                         styles.btnPrimary,
                                         (!isOnline || adding) && styles.disabledAction,
                                     ]}
-                                    onPress={habldeAddMember}
+                                    onPress={() => setNewPerm(p)}
                                     disabled={adding || !isOnline}
                                     activeOpacity={0.85}
                                 >

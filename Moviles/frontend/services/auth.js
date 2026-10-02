@@ -2,7 +2,19 @@ import api from './api'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 export const register = async (name, email, password) => {
-    const response = await api.post('/api/register', { name, email, password })
+    const response = await api.post('/api/register', {
+        name, 
+        email, 
+        password 
+    })
+    
+    const data =response.data
+
+    if(data.token && data.user){
+        await AsyncStorage.setItem('token', data.token)
+        await AsyncStorage.setItem('user', JSON.stringify(data.user))
+    }
+    
     return response.data
 }
 

@@ -17,7 +17,8 @@
         "foregroundImage": "./assets/logo.png",
         "backgroundColor": "#534AB7"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "package": "com.chordlyrics.app"
     },
     "ios": {
       "bundleIdentifier": "com.chordlyrics.app",
@@ -25,6 +26,21 @@
     },
     "web": {
       "favicon": "./assets/logo.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "7fd501d9-306a-40f3-aa14-f568c1413911"
+      }
+    },
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ]
   }
 }

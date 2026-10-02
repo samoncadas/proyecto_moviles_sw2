@@ -24,7 +24,7 @@ export function OfflineSyncProvider({children}){
 
         return () => {
             if(syncFunction.current === sync) {
-                syncFunction = null
+                syncFunction.current = null
             }
         }
     }, [])
@@ -50,7 +50,7 @@ export function OfflineSyncProvider({children}){
 }
 
 export function useOfflineSync() {
-    const context = useConstext(OfflineSyncContext)
+    const context = useContext(OfflineSyncContext)
 
     if(!context){
         throw new Error(

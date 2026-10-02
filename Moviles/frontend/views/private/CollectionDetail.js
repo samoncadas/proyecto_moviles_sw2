@@ -175,6 +175,8 @@ export default function CollectionDetail() {
                         } catch{
                             Alert.alert('Error', 'No se pudo eliminar la colección local')
                         }
+
+                        return
                     }
 
                     try { 
