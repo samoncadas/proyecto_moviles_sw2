@@ -48,6 +48,7 @@ def get_song(id):
         'id': song.id,
         'name': song.name,
         'lyric': song.lyric,
+        'sections': song.sections or [],
         'tone': song.tone,
         'id_user': song.id_user,
         'authors': [{'id': a.id, 'name': a.name} for a in song.authors],
@@ -58,24 +59,59 @@ def get_song(id):
 def create_song():
     data = request.get_json()
 
+    sections = data.get('sections', [])
+
+    if not isinstance(sections, list):
+        return jsonify({
+            'succes': False,
+            'errors': {'sections': 'Las secciones deber ser una lista'}
+        }), 422
+
+    if not data.get('lyric') and not sections:
+        return jsonify({
+            'succes': False,
+            'errors': {'sections': 'La cancion debe tener al menos una sección'}
+        }),  422
+    
     errors = {}
     if not data.get('name'):
         errors['name'] = 'Se requiere el nombre para completar el guardado'
-    if not data.get('lyric'):
-        errors['lyric'] = 'Se requiere la letra para completar el guardado'
     if not data.get('tone'):
         errors['tone'] = 'Se requiere la tonalidad para completar el guardado'
     
     if errors:
         return jsonify({'succes': False, 'errors': errors}), 422
     
-    current_user_id = request.json.get('user_id')
+    current_user_id = data.get('user_id')
+    client_id = data.get('client_id')
+
+    if client_id:
+        existing_song = Song.query.filter_by(client_id=client_id).first()
+
+        if existing_song:
+            if existing_song.id_user != current_user_id:
+                return jsonify({
+                    'succes': False,
+                    'message': 'El identificador de cliente ya está en uso'
+                }), 409
+
+            return jsonify({
+                'succes': True,
+                'message': 'La canción ya estaba sincronizada',
+                'song': {
+                    'id': existing_song.id,
+                    'name': existing_song.name,
+                    'tone': existing_song.tone,
+                }
+            }), 200
 
     song = Song(
-        name = data['name'],
-        lyric = data['lyric'],
-        tone = data['tone'],
-        id_user = current_user_id
+        name=data['name'],
+        lyric=data.get('lyric', ''),
+        sections=sections,
+        tone=data['tone'],
+        id_user=current_user_id,
+        client_id=client_id,
     )
 
     db.session.add(song)
@@ -112,6 +148,13 @@ def update_song(id):
     data = request.get_json()
     song.name = data.get('name', song.name)
     song.lyric = data.get('lyric', song.lyric)
+    if 'sections' in data:
+        if not isinstance(data['sections'], list):
+            return jsonify({
+                'succes': False,
+                'errors': {'sections': 'Las secciones deber ser una lista'}
+            }), 422
+        song.sections = data['sections']
     song.tone = data.get('tone', song.tone)
 
     if 'author_ids' in data:
@@ -147,17 +190,53 @@ def get_authors():
 @authors_bp.route('/', methods=['POST'])
 @require_token
 def create_author():
-    data = request.get_json()
+    data = request.get_json() or {}
+    name = (data.get('name') or '').strip()
+    client_id = data.get('client_id')
 
-    if not data.get('name'):
-        return jsonify({'succes': False, 'errors': {'name': 'Se requiere el nombre para completar el guardado'}}), 422
+    if name:
+        return jsonify({
+            'succes': False,
+            'errors': {
+                'name': 'Se requiere el nombre para completar el guardado'
+            }
+        }), 422
+
+    if client_id:
+        author_by_client = Author.query.filter_by(
+            client_id = client_id
+        ).first()
+
+    if author_by_client:
+        return jsonify({
+            'succes': True,
+            'message': 'El autor ya estaba sincronizado',
+            'author':{
+                'id': author_by_client.id,
+                'name': 'author_by_client.name'
+            }
+        }), 200
     
-    existing = Author.query.filter_by(name = data['name']).first()
+    existing = Author.query.filter_by(name = name).first()
 
     if existing:
-        return jsonify({'succes': False, 'message': 'Este autor ya existe'}), 409
+        return jsonify({
+            'succes': True, 
+            'message': 'El autor ya existe',
+            'author':{
+                'id': existing.id,
+                'name': existing.name
+            },
+        }), 409
     
-    author = Author(name = data['name'])
+    author = Author(name = name, client_id = client_id)
     db.session.add(author)
     db.session.commit()
-    return jsonify({'succes': True, 'message': 'Autor creado correctamente', 'author': {'id': author.id, 'name': author.name}}), 201
+    return jsonify({
+        'succes': True,
+          'message': 'Autor creado correctamente',
+            'author': {
+                'id': author.id,
+                'name': author.name
+            },
+        }), 201

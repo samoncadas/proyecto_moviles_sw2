@@ -8,6 +8,12 @@ import { Ionicons } from '@expo/vector-icons'
 import { getGroups, createGroup } from '../../services/groups'
 import GroupCard from '../../components/GroupCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {useAuth} from '../../store/authStore'
+import {
+    saveOfflineData,
+    getOfflineList
+} from '../../services/offlineCache'
+import {useOfflineSync} from '../../store/offlineSyncStore'
 
 export default function Groups() {
     const [groups, setGroups] = useState([])
@@ -17,18 +23,51 @@ export default function Groups() {
     const [newName, setNewName] = useState('')
     const [creating, setCreating] = useState(false)
     const navigation = useNavigation()
+    const {user} = useAuth()
+    const {isConnected} = useOfflineSync()
 
     const fetchGroups = useCallback(async () => {
         try {
             const res = await getGroups()
-            setGroups(res.data.groups || res.data)
+            const list = res.data.groups || res.data || []
+            setGroups(list)
+
+            await Promise.all(
+                list.map((group) =>
+                    saveOfflineData(user?.id, 'group-summary', group.id, group)
+                )
+            )
         } catch {
-            Alert.alert('Error', 'No se pudieron cargar los grupos')
+            const [cachedSummaries, cachedDetails] = await Promise.all([
+                getOfflineList(user?.id, 'group-summary'),
+                getOfflineList(user?.id, 'group')
+            ])
+
+            const availableIds = new Set(
+                cachedDetails
+                    .map((group) => group.id || group._id)
+                    .filter((groupId) => groupId != null)
+                    .map(String)
+            )
+
+            const availableGroups = cachedSummaries.filter((group) =>
+                availableIds.has(String(group.id || group._id))
+            )
+
+            setGroups(availableGroups)
+
+            if(availableGroups.length === 0){
+                Alert.alert(
+                    'Sin conexión',
+                    'No hay grupos completos guardado en este dispositivo'
+                )
+            }
+            
         } finally {
             setLoading(false)
             setRefreshing(false)
         }
-    }, [])
+    }, [user?.id])
 
     useFocusEffect(useCallback(() => { fetchGroups() }, [fetchGroups]))
 
@@ -89,7 +128,12 @@ export default function Groups() {
                             onChangeText={setNewName}
                             autoFocus
                         />
-                        <TouchableOpacity style={styles.btnPrimary} onPress={handleCreate} disabled={creating} activeOpacity={0.85}>
+                        {!isConnected && (
+                            <Text style={styles.offlineMessage}>
+                                Crear grupos requiere conexión a internet
+                            </Text>
+                        )}
+                        <TouchableOpacity style={[styles.btnPrimary, (!isConnected || creating) && styles.disabledAction]} onPress={handleCreate} disabled={creating || !isConnected} activeOpacity={0.85}>
                             {creating ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Crear</Text>}
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowCreate(false); setNewName('') }}>
@@ -127,4 +171,12 @@ const styles = StyleSheet.create({
     btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
     btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    offlineMessage: {
+        fontSize: 13,
+        color: colors.textSecondary,
+        textAlign: 'center',
+    },
+    disabledAction: {
+        opacity: 0.5,
+    },
 })

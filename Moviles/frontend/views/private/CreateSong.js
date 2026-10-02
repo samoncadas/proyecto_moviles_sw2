@@ -4,13 +4,21 @@ import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { createSong, getAuthors, createAuthor } from '../../services/songs'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { useAccessibility } from '../../store/accessibilityStore'
+import SongSectionEditor from '../../components/SongSectionsEditor'
+import { useAuth } from '../../store/authStore'
+import { enqueueOfflineSong } from '../../services/offlineSongs'
+import { getOfflineList, saveOfflineData } from '../../services/offlineCache'
+import { enqueueOfflineAuthor, resolveAuthorId } from '../../services/offlineAuthors'
+import {useOfflineSync} from '../../store/offlineSyncStore'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
 export default function CreateSong() {
+    const {fontScale} = useAccessibility()
     const navigation = useNavigation()
     const [name, setName] = useState('')
-    const [lyric, setLyric] = useState('')
+    const [sections, setSections] = useState([])
     const [tone, setTone] = useState('C')
     const [selectedAuthors, setSelectedAuthors] = useState([])
     const [authors, setAuthors] = useState([])
@@ -18,19 +26,83 @@ export default function CreateSong() {
     const [loading, setLoading] = useState(false)
     const [showTone, setShowTone] = useState(false)
     const [showAuthors, setShowAuthors] = useState(false)
+    const {user} = useAuth()
+    const {retrySync} = useOfflineSync()
 
-    useEffect(() => { getAuthors().then((r) => setAuthors(r.data)).catch(() => {}) }, [])
+    const loadAuthors = async() => {
+        try{
+            const res = await getAuthors()
+            const list = Array.isArray(res.data)
+                ? res.data
+                : res.data.authors || []
 
+            setAuthors(list)
+            
+            await Promise.all(
+                list.map((author) =>
+                saveOfflineData(user?.id, 'author', author.id, author))
+            )
+        } catch{
+            const cachedAuthors = await getOfflineList(user?.id, 'author')
+            setAuthors(cachedAuthors)
+        }
+    }
+
+    useEffect(() => {
+        loadAuthors()
+    }, [user?.id])
+    
     const handleAddAuthor = async () => {
-        if (!newAuthor.trim()) return
+        const authorName = newAuthor.trim()
+        if (!authorName) return
+
         try {
-            const res = await createAuthor(newAuthor.trim())
-            const a = res.data.author
-            setAuthors((p) => [...p, a]); setSelectedAuthors((p) => [...p, a])
-        } catch (e) {
-            if (e.response?.status === 409) {
-                const ex = authors.find((a) => a.name.toLowerCase() === newAuthor.toLowerCase())
-                if (ex && !selectedAuthors.find((a) => a.id === ex.id)) setSelectedAuthors((p) => [...p, ex])
+            const response = await createAuthor(authorName)
+            const author = response.data.author
+
+            await saveOfflineData(user?.id, 'author', author.id, author)
+
+            setAuthors((current) => 
+                current.some((item) => item.id === author.id)
+                    ? current
+                    : [...current, author]
+            
+            )
+
+            setSelectedAuthors((current) =>
+                current.some((item) => item.id === author.id)
+                    ? current
+                    : [...current, author]
+            )
+
+        } catch (error) {
+            if (error.response) {
+                Alert.alert(
+                    'Error',
+                    error.response.data?.message || 'No se pudo crear el autor'
+                )
+                return
+            }
+
+            try{
+                const localAuthor = await enqueueOfflineAuthor(
+                    user?.id,
+                    authorName
+                )
+
+                setAuthors((current) => [...current, localAuthor])
+                setSelectedAuthors((current) => [...current, localAuthor])
+                retrySync()
+
+                Alert.alert(
+                    'Autor guardado',
+                    'Se sincronizará junto con la canción cuando vuelva la conexión'
+                )
+            } catch{
+                Alert.alert(
+                    'Error',
+                    'No se pudo guardar el autor en este dispositivo'
+                )
             }
         } finally { setNewAuthor('') }
     }
@@ -38,13 +110,89 @@ export default function CreateSong() {
     const toggleAuthor = (a) => setSelectedAuthors((p) => p.find((x) => x.id === a.id) ? p.filter((x) => x.id !== a.id) : [...p, a])
 
     const handleCreate = async () => {
-        if (!name.trim() || !lyric.trim()) { Alert.alert('Error', 'El nombre y la letra son requeridos'); return }
+        if (!name.trim()) {
+            Alert.alert('Error', 'El nombre de la canción es requerido')
+            return
+        }
+
+        if (sections.length === 0) {
+            Alert.alert('Error', 'Agrega al menos una sección')
+            return
+        }
+
+        const lyric = sections
+            .map((section) => section.lyric.trim())
+            .filter(Boolean)
+            .join('\n\n')
+
         setLoading(true)
+
         try {
-            await createSong({ name: name.trim(), lyric: lyric.trim(), tone, author_ids: selectedAuthors.map((a) => a.id) })
-            navigation.goBack()
-        } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al crear') }
-        finally { setLoading(false) }
+            const authorIds = await Promise.all(
+                selectedAuthors.map((author) =>
+                    resolveAuthorId(user?.id, author)
+                )
+            )
+
+            const resolvedAuthors = selectedAuthors.map((author, index) => ({
+                ...author,
+                id: authorIds[index],
+            }))
+
+            const payload = {
+                name: name.trim(),
+                lyric,
+                sections,
+                tone,
+                author_ids: authorIds,
+            }
+
+            const hasUnsyncedAuthor = authorIds.some((authorId) =>
+                String(authorId).startsWith('local-author-')
+            )
+
+            if (hasUnsyncedAuthor) {
+                await enqueueOfflineSong(user?.id, payload, resolvedAuthors)
+                await retrySync()
+
+                Alert.alert(
+                    'Guardada',
+                    'La canción y el autor se sincronizarán cuando haya conexión.'
+                )
+                navigation.goBack()
+                return
+            }
+
+            try {
+                await createSong(payload)
+                navigation.goBack()
+            } catch (error) {
+                if (error.response) {
+                    Alert.alert(
+                        'Error',
+                        error.response.data?.message ||
+                            'No se pudo crear la canción'
+                    )
+                    return
+                }
+
+                await enqueueOfflineSong(user?.id, payload, resolvedAuthors)
+                await retrySync()
+
+                Alert.alert(
+                    'Guardada sin conexión',
+                    'La canción se sincronizará cuando vuelva la conexión.'
+                )
+                navigation.goBack()
+            }
+        } catch {
+            Alert.alert(
+                'Error',
+                'No se pudo preparar la canción para guardarla'
+            )
+        } finally {
+            setLoading(false)
+        }
     }
 
     return (
@@ -84,15 +232,11 @@ export default function CreateSong() {
                     </View>
                 </View>
 
-                <View style={styles.field}>
-                    <Text style={styles.label}>Letra en formato ChordPro *</Text>
-                    <Text style={styles.hint}>Ejemplo: [C]Amazing [G]grace how [Am]sweet</Text>
-                    <TextInput
-                        style={styles.textarea} placeholder="[C]Escribe la letra con acordes..."
-                        placeholderTextColor={colors.textMuted} value={lyric} onChangeText={setLyric}
-                        multiline textAlignVertical="top"
-                    />
-                </View>
+                <SongSectionEditor
+                    sections={sections}
+                    onChange={setSections}
+                    fontScale={fontScale}
+                />
             </ScrollView>
 
             <Modal visible={showTone} transparent animationType="slide">

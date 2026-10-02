@@ -38,9 +38,11 @@ class SongController extends Controller
         ])->asJson()->post(env('SONG_SERVICE_URL'). '/songs',[
             'name' => $request -> name,
             'lyric' => $request -> lyric,
+            'sections' => $request -> input('sections', []),
             'tone' => $request -> tone,
             'author_ids' => $request -> author_ids,
-            'user_id' => auth()->id()
+            'user_id' => auth()->id(),
+            'client_id' => $request->input('client_id')
         ]);
 
         return [
@@ -51,15 +53,23 @@ class SongController extends Controller
 
     public function update_song(Request $request, $id){
 
-        $response = Http::withHeaders([
-            'Authorization' => env('SERVICE_TOKEN'),
-        ])->asJson()->put(env('SONG_SERVICE_URL') . "/songs/$id",[
+        $payload = [
             'name' => $request -> name,
             'lyric' => $request -> lyric,
             'tone' => $request -> tone,
             'author_ids' => $request -> author_ids,
             'user_id' => auth()->id()
-        ]);
+        ];
+
+        if($request->has('sections')){
+            $payload['sections'] = $request->input('sections');
+        }
+        $response = Http::withHeaders([
+            'Authorization' => env('SERVICE_TOKEN'),
+        ])->asJson()->put(
+            env('SONG_SERVICE_URL') . "/songs/$id",
+            $payload
+        );
 
         return [
             'status' => $response->status(),

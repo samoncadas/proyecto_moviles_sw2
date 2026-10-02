@@ -8,6 +8,9 @@ import { getSong } from '../../services/songs'
 import { useAuth } from '../../store/authStore'
 import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {saveOfflineData, getOfflineData, removeOfflineData } from '../../services/offlineCache' 
+import { getPendingCollectionRemovals, enqueueCollectionSongRemoval, enqueueCollectionDeletion } from '../../services/offlineCollections'
+import NetInfo from '@react-native-community/netinfo'
 
 export default function CollectionDetail() {
     const route = useRoute()
@@ -23,26 +26,72 @@ export default function CollectionDetail() {
     const [groups, setGroups] = useState([])
     const [loadingGroups, setLoadingGroups] = useState(false)
     const [assigning, setAssigning] = useState(false)
+    const [isOnline, setIsOnline] = useState(true)
+
+    useEffect(() => {
+        const unsubscribe = NetInfo.addEventListener((network) => {
+            setIsOnline(
+                network.isConnected === true &&
+                network.isInternetReachable !== false
+            )
+        })
+
+        return unsubscribe
+    }, [])
 
     useEffect(() => { loadCollection() }, [id])
 
     const loadCollection = async () => {
-        try {
+        try{
             const res = await getCollection(id)
             const col = res.data.collection || res.data
-            setCollection(col)
-            if (col.songs?.length > 0) {
-                const details = await Promise.all(
-                    col.songs.map((s) => getSong(s.id_song).then((r) => r.data).catch(() => null))
+
+            const pendingRemovals = await getPendingCollectionRemovals(user?.id,id)
+            const pendingSongsIds = new Set(
+                pendingRemovals.map((item) => String(item.songId))
+            )
+
+            const visibleCollection = {
+                ...col,
+                songs: (col.songs || []).filter(
+                    (item) => !pendingSongsIds.has(String(item.id_song))
                 )
-                setSongs(details.filter(Boolean))
-            } else {
-                setSongs([])
             }
-        } catch {
-            Alert.alert('Error', 'No se pudo cargar')
-            navigation.goBack()
-        } finally {
+
+            const details = await Promise.all(
+                (visibleCollection.songs || []).map(async (item) => {
+                    const songId = item.id_song
+
+                    try{
+                        const songRes = await getSong(songId)
+                        const song = songRes.data
+                        await saveOfflineData(user?.id, 'song', songId, song)
+                        return song
+                    } catch{
+                        return getOfflineData(user?.id, 'song', songId)
+                    }
+                })
+            )
+
+            const cachedCollection = {
+                collection: visibleCollection,
+                songs: details.filter(Boolean),
+            }
+
+            setCollection(visibleCollection)
+            setSongs(cachedCollection.songs)
+            await saveOfflineData(user?.id, 'collection', id, cachedCollection)
+        } catch{
+            const cachedCollection = await getOfflineData(user?.id, 'collection', id)
+
+            if (cachedCollection){
+                setCollection(cachedCollection.collection)
+                setSongs(cachedCollection.songs || [])
+            } else{
+                Alert.alert('Error', 'No hay conexión y esta collección no está guardada')
+                navigation.goBack()
+            }
+        }finally {
             setLoading(false)
         }
     }
@@ -51,11 +100,62 @@ export default function CollectionDetail() {
         Alert.alert('Quitar canción', '¿Quitar de esta colección?', [
             { text: 'Cancelar', style: 'cancel' },
             {
-                text: 'Quitar', style: 'destructive', onPress: async () => {
+                text: 'Quitar', 
+                style: 'destructive', 
+                onPress: async () => {
+                    const nextSongs = songs.filter(
+                        (song) => String(song.id) !== String(songId)
+                    )
+
                     try {
                         await removeSongFromCollection(id, songId)
-                        setSongs((p) => p.filter((s) => s.id !== songId))
-                    } catch { Alert.alert('Error', 'No se pudo quitar') }
+
+                        setSongs(nextSongs)
+                        await saveOfflineData(user?.id, 'collection', id, {
+                            collection: {
+                                ...collection,
+                                songs: (collection?.songs || []).filter(
+                                    (item) =>
+                                        String(item.id_song) !== String(songId)
+                                )
+                            },
+                            songs: nextSongs,
+                        })
+                    } catch (error){
+                        if(error.response){
+                            Alert.alert('Error', 'No se pudo quitar la cancion')
+                            return
+                        }
+
+                        try{
+                            await enqueueCollectionSongRemoval(
+                                user?.id,
+                                id,
+                                songId
+                            )
+                            setSongs(nextSongs)
+
+                            const nextCollection ={
+                                ...collection,
+                                songs: (collection?.songs || []).filter(
+                                    (item) => String(item.id_song) !== String(songId)
+                                ),
+                            }
+
+                            setCollection(nextCollection)
+
+                            await saveOfflineData(user?.id, 'collection', id, {
+                                collection: nextCollection,
+                                songs: nextSongs,
+                            })
+                            
+                        }catch{
+                            Alert.alert(
+                                'Error',
+                                'No se pudo guardar el cambio en este dispositivo'
+                            )
+                        }
+                    }
                 }
             },
         ])
@@ -66,8 +166,42 @@ export default function CollectionDetail() {
             { text: 'Cancelar', style: 'cancel' },
             {
                 text: 'Eliminar', style: 'destructive', onPress: async () => {
-                    try { await deleteCollection(id); navigation.goBack() }
-                    catch { Alert.alert('Error', 'No se pudo eliminar') }
+
+                    if(String(id).startsWith('local-collection-')){
+                        try{
+                            await enqueueCollectionDeletion(user?.id, id)
+                            Alert.alert('Colección eliminada', 'Se quitó del dispositivo')
+                            navigation.goBack()
+                        } catch{
+                            Alert.alert('Error', 'No se pudo eliminar la colección local')
+                        }
+
+                        return
+                    }
+
+                    try { 
+                        await deleteCollection(id)
+                        await removeOfflineData(user?.id, 'collection', id)
+                        await removeOfflineData(user?.id, 'collection-summary', id)
+                        navigation.goBack()
+                    }catch (error){
+                        if(error.response){
+                            Alert.alert('Error', error.response.data?.message || 'No se pudo eliminar'
+                            )
+                            return
+                        }
+                        try{
+                            await enqueueCollectionDeletion(user?.id, id)
+                            Alert.alert(
+                                'Eliminación pendiente',
+                                'La colección se elimanará del servidor cuando vuelva la conexión'
+                            )
+                            navigation.goBack()
+                        } catch{
+                            Alert.alert('Error', 'No se pudo guardar la eliminación en este dispositivo')
+                        }
+                    }
+
                 }
             },
         ])
@@ -131,12 +265,12 @@ export default function CollectionDetail() {
                 <Text style={styles.title} numberOfLines={1}>{collection?.name}</Text>
                 <View style={styles.headerActions}>
                     {isOwner && !isGroupCollection && (
-                        <TouchableOpacity style={styles.iconBtn} onPress={openGroupModal}>
+                        <TouchableOpacity style={[styles.iconBtn, !isOnline && styles.disabledAction]} onPress={openGroupModal} disabled={!isOnline}>
                             <Ionicons name="people-circle-outline" size={24} color={colors.primary} />
                         </TouchableOpacity>
                     )}
                     {isOwner && isGroupCollection && (
-                        <TouchableOpacity style={styles.iconBtn} onPress={handleRemoveFromGroup}>
+                        <TouchableOpacity style={[styles.iconBtn, !isOnline && styles.disabledAction]} onPress={handleRemoveFromGroup} disabled={!isOnline}>
                             <Ionicons name="people-circle" size={24} color={colors.primary} />
                         </TouchableOpacity>
                     )}
@@ -199,7 +333,7 @@ export default function CollectionDetail() {
                                 keyExtractor={(item) => String(item.id)}
                                 renderItem={({ item }) => (
                                     <TouchableOpacity
-                                        style={styles.groupOption}
+                                        style={[styles.groupOption, assigning && styles.disabledAction]}
                                         onPress={() => handleAssignToGroup(item.id)}
                                         disabled={assigning}
                                         activeOpacity={0.7}
@@ -273,4 +407,7 @@ const styles = StyleSheet.create({
     emptyModalText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
     btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    disabledAction: {
+        opacity: 0.45,
+    },
 })

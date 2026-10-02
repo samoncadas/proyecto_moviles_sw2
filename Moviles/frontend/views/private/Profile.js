@@ -2,11 +2,13 @@ import { View, Text, TouchableOpacity, Alert, StyleSheet } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useAuth } from '../../store/authStore'
+import { useAccessibility } from '../../store/accessibilityStore'
 import { logout } from '../../services/auth'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 
 export default function Profile() {
     const { user, singOut } = useAuth()
+    const { fontScale, canIncreaseFontSize, canDecreaseFontSize, increaseFontSize, decreaseFontSize, resetFontSize } = useAccessibility()
     const navigation = useNavigation()
 
     const handleLogout = () => {
@@ -44,6 +46,42 @@ export default function Profile() {
                 )}
             </View>
 
+            <View style={styles.accessibilityCard}>
+                <View style={styles.accessibilityHeading}>
+                    <View style={styles.accessibilityIcon}>
+                        <Ionicons name="text-outline" size={20} color={colors.primary} />
+                    </View>
+                    <View style={styles.accessibilityInfo}>
+                        <Text style={styles.accessibilityTitle}>Tamaño de letra</Text>
+                        <Text style={styles.accessibilityDescription}>Ajusta el tamaño al leer las canciones</Text>
+                    </View>
+                </View>
+                <View style={styles.fontControls}>
+                    <TouchableOpacity
+                        style={[styles.fontButton, !canDecreaseFontSize && styles.fontButtonDisabled]}
+                        onPress={decreaseFontSize}
+                        disabled={!canDecreaseFontSize}
+                        accessibilityRole="button"
+                        accessibilityLabel="Disminuir tamaño de letra"
+                    >
+                        <Ionicons name="remove" size={22} color={canDecreaseFontSize ? colors.primary : colors.textMuted} />
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.fontScaleButton} onPress={resetFontSize} accessibilityRole="button" accessibilityLabel="Restablecer tamaño de letra">
+                        <Text style={styles.fontScaleText}>{Math.round(fontScale * 100)}%</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={[styles.fontButton, !canIncreaseFontSize && styles.fontButtonDisabled]}
+                        onPress={increaseFontSize}
+                        disabled={!canIncreaseFontSize}
+                        accessibilityRole="button"
+                        accessibilityLabel="Aumentar tamaño de letra"
+                    >
+                        <Ionicons name="add" size={22} color={canIncreaseFontSize ? colors.primary : colors.textMuted} />
+                    </TouchableOpacity>
+                </View>
+                <Text style={styles.accessibilityRange}>Mínimo 80% · Máximo 160% · Toca el porcentaje para restablecer</Text>
+            </View>
+
             <View style={styles.actionsCard}>
                 <TouchableOpacity style={styles.actionRow} onPress={handleLogout} activeOpacity={0.7}>
                     <View style={styles.actionIconRed}>
@@ -65,6 +103,21 @@ const styles = StyleSheet.create({
         backgroundColor: colors.white, margin: spacing.md, borderRadius: radius.lg,
         padding: spacing.xl, alignItems: 'center', ...shadow.sm,
     },
+    accessibilityCard: {
+        backgroundColor: colors.white, marginHorizontal: spacing.md, marginBottom: spacing.md,
+        borderRadius: radius.lg, padding: spacing.md, ...shadow.sm,
+    },
+    accessibilityHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    accessibilityIcon: { width: 36, height: 36, borderRadius: radius.sm, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
+    accessibilityInfo: { flex: 1 },
+    accessibilityTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+    accessibilityDescription: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+    fontControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md, marginTop: spacing.md },
+    fontButton: { width: 44, height: 44, borderRadius: radius.full, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+    fontButtonDisabled: { backgroundColor: colors.background },
+    fontScaleButton: { minWidth: 76, height: 44, alignItems: 'center', justifyContent: 'center' },
+    fontScaleText: { fontSize: 18, fontWeight: '700', color: colors.primary },
+    accessibilityRange: { fontSize: 11, color: colors.textMuted, textAlign: 'center', marginTop: spacing.sm },
     avatarCircle: {
         width: 80, height: 80, borderRadius: radius.full,
         backgroundColor: colors.primary, alignItems: 'center',

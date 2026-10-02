@@ -7,6 +7,8 @@ import { getGroupCollections, deleteCollection, deleteGroupCollection } from '..
 import { useAuth } from '../../store/authStore'
 import CollectionCard from '../../components/CollectionCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {saveOfflineData, getOfflineData, getOfflineList} from '../../services/offlineCache'
+import NetInfo from '@react-native-community/netinfo'
 
 const PERMISSIONS = ['admin', 'editor', 'reader']
 const PERM_LABELS = { admin: 'Admin', editor: 'Editor', reader: 'Lector' }
@@ -38,18 +40,41 @@ export default function GroupDetail() {
     const [editPerm, setEditPerm] = useState('reader')
     const [savingPerm, setSavingPerm] = useState(false)
 
+    const [isOnline, setIsOnline] = useState(true)
+
+
     useEffect(() => { loadAll() }, [id])
+    useEffect(() => {
+        const unsubscribe = NetInfo.addEventListener((network) => {
+            setIsOnline(
+                network.isConnected === true &&
+                network.isInternetReachable !== false
+            )
+        })
+
+        return unsubscribe
+    }, [])
 
     const loadAll = async () => {
         try {
             const groupRes = await getGroup(id)
             const g = groupRes.data.group || groupRes.data
+            await saveOfflineData(user?.id, 'group', id, g)
             setGroup(g)
             setMyPermission(g.members?.find((m) => m.id_user === user?.id)?.permission)
         } catch {
-            Alert.alert('Error', 'No se pudo cargar el grupo')
-            navigation.goBack()
-            return
+            const cachedGroup = await getOfflineData(user?.id, 'group', id)
+
+            if(cachedGroup){
+                setGroup(cachedGroup)
+                setMyPermission(
+                    cachedGroup.members?.find((m) => m.id_user === user?.id)?.permission
+                )
+            } else{
+                Alert.alert('Error', 'No hay conexión y este grupo no está guardado')
+                navigation.goBack()
+                return
+            }
         } finally {
             setLoading(false)
         }
@@ -58,10 +83,35 @@ export default function GroupDetail() {
     }
 
     const loadCollections = async () => {
-        try {
+        try{
             const res = await getGroupCollections(id)
-            setCollections(res.data.collections || res.data || [])
-        } catch { /* silently ignore */ }
+            const data = res.data.collections || res.data || []
+            setCollections(data)
+            await saveOfflineData(user?.id, 'groups-collections', id, data)
+        } catch{
+            const [cachedCollections, cachedDetails] = await Promise.all([
+                getOfflineData(user?.id, 'groups.collection', id),
+                getOfflineList(user?.id, 'collection')
+            ])
+
+            const availableIds = new Set(
+                cachedDetails
+                    .map((item) =>
+                        item.collection?._id ||
+                        item.collection?.id ||
+                        item._id ||
+                        item.id
+                    )
+
+                    .filter((collectionId) => collectionId != null)
+                    .map(String)
+            )
+            
+            setCollections(
+                (cachedCollections || []).filter((collection) =>
+                    availableIds.has(String(collection._id || collection.id)))
+            )
+        }
     }
 
     const handleAddMember = async () => {
@@ -158,7 +208,11 @@ export default function GroupDetail() {
                 </TouchableOpacity>
                 <Text style={styles.title} numberOfLines={1}>{group?.name}</Text>
                 {isAdmin && (
-                    <TouchableOpacity style={styles.iconBtn} onPress={handleDeleteGroup}>
+                    <TouchableOpacity 
+                        style={[styles.iconBtn, !isOnline && styles.disabledAction]}
+                        onPress={handleDeleteGroup}
+                        disabled={!isOnline}    
+                    >
                         <Ionicons name="trash-outline" size={22} color={colors.error} />
                     </TouchableOpacity>
                 )}
@@ -205,8 +259,9 @@ export default function GroupDetail() {
                                 </View>
                                 {canManageCollections && (
                                     <TouchableOpacity
-                                        style={styles.deleteBtn}
+                                        style={[styles.deleteBtn, !isOnline && styles.disabledAction]}
                                         onPress={() => handleDeleteCollection(item._id || item.id, item.id_user === user?.id)}
+                                        disabled={!isOnline}
                                     >
                                         <Ionicons name="trash-outline" size={20} color={colors.error} />
                                     </TouchableOpacity>
@@ -236,7 +291,11 @@ export default function GroupDetail() {
                     <View style={styles.subHeader}>
                         <Text style={styles.subHeaderText}>{group?.members?.length || 0} miembro(s)</Text>
                         {isAdmin && (
-                            <TouchableOpacity style={styles.addMemberBtn} onPress={() => setShowAdd(true)}>
+                            <TouchableOpacity 
+                                style={[styles.addMemberBtn, !isOnline && styles.disabledAction]} 
+                                onPress={() => setShowAdd(true)} 
+                                disabled={!isOnline}    
+                            >
                                 <Ionicons name="person-add-outline" size={16} color={colors.primary} />
                                 <Text style={styles.addMemberText}>Agregar</Text>
                             </TouchableOpacity>
@@ -262,10 +321,10 @@ export default function GroupDetail() {
                                     </View>
                                     {isAdmin && item.id_user !== user?.id && (
                                         <View style={styles.memberActions}>
-                                            <TouchableOpacity onPress={() => openEditPerm(item)} style={styles.iconBtn}>
+                                            <TouchableOpacity onPress={() => openEditPerm(item)} style={[styles.iconBtn, !isOnline && styles.disabledAction]} disabled={!isOnline}>
                                                 <Ionicons name="shield-outline" size={22} color={colors.primary} />
                                             </TouchableOpacity>
-                                            <TouchableOpacity onPress={() => handleRemoveMember(item.id_user)} style={styles.iconBtn}>
+                                            <TouchableOpacity onPress={() => handleRemoveMember(item.id_user)} style={[styles.iconBtn, !isOnline && styles.disabledAction]} disabled={!isOnline}>
                                                 <Ionicons name="remove-circle" size={22} color={colors.error} />
                                             </TouchableOpacity>
                                         </View>
@@ -295,8 +354,9 @@ export default function GroupDetail() {
                             {PERMISSIONS.map((p) => (
                                 <TouchableOpacity
                                     key={p}
-                                    style={[styles.permOption, editPerm === p && styles.permOptionActive]}
+                                    style={[styles.permOption, editPerm === p && styles.permOptionActive, !isOnline && styles.disabledAction]}
                                     onPress={() => setEditPerm(p)}
+                                    disabled={!isOnline}
                                 >
                                     <Text style={[styles.permOptionText, editPerm === p && styles.permOptionTextActive]}>
                                         {PERM_LABELS[p]}
@@ -304,7 +364,7 @@ export default function GroupDetail() {
                                 </TouchableOpacity>
                             ))}
                         </View>
-                        <TouchableOpacity style={styles.btnPrimary} onPress={handleUpdatePermission} disabled={savingPerm} activeOpacity={0.85}>
+                        <TouchableOpacity style={[styles.btnPrimary, !isOnline && styles.disabledAction]} onPress={handleUpdatePermission} disabled={savingPerm || !isOnline} activeOpacity={0.85}>
                             {savingPerm ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Guardar</Text>}
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.btnCancel} onPress={() => setShowEditPerm(false)}>
@@ -334,9 +394,13 @@ export default function GroupDetail() {
                         <View style={styles.permRow}>
                             {PERMISSIONS.map((p) => (
                                 <TouchableOpacity
-                                    key={p}
-                                    style={[styles.permOption, newPerm === p && styles.permOptionActive]}
+                                    style={[
+                                        styles.btnPrimary,
+                                        (!isOnline || adding) && styles.disabledAction,
+                                    ]}
                                     onPress={() => setNewPerm(p)}
+                                    disabled={adding || !isOnline}
+                                    activeOpacity={0.85}
                                 >
                                     <Text style={[styles.permOptionText, newPerm === p && styles.permOptionTextActive]}>
                                         {PERM_LABELS[p]}
@@ -432,4 +496,7 @@ const styles = StyleSheet.create({
     btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
     btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    disabledAction: {
+        opacity: 0.45,
+    },
 })

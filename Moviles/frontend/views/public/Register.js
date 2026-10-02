@@ -6,7 +6,7 @@ import {
 } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { register, login } from '../../services/auth'
+import { register} from '../../services/auth'
 import { useAuth } from '../../store/authStore'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 
@@ -30,13 +30,24 @@ export default function Register() {
         }
         setLoading(true)
         try {
-            await register(name, email, password)
-            const data = await login(email, password)
+            const data = await register(
+                name.trim(),
+                email.trim().toLowerCase(),
+                password
+            )
+
+            if(!data?.token || !data?.user){
+                throw new Error('El servidor no devolvió la sesión al crear la cuenta')
+            }
+
             singIn(data.user, data.token)
-            navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] })
+            navigation.reset({index: 0, routes: [{name: 'MainTabs'}]})
+
         } catch (error) {
             const errors = error.response?.data?.errors
-            const message = errors ? Object.values(errors).flat().join('\n') : 'Error al registrarse'
+            const message = errors 
+                ? Object.values(errors).flat().join('\n') 
+                : error.response?.data?.message || error.message || 'Error al registrarse'
             Alert.alert('Error', message)
         } finally {
             setLoading(false)

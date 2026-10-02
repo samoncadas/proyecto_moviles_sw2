@@ -6,66 +6,191 @@ import {
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getSong, deleteSong } from '../../services/songs'
-import { transpose, getNotes } from '../../services/transpose'
+import { NOTES, getSemitones, transposeLyrics } from '../../services/transpose'
 import { getCollections, addSongToCollection } from '../../services/collections'
 import ChordProViewer from '../../components/ChordProViewer'
 import { useAuth } from '../../store/authStore'
+import { useAccessibility } from '../../store/accessibilityStore'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {
+    saveOfflineData,
+    getOfflineData,
+    removeOfflineData,
+    getOfflineList
+} from '../../services/offlineCache'
+import { enqueueOfflineSongDelete } from '../../services/offlineSongs'
+import {enqueueCollectionSongAddition} from '../../services/offlineCollections'
+
 
 export default function SongDetail() {
     const route = useRoute()
     const { id } = route.params
     const { user } = useAuth()
+    const { fontScale } = useAccessibility()
     const navigation = useNavigation()
     const [song, setSong] = useState(null)
     const [loading, setLoading] = useState(true)
     const [transposedLyric, setTransposedLyric] = useState(null)
     const [currentTone, setCurrentTone] = useState(null)
-    const [notes, setNotes] = useState([])
     const [showTranspose, setShowTranspose] = useState(false)
-    const [transposing, setTransposing] = useState(false)
     const [collections, setCollections] = useState([])
     const [showAddToCollection, setShowAddToCollection] = useState(false)
+    const [transposedSections, setTransposedSections] = useState(null)
 
-    useEffect(() => { loadSong(); loadNotes() }, [id])
+    useEffect(() => { loadSong() }, [id])
+
+    const deleteCurrentSong = async() => {
+        if(String(id).startsWith('local-')){
+            try{
+                await enqueueOfflineSongDelete(user?.id,id)
+                Alert.alert('Borrador eliminado', 'Se quitó del dispositivo')
+                navigation.goBack()
+            }catch{
+                Alert.alert('Error', 'No se pudo eliminar el borrador')
+            }
+            return
+        }
+
+        try{
+            await deleteSong(id)
+            await removeOfflineData(user?.id, 'song', id)
+            await removeOfflineData(user?.id, 'song-summary', id)
+            navigation.goBack()
+        } catch(error){
+            if(error.response){
+                Alert.alert(
+                    'Error',
+                    error.response.data?.message || 'No se pudo eliminar la cancion'
+                )
+                return
+            }
+
+            try{
+                await enqueueOfflineSongDelete(user?.id, id)
+                Alert.alert(
+                    'Eliminación pendiente',
+                    'La canción se eliminará del servidor cuando vuelva la conexión'
+                )
+                navigation.goBack()
+            } catch{
+                Alert.alert('Error', 'No se pudo guardar la elimnación offline')
+            }
+        }
+    }
 
     const loadSong = async () => {
         try {
             const res = await getSong(id)
-            setSong(res.data); setCurrentTone(res.data.tone)
-        } catch { Alert.alert('Error', 'No se pudo cargar la canción'); navigation.goBack() }
-        finally { setLoading(false) }
+            setSong(res.data)
+            setCurrentTone(res.data.tone)
+            await saveOfflineData(user?.id, 'song', id, res.data)
+        } catch {
+            const cachedSong = await getOfflineData(user?.id, 'song', id)
+
+            if (cachedSong) {
+                setSong(cachedSong)
+                setCurrentTone(cachedSong.tone)
+            } else {
+                Alert.alert('Sin conexión', 'Esta canción no se ha guardado en el dispositivo')
+                navigation.goBack()
+            }
+        } finally {
+            setLoading(false)
+        }
     }
 
-    const loadNotes = async () => {
-        try { const res = await getNotes(); setNotes(res.data.notes || []) } catch {}
-    }
+    const handleTranspose = (targetTone) => {
+        if (!song || targetTone === currentTone) return
 
-    const handleTranspose = async (targetTone) => {
-        if (targetTone === currentTone) return
-        setTransposing(true)
-        try {
-            const res = await transpose({ id_song: song.id, lyric: transposedLyric || song.lyric, tone_origin: currentTone, tone_destiny: targetTone })
-            setTransposedLyric(res.data.letra_transpuesta); setCurrentTone(targetTone)
-        } catch { Alert.alert('Error', 'No se pudo transponar') }
-        finally { setTransposing(false) }
+        const semitones = getSemitones(currentTone, targetTone)
+
+        if (semitones === null) {
+            Alert.alert('Error', 'La tonalidad seleccionada no es válida')
+            return
+        }
+
+        const preferFlats = targetTone.includes('b')
+
+        if (song.sections?.length) {
+            const sectionsToTranspose = transposedSections || song.sections
+
+            setTransposedSections(sectionsToTranspose.map((section) => ({
+                ...section,
+                lyric: transposeLyrics(section.lyric || '', semitones, preferFlats),
+            })))
+        } else {
+            const lyricToTranspose = transposedLyric ?? song.lyric ?? ''
+            setTransposedLyric(
+                transposeLyrics(lyricToTranspose, semitones, preferFlats)
+            )
+        }
+
+        setCurrentTone(targetTone)
     }
 
     const handleDelete = () => {
         Alert.alert('Eliminar', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
-            { text: 'Eliminar', style: 'destructive', onPress: async () => { try { await deleteSong(id); navigation.goBack() } catch { Alert.alert('Error', 'No se pudo eliminar') } } },
+            { text: 'Eliminar', style: 'destructive', onPress: deleteCurrentSong},
         ])
     }
 
     const openCollections = async () => {
-        try { const res = await getCollections(); setCollections(res.data.collections || res.data) } catch {}
+        try {
+            const res = await getCollections()
+            const list = res.data.collections || res.data || []
+            setCollections(list)
+
+            await Promise.all(
+                list.map((collection) =>
+                    saveOfflineData(
+                        user?.id,
+                        'collection-summary',
+                        collection._id || collection.id,
+                        collection
+                    )
+                )
+            )
+        } catch {
+            const cached = await getOfflineList(user?.id, 'collection-summary')
+            setCollections(cached)
+        }
+
         setShowAddToCollection(true)
     }
 
-    const handleAddToCollection = async (colId) => {
-        try { await addSongToCollection(colId, song.id); Alert.alert('Listo', 'Canción agregada'); setShowAddToCollection(false) }
-        catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al agregar') }
+    const handleAddToCollection = async (collectionId) => {
+        try {
+            await addSongToCollection(collectionId, song.id)
+            Alert.alert('Listo', 'Canción agregada')
+            setShowAddToCollection(false)
+        } catch (error) {
+            if (error.response) {
+                Alert.alert(
+                    'Error',
+                    error.response.data?.message || 'No se pudo agregar la canción'
+                )
+                return
+            }
+
+            try {
+                await enqueueCollectionSongAddition(
+                    user?.id,
+                    collectionId,
+                    song
+                )
+                Alert.alert(
+                    'Guardado',
+                    'La canción se agregará a la colección cuando vuelva la conexión'
+                )
+                setShowAddToCollection(false)
+            } catch {
+                Alert.alert(
+                    'Error',
+                    'No se pudo guardar la operación en este dispositivo'
+                )
+            }
+        }
     }
 
     if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
@@ -110,22 +235,50 @@ export default function SongDetail() {
 
             {showTranspose && (
                 <View style={styles.notePicker}>
-                    {transposing ? <ActivityIndicator color={colors.primary} /> : (
-                        notes.map((note) => (
-                            <TouchableOpacity
-                                key={note}
-                                style={[styles.noteChip, currentTone === note && styles.noteChipActive]}
-                                onPress={() => handleTranspose(note)}
+                    {NOTES.map((note) => (
+                        <TouchableOpacity
+                            key={note}
+                            style={[
+                                styles.noteChip,
+                                currentTone === note && styles.noteChipActive,
+                            ]}
+                            onPress={() => handleTranspose(note)}
+                        >
+                            <Text
+                                style={[
+                                    styles.noteChipText,
+                                    currentTone === note && styles.noteChipTextActive,
+                                ]}
                             >
-                                <Text style={[styles.noteChipText, currentTone === note && styles.noteChipTextActive]}>{note}</Text>
-                            </TouchableOpacity>
-                        ))
-                    )}
+                                {note}
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
                 </View>
             )}
 
             <ScrollView style={styles.lyricsScroll} contentContainerStyle={styles.lyricsContent}>
-                <ChordProViewer lyrics={transposedLyric || song?.lyric} />
+                {transposedLyric !== null ? (
+                    <ChordProViewer
+                        lyrics={transposedLyric}
+                        fontScale={fontScale}
+                    />
+                ) : (transposedSections || song?.sections)?.length ? (
+                    (transposedSections || song.sections).map((section) => (
+                        <View key={section.id} style={styles.songSection}>
+                            <Text style={styles.sectionTitle}>{section.title}</Text>
+                            <ChordProViewer
+                                lyrics={section.lyric}
+                                fontScale={fontScale}
+                            />
+                        </View>
+                    ))
+                ) : (
+                    <ChordProViewer
+                        lyrics={song?.lyric}
+                        fontScale={fontScale}
+                    />
+                )}
             </ScrollView>
 
             <Modal visible={showAddToCollection} transparent animationType="slide">
@@ -182,4 +335,11 @@ const styles = StyleSheet.create({
     colName: { fontSize: 15, color: colors.text },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
     btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    songSection: { marginBottom: spacing.lg },
+    sectionTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: colors.primary,
+        marginBottom: spacing.sm,
+},
 })

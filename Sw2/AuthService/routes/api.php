@@ -7,7 +7,6 @@ use App\Http\Controllers\SongController;
 use App\Http\Controllers\AuthorController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\CollectionController;
-use App\Http\Controllers\TransposeController;
 
 /*
 |--------------------------------------------------------------------------
@@ -62,8 +61,4 @@ Route::middleware(['auth:api'])->group(function () {
     Route::post('/collection/{id}/addSong', [CollectionController::class, 'add_song']);
     Route::delete('/collection/{id}/removeSong/{id_song}', [CollectionController::class, 'remove_song']);
 
-    //Transpose
-    Route::post('/transpose', [TransposeController::class, 'transpose']);
-    Route::get('/transpose/history', [TransposeController::class, 'history']);
-    Route::get('/transpose/notes', [TransposeController::class, 'notes']);
 });

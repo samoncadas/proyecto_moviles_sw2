@@ -8,6 +8,12 @@ import { Ionicons } from '@expo/vector-icons'
 import { getCollections, createCollection } from '../../services/collections'
 import CollectionCard from '../../components/CollectionCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {useAuth} from '../../store/authStore'
+import {
+    saveOfflineData,
+    getOfflineList
+} from '../../services/offlineCache'
+import { enqueueOfflineCollection, getAllPendingCollectionOperations } from '../../services/offlineCollections'
 
 export default function Collections() {
     const [collections, setCollections] = useState([])
@@ -17,29 +23,144 @@ export default function Collections() {
     const [newName, setNewName] = useState('')
     const [creating, setCreating] = useState(false)
     const navigation = useNavigation()
+    const {user} = useAuth()
 
     const fetchCollections = useCallback(async () => {
         try {
             const res = await getCollections()
-            setCollections(res.data.collections || res.data)
+            const list = res.data.collections || res.data || []
+
+            const [cachedSummaries, pendingOperations] = await Promise.all([
+                getOfflineList(user?.id, 'collection-summary'),
+                getAllPendingCollectionOperations(user?.id),
+            ])
+
+            const pendingDeleteIds = new Set(
+                pendingOperations
+                    .filter((operation) => operation.type === 'delete')
+                    .map((operation) => String(operation.collectionId))
+            )
+
+            const protectedIds = new Set(
+                cachedSummaries
+                    .filter((collection) => collection.pendingSync)
+                    .map((collection) => String(collection._id || collection.id))
+            )
+
+            const visibleServerCollections = list.filter(
+                (collection) =>
+                    !pendingDeleteIds.has(String(collection._id || collection.id))
+            )
+
+            const pendingLocalCollections = cachedSummaries.filter(
+                (collection) =>
+                    collection.pendingSync &&
+                    !pendingDeleteIds.has(String(collection._id || collection.id))
+            )
+
+            setCollections([
+                ...visibleServerCollections,
+                ...pendingLocalCollections.filter(
+                    (localCollection) =>
+                        !visibleServerCollections.some(
+                            (serverCollection) =>
+                                String(serverCollection._id || serverCollection.id) ===
+                                String(localCollection._id || localCollection.id)
+                        )
+                )
+            ])
+
+            await Promise.all(
+                visibleServerCollections
+                    .filter(
+                        (collection) =>
+                            !protectedIds.has(String(collection._id || collection.id))
+                    )
+                    .map((collection) =>
+                        saveOfflineData(
+                            user?.id,
+                            'collection-summary',
+                            collection._id || collection.id,
+                            collection
+                        )
+                    )
+            )
+
         } catch {
-            Alert.alert('Error', 'No se pudieron cargar las colecciones')
+            const [cachedSummaries, cachedDetails] = await Promise.all([
+                getOfflineList(user?.id, 'collection-summary'),
+                getOfflineList(user?.id, 'collection')
+            ])
+
+            const availableIds = new Set(
+                cachedDetails
+                    .map((item) =>
+                        item.collection?._id ||
+                        item.collection?.id ||
+                        item._id ||
+                        item.id
+                    )
+                    .filter((collectionId) => collectionId != null)
+                    .map(String)
+            )
+
+            const availableCollections = cachedSummaries.filter((collection) =>
+                availableIds.has(String(collection._id || collection.id))
+            )
+
+            setCollections(availableCollections)
+
+            if(availableCollections.length === 0){
+                Alert.alert(
+                    'Sin conexión',
+                    'No hay colecciones completas guardadas en este dispositivo'
+                )
+            }
+
         } finally {
             setLoading(false)
             setRefreshing(false)
         }
-    }, [])
+    }, [user?.id])
 
     useFocusEffect(useCallback(() => { fetchCollections() }, [fetchCollections]))
 
     const handleCreate = async () => {
-        if (!newName.trim()) return
+        const name = newName.trim()
+        if (!name) return
+
         setCreating(true)
+
         try {
-            await createCollection({ name: newName.trim() })
-            setNewName(''); setShowCreate(false); fetchCollections()
-        } catch {
-            Alert.alert('Error', 'No se pudo crear la colección')
+            await createCollection({ name })
+            setNewName('')
+            setShowCreate(false)
+            fetchCollections()
+        } catch (error) {
+            if (error.response) {
+                Alert.alert(
+                    'Error',
+                    error.response.data?.message || 'No se pudo crear la colección'
+                )
+                return
+            }
+
+            try {
+                const localCollection = await enqueueOfflineCollection(user?.id, name)
+
+                setCollections((current) => [...current, localCollection])
+                setNewName('')
+                setShowCreate(false)
+                Alert.alert(
+                    'Guardada',
+                    'La colección se creará en el servidor cuando vuelva la conexión'
+                )
+            } catch {
+                Alert.alert(
+                    'Error',
+                    'No se pudo guardar la colección en este dispositivo'
+                )
+            }
         } finally {
             setCreating(false)
         }

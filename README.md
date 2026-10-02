@@ -65,17 +65,6 @@ https://docs.google.com/document/d/1OHz9qVOVOw-gvGzQGxiB2N2-foXJNPX9wFaIFIasvyA/
     SERVICE_TOKEN
 4. node server.js
 
-# TransposeService(express)
-1. npm install
-2. cd .env.example .env
-3. Editar credenciales de firebase
-    FIREBASE_DATABASE_URL
-    SERVICE_TOKEN
-4. agregar el archivo de credenciales de firebase (debe llamarse firebase-credentials.json, y ser copiado en la raiz del servicio)
-5. node server.js
-
-
-
 ## Despliegue con Docker
 ### Requisitos
 - Docker Desktop instalado y corriendo

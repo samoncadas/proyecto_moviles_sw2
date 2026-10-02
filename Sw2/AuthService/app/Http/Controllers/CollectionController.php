@@ -39,7 +39,8 @@ class CollectionController extends Controller
         ]) -> post(env('COLLECTION_SERVICE_URL'), [
             'name' => $request -> name,
             'id_group' => $request -> id_group,
-            'user_id' => auth() -> id()
+            'user_id' => auth() -> id(),
+            'client' => $request -> client_id
         ]);
 
         return[

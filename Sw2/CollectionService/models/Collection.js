@@ -10,6 +10,20 @@ const collectionSchema = new mongoose.Schema({
     id_user: {type: Number, required: true},
     id_group: {type: Number, default: null},
     songs: {type: [songItemSchema], default: []},
+    client_id:{
+        type: String,
+        default: null
+    }
 }, {timestamps: true})
+
+collectionSchema.index(
+    { id_user: 1, client_id: 1 },
+    {
+        unique: true,
+        partialFilterExpression: {
+            client_id: { $type: 'string' }
+        }
+    }
+)
 
 module.exports = mongoose.model('Collection', collectionSchema)

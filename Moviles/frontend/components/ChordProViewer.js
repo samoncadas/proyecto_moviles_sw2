@@ -17,11 +17,11 @@ function parseLine(line) {
     return parts
 }
 
-function ChordLine({ line }) {
+function ChordLine({ line, fontScale }) {
     if (!line.includes('[')) {
         return (
             <View style={{ marginBottom: 4 }}>
-                <Text style={{ fontFamily: 'monospace', fontSize: 15, color: '#1F2937' }}>
+                <Text style={{ fontFamily: 'monospace', fontSize: 15 * fontScale, color: '#1F2937' }}>
                     {line || ' '}
                 </Text>
             </View>
@@ -37,7 +37,7 @@ function ChordLine({ line }) {
                     <Text
                         style={{
                             fontFamily: 'monospace',
-                            fontSize: 12,
+                            fontSize: 12 * fontScale,
                             fontWeight: 'bold',
                             color: '#534AB7',
                             minHeight: 16,
@@ -45,7 +45,7 @@ function ChordLine({ line }) {
                     >
                         {part.chord || ''}
                     </Text>
-                    <Text style={{ fontFamily: 'monospace', fontSize: 15, color: '#1F2937' }}>
+                    <Text style={{ fontFamily: 'monospace', fontSize: 15 * fontScale, color: '#1F2937' }}>
                         {part.text || ' '}
                     </Text>
                 </View>
@@ -54,13 +54,13 @@ function ChordLine({ line }) {
     )
 }
 
-export default function ChordProViewer({ lyrics }) {
+export default function ChordProViewer({ lyrics, fontScale = 1 }) {
     if (!lyrics) return null
 
     return (
         <View>
             {lyrics.split('\n').map((line, i) => (
-                <ChordLine key={i} line={line} />
+                <ChordLine key={i} line={line} fontScale={fontScale} />
             ))}
         </View>
     )

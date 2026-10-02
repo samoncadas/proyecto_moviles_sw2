@@ -14,4 +14,8 @@ export const deleteSong = (id) => api.delete(`/api/deleteSong/${id}`)
 export const getAuthors = (search = '') =>
     api.get('/api/authors', { params: search ? { search } : {} })
 
-export const createAuthor = (name) => api.post('/api/createAuthor', { name })
+export const createAuthor = (name, clientId) =>
+    api.post('/api/createAuthor', {
+        name,
+        ...(clientId ? { client_id: clientId } : {})
+    })

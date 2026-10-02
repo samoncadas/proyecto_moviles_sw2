@@ -4,15 +4,27 @@ import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getSong, updateSong, getAuthors, createAuthor } from '../../services/songs'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {useAccessibility} from '../../store/accessibilityStore'
+import SongSectionEditor from '../../components/SongSectionsEditor'
+import { useAuth } from '../../store/authStore'
+import {
+    getOfflineData,
+    saveOfflineData,
+    getOfflineList
+} from '../../services/offlineCache'
+import { updateOfflinePendingSong, enqueueOfflineSongUpdate } from '../../services/offlineSongs'
+import {enqueueOfflineAuthor, resolveAuthorId} from '../../services/offlineAuthors'
+import { useOfflineSync } from '../../store/offlineSyncStore'
 
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
 export default function EditSong() {
+    const {fontScale} = useAccessibility()
     const route = useRoute()
     const { id } = route.params
     const navigation = useNavigation()
     const [name, setName] = useState('')
-    const [lyric, setLyric] = useState('')
+    const [sections, setSections] = useState([])
     const [tone, setTone] = useState('C')
     const [selectedAuthors, setSelectedAuthors] = useState([])
     const [authors, setAuthors] = useState([])
@@ -21,125 +33,260 @@ export default function EditSong() {
     const [saving, setSaving] = useState(false)
     const [showTone, setShowTone] = useState(false)
     const [showAuthors, setShowAuthors] = useState(false)
+    const {user} = useAuth()
+    const { retrySync } = useOfflineSync()
 
     useEffect(() => {
-        Promise.all([getSong(id), getAuthors()])
-            .then(([s, a]) => { const sg = s.data; setName(sg.name); setLyric(sg.lyric); setTone(sg.tone); setSelectedAuthors(sg.authors || []); setAuthors(a.data) })
-            .catch(() => { Alert.alert('Error', 'No se pudo cargar'); navigation.goBack() })
-            .finally(() => setLoading(false))
-    }, [id])
+        const loadSong = async () => {
+            try {
+                let song
+
+                if (String(id).startsWith('local-')) {
+                    song = await getOfflineData(user?.id, 'song', id)
+                } else {
+                    try {
+                        const response = await getSong(id)
+                        song = response.data
+                        await saveOfflineData(user?.id, 'song', id, song)
+                    } catch {
+                        song = await getOfflineData(user?.id, 'song', id)
+                    }
+                }
+
+                if (!song) {
+                    throw new Error('La canción no está guardada en este dispositivo')
+                }
+
+                let authorsList
+
+                try{
+                    const authorsResponse = await getAuthors()
+                    authorsList = Array.isArray(authorsResponse.data)
+                        ? authorsResponse.data
+                        : authorsResponse.data.authors || []
+                    
+                    await Promise.all(
+                        authorsList.map((author) =>
+                            saveOfflineData(user?.id, 'author', author.id, author)
+                        )
+                    )
+                } catch{
+                    authorsList = await getOfflineList(user?.id, 'author')
+                }
+
+                setName(song.name || '')
+                setSections(
+                    Array.isArray(song.sections) && song.sections.length > 0
+                        ? song.sections
+                        : [{
+                            id: `legacy-${song.id}`,
+                            type:'Letra',
+                            title: 'Letra',
+                            lyric: song.lyric || ''
+                        }]
+                )
+
+                setTone(song.tone || 'C')
+                setSelectedAuthors(song.authors || [])
+                setAuthors(authorsList)
+
+            } catch {
+                Alert.alert('Error', 'No se pudo cargar la canción guardada')
+                navigation.goBack()
+            } finally {
+                setLoading(false)
+            }
+        }
+
+        loadSong()
+    }, [id, user?.id])
 
     const handleAddAuthor = async () => {
-        if (!newAuthor.trim()) return
+        const authorName = newAuthor.trim()
+        if (!authorName) return
+
         try {
-            const res = await createAuthor(newAuthor.trim())
-            const a = res.data.author
-            setAuthors((p) => [...p, a]); setSelectedAuthors((p) => [...p, a])
-        } catch (e) {
-            if (e.response?.status === 409) {
-                const ex = authors.find((a) => a.name.toLowerCase() === newAuthor.toLowerCase())
-                if (ex && !selectedAuthors.find((a) => a.id === ex.id)) setSelectedAuthors((p) => [...p, ex])
+            const response = await createAuthor(authorName)
+            const author = response.data.author
+
+            await saveOfflineData(user?.id, 'author', author.id, author)
+
+            setAuthors((current) =>
+                current.some((item) => item.id === author.id)
+                    ? current
+                    : [...current, author]
+            )
+            setSelectedAuthors((current) =>
+                current.some((item) => item.id === author.id)
+                    ? current
+                    : [...current, author]
+            )
+        } catch (error) {
+            if (error.response) {
+                Alert.alert(
+                    'Error',
+                    error.response.data?.message || 'No se pudo crear el autor'
+                )
+                return
             }
-        } finally { setNewAuthor('') }
+
+            try {
+                const localAuthor = await enqueueOfflineAuthor(
+                    user?.id,
+                    authorName
+                )
+
+                setAuthors((current) => [...current, localAuthor])
+                setSelectedAuthors((current) => [...current, localAuthor])
+                retrySync()
+
+                Alert.alert(
+                    'Autor guardado',
+                    'Se sincronizará junto con la canción cuando vuelva la conexión.'
+                )
+            } catch {
+                Alert.alert(
+                    'Error',
+                    'No se pudo guardar el autor en este dispositivo'
+                )
+            }
+        } finally {
+            setNewAuthor('')
+        }
     }
 
     const toggleAuthor = (a) => setSelectedAuthors((p) => p.find((x) => x.id === a.id) ? p.filter((x) => x.id !== a.id) : [...p, a])
 
     const handleSave = async () => {
-        if (!name.trim() || !lyric.trim()) { Alert.alert('Error', 'El nombre y la letra son requeridos'); return }
+        if (!name.trim()) {
+            Alert.alert('Error', 'El nombre de la canción es requerido')
+            return
+        }
+
+        if (sections.length === 0) {
+            Alert.alert('Error', 'La canción debe tener al menos una sección')
+            return
+        }
+
+        const lyric = sections
+            .map((section) => section.lyric.trim())
+            .filter(Boolean)
+            .join('\n\n')
+
+        const resolvedAuthors = await Promise.all(
+            selectedAuthors.map(async (author) => ({
+                ...author,
+                id: await resolveAuthorId(user?.id, author),
+            }))
+        )
+
+        const payload = {
+            name: name.trim(),
+            lyric,
+            sections,
+            tone,
+            author_ids: resolvedAuthors.map((author) => author.id),
+        }
+
         setSaving(true)
+
         try {
-            await updateSong(id, { name: name.trim(), lyric: lyric.trim(), tone, author_ids: selectedAuthors.map((a) => a.id) })
-            navigation.goBack()
-        } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al guardar') }
-        finally { setSaving(false) }
+            if (String(id).startsWith('local-')) {
+                await updateOfflinePendingSong(
+                    user?.id,
+                    id,
+                    payload,
+                    resolvedAuthors
+                )
+
+                retrySync()
+
+                Alert.alert(
+                    'Borrador actualizado',
+                    'Se sincronizará cuando vuelva la conexión.'
+                )
+                navigation.goBack()
+                return
+            }
+
+            const hasUnsyncedAuthors = selectedAuthors.some((author) => 
+                String(author.id).startsWith('local-')
+            )
+
+            if (hasUnsyncedAuthors) {
+                await enqueueOfflineSongUpdate(
+                    user?.id,
+                    id,
+                    payload,
+                    resolvedAuthors
+                )
+
+                retrySync()
+
+                Alert.alert(
+                    'Cambios guardados',
+                    'La canción y el autor se sincronizarán cuando vuelva la conexión.'
+                )
+                navigation.goBack()
+                return
+            }
+
+            try {
+                await updateSong(id, payload)
+
+                const cachedSong = await getOfflineData(user?.id, 'song', id)
+
+                if (cachedSong) {
+                    const updatedSong = {
+                        ...cachedSong,
+                        ...payload,
+                        id,
+                        authors: selectedAuthors,
+                        pendingSync: false,
+                    }
+
+                    await saveOfflineData(user?.id, 'song', id, updatedSong)
+                    await saveOfflineData(
+                        user?.id,
+                        'song-summary',
+                        id,
+                        updatedSong
+                    )
+                }
+
+                navigation.goBack()
+            } catch (error) {
+                if (error.response) {
+                    Alert.alert(
+                        'Error',
+                        error.response.data?.message ||
+                            'No se pudo guardar la canción'
+                    )
+                    return
+                }
+
+                await enqueueOfflineSongUpdate(
+                    user?.id,
+                    id,
+                    payload,
+                    selectedAuthors
+                )
+
+                Alert.alert(
+                    'Guardada sin conexión',
+                    'Los cambios se sincronizarán cuando vuelva la conexión.'
+                )
+                navigation.goBack()
+            }
+        } catch {
+            Alert.alert(
+                'Error',
+                'No se pudo guardar el cambio en este dispositivo'
+            )
+        } finally {
+            setSaving(false)
+        }
     }
-
-    if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
-
-    return (
-        <View style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-                    <Ionicons name="close" size={24} color={colors.text} />
-                </TouchableOpacity>
-                <Text style={styles.headerTitle}>Editar canción</Text>
-                <TouchableOpacity onPress={handleSave} disabled={saving} style={styles.saveBtn}>
-                    {saving ? <ActivityIndicator color={colors.primary} size="small" /> : <Text style={styles.saveBtnText}>Guardar</Text>}
-                </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-                <View style={styles.field}>
-                    <Text style={styles.label}>Nombre *</Text>
-                    <TextInput style={styles.input} value={name} onChangeText={setName} placeholderTextColor={colors.textMuted} />
-                </View>
-
-                <View style={styles.row}>
-                    <View style={[styles.field, { flex: 1 }]}>
-                        <Text style={styles.label}>Tono</Text>
-                        <TouchableOpacity style={styles.selector} onPress={() => setShowTone(true)}>
-                            <Text style={styles.selectorText}>{tone}</Text>
-                            <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
-                        </TouchableOpacity>
-                    </View>
-                    <View style={[styles.field, { flex: 2 }]}>
-                        <Text style={styles.label}>Autores</Text>
-                        <TouchableOpacity style={styles.selector} onPress={() => setShowAuthors(true)}>
-                            <Text style={styles.selectorText} numberOfLines={1}>
-                                {selectedAuthors.length > 0 ? selectedAuthors.map((a) => a.name).join(', ') : 'Seleccionar...'}
-                            </Text>
-                            <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
-                        </TouchableOpacity>
-                    </View>
-                </View>
-
-                <View style={styles.field}>
-                    <Text style={styles.label}>Letra *</Text>
-                    <TextInput style={styles.textarea} value={lyric} onChangeText={setLyric} multiline textAlignVertical="top" placeholderTextColor={colors.textMuted} />
-                </View>
-            </ScrollView>
-
-            <Modal visible={showTone} transparent animationType="slide">
-                <View style={styles.overlay}>
-                    <View style={styles.sheet}>
-                        <Text style={styles.sheetTitle}>Seleccionar tono</Text>
-                        <FlatList data={TONES} keyExtractor={(i) => i} renderItem={({ item }) => (
-                            <TouchableOpacity style={styles.optionRow} onPress={() => { setTone(item); setShowTone(false) }}>
-                                <Text style={styles.optionText}>{item}</Text>
-                                {tone === item && <Ionicons name="checkmark" size={18} color={colors.primary} />}
-                            </TouchableOpacity>
-                        )} style={{ maxHeight: 320 }} />
-                        <TouchableOpacity style={styles.btnCancel} onPress={() => setShowTone(false)}><Text style={styles.btnCancelText}>Cancelar</Text></TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
-
-            <Modal visible={showAuthors} transparent animationType="slide">
-                <View style={styles.overlay}>
-                    <View style={styles.sheet}>
-                        <Text style={styles.sheetTitle}>Autores</Text>
-                        <View style={styles.addAuthorRow}>
-                            <TextInput style={styles.addAuthorInput} placeholder="Nuevo autor..." placeholderTextColor={colors.textMuted} value={newAuthor} onChangeText={setNewAuthor} />
-                            <TouchableOpacity onPress={handleAddAuthor} style={styles.addAuthorBtn}>
-                                <Ionicons name="add-circle" size={28} color={colors.primary} />
-                            </TouchableOpacity>
-                        </View>
-                        <FlatList data={authors} keyExtractor={(i) => String(i.id)} renderItem={({ item }) => {
-                            const sel = !!selectedAuthors.find((a) => a.id === item.id)
-                            return (
-                                <TouchableOpacity style={styles.optionRow} onPress={() => toggleAuthor(item)}>
-                                    <Text style={styles.optionText}>{item.name}</Text>
-                                    {sel && <Ionicons name="checkmark" size={18} color={colors.primary} />}
-                                </TouchableOpacity>
-                            )
-                        }} style={{ maxHeight: 280 }} />
-                        <TouchableOpacity style={styles.btnPrimary} onPress={() => setShowAuthors(false)}><Text style={styles.btnPrimaryText}>Listo</Text></TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
-        </View>
-    )
 }
 
 const styles = StyleSheet.create({

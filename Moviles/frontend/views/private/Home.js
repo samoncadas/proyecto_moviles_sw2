@@ -5,28 +5,125 @@ import {
 } from 'react-native'
 import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { getSongs } from '../../services/songs'
+import { getSongs, getSong } from '../../services/songs'
 import SongCard from '../../components/SongCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import {useAuth} from '../../store/authStore'
+import {
+    saveOfflineData,
+    getOfflineList,
+    removeOfflineData
+} from '../../services/offlineCache'
+import { useOfflineSync } from '../../store/offlineSyncStore'
 
 export default function Home() {
     const [allSongs, setAllSongs] = useState([])
     const [search, setSearch] = useState('')
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
+    const [offlineSongIds, setOfflineSongIds] = useState(new Set())
+    const [savingOfflineId, setSavingOfflineId] = useState(null)
     const navigation = useNavigation()
+    const {user} = useAuth()
+    const{
+        pendingCount,
+        isSyncing,
+        hasError,
+        isConnected,
+        retrySync,
+    } = useOfflineSync()
+
+    const refreshOfflineSongIds = useCallback(async () => {
+        const cachedDetails = await getOfflineList(user?.id, 'song')
+
+        setOfflineSongIds(
+            new Set(cachedDetails.map((song) => String(song.id)))
+        )
+    }, [user?.id])
 
     const fetchSongs = useCallback(async () => {
-        try {
+        try{
             const res = await getSongs()
-            setAllSongs(res.data)
-        } catch {
-            Alert.alert('Error', 'No se pudieron cargar las canciones')
-        } finally {
+            const serverSongs = Array.isArray(res.data) ? res.data : []
+            const cachedSongs = await getOfflineList(user?.id, 'song-summary')
+
+            const hiddenIds = new Set(
+                cachedSongs
+                    .filter((song) => song.pendingDelete)
+                    .map((song) => String(song.id))
+            )
+
+            const visibleServerSongs = serverSongs.filter(
+                (song) => !hiddenIds.has(String(song.id))
+            )
+
+            const pendingSongs = cachedSongs.filter(
+                (song) => song.pendingSync && !song.pendingDelete
+            )
+
+            const pendingById = new Map(
+                pendingSongs.map((song) => [String(song.id), song])
+            )
+
+            const serverIds = new Set(
+                serverSongs.map((song) => String(song.id))
+            )
+
+            const protectedIds = new Set(
+                cachedSongs
+                    .filter((song) => song.pendingSync || song.pendingDelete)
+                    .map((song) => String(song.id))
+            )
+
+            await refreshOfflineSongIds()
+
+            const mergedServerSongs = visibleServerSongs.map(
+                (song) => pendingById.get(String(song.id)) || song
+            )
+
+            const pendingOnlySongs = pendingSongs.filter(
+                (song) => !serverIds.has(String(song.id))
+            )
+
+            setAllSongs([...mergedServerSongs, ...pendingOnlySongs])
+
+            await Promise.all(
+                serverSongs
+                .filter((song) => !protectedIds.has(String(song.id)))
+                    .map((song) =>
+                        saveOfflineData(user?.id, 'song-summary', song.id, song)
+                    )
+            )
+        } catch{
+            const cachedSummaries = await getOfflineList(user?.id, 'song-summary')
+            const cachedDetails = await getOfflineList(user?.id, 'song')
+
+            const availableIds = new Set(
+                cachedDetails.map((song) => String(song.id))
+            )
+
+            setOfflineSongIds(availableIds)
+
+            const availableSongs = cachedSummaries.filter(
+                (song) =>
+                    !song.pendingDelete &&
+                    availableIds.has(String(song.id))
+            )
+
+            setAllSongs(availableSongs)
+            
+            if(availableSongs.length === 0){
+                Alert.alert(
+                    'Sin conexión',
+                    'No hay canciones completas guardadas en este dispositivo'
+                )
+            }
+
+        } finally{
             setLoading(false)
             setRefreshing(false)
         }
-    }, [])
+    }, [user?.id, refreshOfflineSongIds])
 
     useFocusEffect(useCallback(() => { fetchSongs() }, [fetchSongs]))
 
@@ -35,6 +132,59 @@ export default function Home() {
         : allSongs
 
     const handleSearch = (text) => setSearch(text)
+
+    const handleSaveOffline = async (song) => {
+        const songId = String(song.id)
+        setSavingOfflineId(songId)
+
+        try{
+            const response = await getSong(song.id)
+
+            await saveOfflineData(
+                user?.id,
+                'song',
+                song.id,
+                response.data
+            )
+
+            setOfflineSongIds((current) => new Set(current).add(songId))
+            Alert.alert('Guardada', 'Podrás abrir esta canción sin conexión')
+        } catch{
+            Alert.alert(
+                'Error',
+                'No se pudo guardar la canción. Comprueba tu conexión a internet e inténtalo de nuevo'
+            )
+        } finally{
+            setSavingOfflineId(null)
+        }
+    }
+
+    const handleRemoveOffline = async(song) => {
+        const songId = String(song.id)
+
+        try{
+            await removeOfflineData(user?.id, 'song', song.id)
+
+            setOfflineSongIds((current) => {
+                const next = new Set(current)
+                next.delete(songId)
+                return next
+            })
+
+            if(!isConnected){
+                setAllsongs((current) =>
+                    current.filter((item) => String(item.id) !== songId)
+                )
+            }
+
+            Alert.alert(
+                'Descarga eliminada',
+                'La canción seguirá disponible cuando tengas conexión'
+            )
+        } catch{
+            Alert.alert('Error', 'No se pudo quitar la descarga')
+        }
+    }
 
     return (
         <View style={styles.container}>
@@ -57,6 +207,47 @@ export default function Home() {
                 </View>
             </View>
 
+            {(pendingCount > 0 || !isConnected) && (
+                <View style={styles.syncBanner}> 
+                    <View style={styles.syncInfo}>
+                        <Text style={styles.syncTitle}>
+                            {!isConnected
+                                ? 'Modo sin conexión'
+                                : isSyncing
+                                    ? 'Sincronizando cambios...'
+                                    : hasError
+                                        ? 'Hay cambios pendientes'
+                                        : 'Cambios pendientes'}
+                        </Text>
+                        <Text style={styles.syncMessage}>
+                            {!isConnected
+                                ? pendingCount > 0
+                                    ? `${pendingCount} operacion(es) se enviarán al recuperar la conexión`
+                                    : 'Puedes consultar tus canciones guardadas en este dispositivo'
+                                : `${pendingCount} operación(es) por sincronizar`
+                            }
+                        </Text>
+                    </View>
+                    
+                    {pendingCount > 0 && (
+                        <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityLabel="Reintentar sincronización"
+                            style={[
+                                styles.syncButton,
+                                (!isConnected || isSyncing) && styles.syncButtonDisabled,
+                            ]}
+                            onPress={retrySync}
+                            disabled={!isConnected || isSyncing}
+                        >
+                            <Text style={styles.syncButtonText}>
+                                {isSyncing ? 'En curso' : 'Reintentar'}
+                            </Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+            )}
+
             {loading ? (
                 <View style={styles.center}>
                     <ActivityIndicator size="large" color={colors.primary} />
@@ -66,7 +257,19 @@ export default function Home() {
                     data={songs}
                     keyExtractor={(item) => String(item.id)}
                     renderItem={({ item }) => (
-                        <SongCard song={item} onPress={() => navigation.navigate('SongDetail', { id: item.id })} />
+                        <SongCard
+                            song={item}
+                            onPress={() =>
+                                navigation.navigate('SongDetail', {id: item.id})
+                            }
+                            onSaveOffline={() => handleSaveOffline(item)}
+                            onRemoveOffline={() => handleRemoveOffline(item)}
+                            isSavedOffline={
+                                offlineSongIds.has(String(item.id)) || Boolean(item.pendingSync)
+                            }
+                            isSavingOffline={savingOfflineId === String(item.id)}
+                            canSaveOffline={isConnected}
+                        />
                     )}
                     contentContainerStyle={styles.list}
                     ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
@@ -111,5 +314,42 @@ const styles = StyleSheet.create({
         width: 56, height: 56, borderRadius: radius.full,
         backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
         ...shadow.primary,
+    },
+    syncBanner:{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        backgroundColor: colors.primaryLight,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+    },
+    syncInfo: {
+        flex: 1,
+    },
+    syncTitle: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: colors.text,
+    },
+    syncMessage: {
+        marginTop: 2,
+        fontSize: 12,
+        color: colors.textSecondary,
+    },
+    syncButton: {
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        borderRadius: radius.full,
+        backgroundColor: colors.primary,
+    },
+    syncButtonDisabled: {
+        opacity: 0.5,
+    },
+    syncButtonText: {
+        color: colors.white,
+        fontSize: 12,
+        fontWeight: '700',
     },
 })
