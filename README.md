@@ -59,7 +59,7 @@ https://docs.google.com/document/d/1OHz9qVOVOw-gvGzQGxiB2N2-foXJNPX9wFaIFIasvyA/
 
 # CollectionService(express)
 1. npm install
-2. cd .env.example .env
+2. cp .env.example .env
 3. Editar credenciales de MongoDB
     MONGODB_URI
     SERVICE_TOKEN
