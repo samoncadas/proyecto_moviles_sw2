@@ -9,8 +9,6 @@ services:
       MYSQL_DATABASE: auth_db
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
-    ports:
-      - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     networks:
@@ -28,8 +26,6 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init-postgres.sql:/docker-entrypoint-initdb.d/init.sql
@@ -45,8 +41,6 @@ services:
     image: mongo:7
     container_name: chordlyrics_mongo
     restart: always
-    ports:
-      - "27017:27017"
     volumes:
       - mongo_data:/data/db
     networks:
@@ -64,8 +58,6 @@ services:
       context: ./AuthService
     container_name: chordlyrics_auth
     restart: always
-    ports:
-      - "8000:8000"
     environment:
       APP_NAME: ChordLyrics-AuthService
       APP_ENV: production
@@ -100,8 +92,6 @@ services:
       context: ./SongService
     container_name: chordlyrics_songs
     restart: always
-    ports:
-      - "5001:5001"
     environment:
       FLASK_APP: app.py
       FLASK_ENV: production
@@ -119,8 +109,6 @@ services:
       context: ./GroupService
     container_name: chordlyrics_groups
     restart: always
-    ports:
-      - "8001:8001"
     environment:
       DEBUG: "False"
       SECRET_KEY: ${DJANGO_SECRET_KEY}
@@ -138,15 +126,11 @@ services:
       context: ./CollectionService
     container_name: chordlyrics_collections
     restart: always
-    ports:
-      - "3000:3000"
     environment:
       PORT: 3000
       MONGODB_URI: ${MONGODB_URI}
       AUTH_SERVICE_URL: http://auth-service:8000
       SERVICE_TOKEN: ${SERVICE_TOKEN}
-      JWT_SECRET: ${JWT_SECRET}
-      DJANGO_SECRET: ${DJANGO_SECRET}
     depends_on:
       mongo:
         condition: service_healthy
