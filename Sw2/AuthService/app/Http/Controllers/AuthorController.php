@@ -8,26 +8,22 @@ use Illuminate\Support\Facades\Http;
 class AuthorController extends Controller
 {
     public function get_authors(){
+        $params = request()->only('search');
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
-        ]) -> get(env('SONG_SERVICE_URL') . '/authors');
-        return[
-            'status' => $response-> status(),
-            'body' => $response -> body()
-        ];
+        ])->get(env('SONG_SERVICE_URL') . '/authors', $params);
+
+        return response()->json($response->json(), $response->status());
     }
 
     public function create_author(Request $request){
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
-        ])->post(env('SONG_SERVICE_URL') . '/authors/', [
+        ])->asJson()->post(env('SONG_SERVICE_URL') . '/authors/', [
             'name' => $request->name,
             'client_id' => $request->input('client_id')
         ]);
 
-        return [
-            'status' => $response->status(),
-            'body' => $response->body(),
-        ];
+        return response()->json($response->json(), $response->status());
     }
 }

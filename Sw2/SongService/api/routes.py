@@ -194,26 +194,27 @@ def create_author():
     name = (data.get('name') or '').strip()
     client_id = data.get('client_id')
 
-    if name:
+    if not name:
         return jsonify({
-            'succes': False,
+            'success': False,
             'errors': {
                 'name': 'Se requiere el nombre para completar el guardado'
             }
         }), 422
 
+    author_by_client = None
     if client_id:
         author_by_client = Author.query.filter_by(
-            client_id = client_id
+            client_id=client_id
         ).first()
 
     if author_by_client:
         return jsonify({
-            'succes': True,
+            'success': True,
             'message': 'El autor ya estaba sincronizado',
             'author':{
                 'id': author_by_client.id,
-                'name': 'author_by_client.name'
+                'name': author_by_client.name
             }
         }), 200
     
@@ -221,19 +222,19 @@ def create_author():
 
     if existing:
         return jsonify({
-            'succes': True, 
+            'success': True,
             'message': 'El autor ya existe',
             'author':{
                 'id': existing.id,
                 'name': existing.name
             },
-        }), 409
+        }), 200
     
     author = Author(name = name, client_id = client_id)
     db.session.add(author)
     db.session.commit()
     return jsonify({
-        'succes': True,
+        'success': True,
           'message': 'Autor creado correctamente',
             'author': {
                 'id': author.id,
