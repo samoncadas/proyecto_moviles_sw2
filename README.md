@@ -2,7 +2,7 @@
 # 1054861125
 
 # Documentacion
-https://docs.google.com/document/d/1OHz9qVOVOw-gvGzQGxiB2N2-foXJNPX9wFaIFIasvyA/edit?usp=drive_link
+https://docs.google.com/document/d/1f1GTLiFA8f7Q9IolkKEN0d4_e2HDGfBtaq4TKsknc-Q/edit?tab=t.0
 # Requisitos previos
 1. PHP >= 8.1 Y Composer
 2. Python >= 3.1 y pip
