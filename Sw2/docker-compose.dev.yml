@@ -1,0 +1,28 @@
+services:
+  mysql:
+    ports:
+      - "127.0.0.1:33065:3306"
+
+  postgres:
+    ports:
+      - "127.0.0.1:15432:5432"
+
+  mongo:
+    ports:
+      - "127.0.0.1:27018:27017"
+
+  auth-service:
+    ports:
+      - "8000:8000"
+
+  song-service:
+    ports:
+      - "127.0.0.1:5001:5001"
+
+  group-service:
+    ports:
+      - "127.0.0.1:8001:8001"
+
+  collection-service:
+    ports:
+      - "127.0.0.1:3000:3000"
