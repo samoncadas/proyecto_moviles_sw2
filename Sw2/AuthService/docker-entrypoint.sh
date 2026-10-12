@@ -4,7 +4,7 @@ set -e
 echo "Creando archivo .env..."
 cat > /var/www/html/.env << EOF
 APP_NAME=ChordLyrics-AuthService
-APP_KEY=
+APP_KEY=${APP_KEY}
 APP_ENV=production
 APP_DEBUG=false
 APP_URL=http://localhost:8000
@@ -30,12 +30,9 @@ MAIL_HOST=${MAIL_HOST}
 MAIL_PORT=${MAIL_PORT}
 MAIL_USERNAME=${MAIL_USERNAME}
 MAIL_PASSWORD=${MAIL_PASSWORD}
-MAIL_FROM_ADDRESS=noreply@chordlyrics.app
+MAIL_FROM_ADDRESS=${MAIL_FROM_ADDRESS}
 MAIL_FROM_NAME=ChordLyrics
 EOF
-
-echo "Generando APP_KEY..."
-php artisan key:generate --force
 
 echo "Corriendo migraciones..."
 php artisan migrate --force

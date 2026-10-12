@@ -5,10 +5,10 @@ services:
     container_name: chordlyrics_mysql
     restart: always
     environment:
-      MYSQL_ROOT_PASSWORD: root1234
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: auth_db
-      MYSQL_USER: chordlyrics
-      MYSQL_PASSWORD: chord1234
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     ports:
       - "3306:3306"
     volumes:
@@ -26,8 +26,8 @@ services:
     container_name: chordlyrics_postgres
     restart: always
     environment:
-      POSTGRES_USER: chordlyrics
-      POSTGRES_PASSWORD: chord1234
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
       - "5432:5432"
     volumes:
@@ -36,7 +36,7 @@ services:
     networks:
       - chordlyrics_network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U chordlyrics"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -75,10 +75,11 @@ services:
       DB_HOST: mysql
       DB_PORT: 3306
       DB_DATABASE: auth_db
-      DB_USERNAME: chordlyrics
-      DB_PASSWORD: chord1234
+      DB_USERNAME: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       SERVICE_TOKEN: ${SERVICE_TOKEN}
+      APP_KEY: ${APP_KEY}
       SONG_SERVICE_URL: http://song-service:5001/api
       GROUP_SERVICE_URL: http://group-service:8001/api/groups
       COLLECTION_SERVICE_URL: http://collection-service:3000/api/collections
@@ -87,7 +88,7 @@ services:
       MAIL_PORT: ${MAIL_PORT}
       MAIL_USERNAME: ${MAIL_USERNAME}
       MAIL_PASSWORD: ${MAIL_PASSWORD}
-      MAIL_FROM_ADDRESS: noreply@chordlyrics.app
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS}
     depends_on:
       mysql:
         condition: service_healthy
@@ -104,7 +105,7 @@ services:
     environment:
       FLASK_APP: app.py
       FLASK_ENV: production
-      DATABASE_URL: postgresql://chordlyrics:chord1234@postgres:5432/songs_db
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/songs_db
       JWT_SECRET_KEY: ${JWT_SECRET}
       SERVICE_TOKEN: ${SERVICE_TOKEN}
     depends_on:
@@ -123,7 +124,7 @@ services:
     environment:
       DEBUG: "False"
       SECRET_KEY: ${DJANGO_SECRET_KEY}
-      DATABASE_URL: postgresql://chordlyrics:chord1234@postgres:5432/groups_db
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/groups_db
       AUTH_SERVICE_URL: http://auth-service:8000
       SERVICE_TOKEN: ${SERVICE_TOKEN}
     depends_on:
@@ -141,9 +142,11 @@ services:
       - "3000:3000"
     environment:
       PORT: 3000
-      MONGODB_URI: mongodb://mongo:27017/collections_db
+      MONGODB_URI: ${MONGODB_URI}
       AUTH_SERVICE_URL: http://auth-service:8000
       SERVICE_TOKEN: ${SERVICE_TOKEN}
+      JWT_SECRET: ${JWT_SECRET}
+      DJANGO_SECRET: ${DJANGO_SECRET}
     depends_on:
       mongo:
         condition: service_healthy
