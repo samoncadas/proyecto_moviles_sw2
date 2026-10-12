@@ -30,7 +30,7 @@ https://docs.google.com/document/d/1OHz9qVOVOw-gvGzQGxiB2N2-foXJNPX9wFaIFIasvyA/
 1. python -m venv venv
 2. source venv/Scripts/activate --> (En windows) // source venv/bin/activate --> (En Linux )
 3. pip install -r requirements.txt
-4. cd .env.example .env
+4. cp .env.example .env
 5. Editar credenciales de PostgreSQl
     DATABASE_URL
     SERVICE_TOKEN
@@ -42,7 +42,7 @@ https://docs.google.com/document/d/1OHz9qVOVOw-gvGzQGxiB2N2-foXJNPX9wFaIFIasvyA/
 1. python -m venv venv
 2. source venv/Scripts/activate --> (En windows) // source venv/bin/activate --> (En Linux )
 3. pip install -r requirements.txt
-4. cd .env.example .env
+4. cp .env.example .env
 5. Editar credenciales de PostgreSQl
     DATABASE_URL
     SERVICE_TOKEN
