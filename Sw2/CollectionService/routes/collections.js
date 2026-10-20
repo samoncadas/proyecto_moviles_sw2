@@ -67,12 +67,12 @@ router.post('/', authenticate, async (req, res) => {
         }
 
         if(client_id){
-            const exisiting = await Collection.findOne({
+            const existing = await Collection.findOne({
                 id_user: req.body.user_id,
                 client_id
             })
 
-            if(exisiting){
+            if(existing){
                 return res.json({
                     success: true,
                     collection: {

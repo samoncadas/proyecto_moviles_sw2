@@ -75,6 +75,10 @@ jobs:
         working-directory: Sw2/GroupService/mi_api
     env:
       DJANGO_SETTINGS_MODULE: mi_api.test_settings
+      SECRET_KEY: ci-test-secret
+      SERVICE_TOKEN: test-token
+      DATABASE_URL: sqlite:///test_db.sqlite3
+      DEBUG: "True"
     steps:
       - uses: actions/checkout@v4
 
@@ -95,7 +99,7 @@ jobs:
         working-directory: Sw2/AuthService
     env:
       APP_ENV: testing
-      APP_KEY: base64:VGhpc0lzQVN1aXRhYmxlVGVzdEtleUZvckFwcA==
+      APP_KEY: base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODLhYmNkZWY=
       DB_CONNECTION: sqlite
       DB_DATABASE: ":memory:"
       CACHE_DRIVER: array
