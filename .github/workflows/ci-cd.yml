@@ -139,7 +139,7 @@ jobs:
         run: |
           git fetch origin main
 
-          if ! git merge-base --is-ancestor origin/main "$PUSH_SHA"; then
+          if ! git merge-base --is-ancestor FETCH_HEAD "$PUSH_SHA"; then
             echo "::error::main avanzó o hay divergencia. No se hizo el merge."
             exit 1
           fi
