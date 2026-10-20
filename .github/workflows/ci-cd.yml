@@ -74,7 +74,7 @@ jobs:
       run:
         working-directory: Sw2/GroupService/mi_api
     env:
-      DJANGO_SETTINGS_MODULE: mi_api.test_settings
+      DJANGO_SETTINGS_MODULE: mi_api.settings
       SECRET_KEY: ci-test-secret
       SERVICE_TOKEN: test-token
       DATABASE_URL: sqlite:///test_db.sqlite3
