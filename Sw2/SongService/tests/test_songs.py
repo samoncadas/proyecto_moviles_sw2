@@ -65,4 +65,4 @@ def test_crear_autor_exitosamente(client):
     }, headers={'Authorization': TOKEN})
     assert response.status_code == 201
     data = response.get_json()
-    assert data['succes'] is True
+    assert data['success'] is True
