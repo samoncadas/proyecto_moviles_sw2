@@ -22,7 +22,7 @@ class CollectionController extends Controller
 
     public function get_collection($id){
         $response = Http::withHeaders([
-            'Aithorization' => env('SERVICE_TOKEN'), 
+            'Authorization' => env('SERVICE_TOKEN'), 
         ]) -> get(env('COLLECTION_SERVICE_URL') . "/$id", [
             'user_id' => auth() -> id(),
         ]);
@@ -38,7 +38,7 @@ class CollectionController extends Controller
         $groupId = $data['collection']['id_group'] ?? null;
 
         if($groupId !== null && !$this -> isGroupMember($groupId)){
-            return respnse()->json([
+            return response()->json([
                 'success' => false,
                 'message' => 'No perteneces a este grupo',
             ], 403);
@@ -78,7 +78,7 @@ class CollectionController extends Controller
     }
 
     private function isGroupAdmin($groupId): bool{
-        $repsonse = Http::withHeaders([
+        $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
         ]) -> get(env('GROUP_SERVICE_URL') . "/$groupId/", [
             'user_id' => auth() -> id(),
