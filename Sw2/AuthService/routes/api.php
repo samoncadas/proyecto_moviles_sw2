@@ -8,17 +8,6 @@ use App\Http\Controllers\AuthorController;
 use App\Http\Controllers\GroupController;
 use App\Http\Controllers\CollectionController;
 
-/*
-|--------------------------------------------------------------------------
-| API Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register API routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "api" middleware group. Make something great!
-|
-*/
-
 //auth
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
@@ -60,5 +49,6 @@ Route::middleware(['auth:api'])->group(function () {
     Route::delete('/deleteCollection/{id}', [CollectionController::class, 'delete_collection']);
     Route::post('/collection/{id}/addSong', [CollectionController::class, 'add_song']);
     Route::delete('/collection/{id}/removeSong/{id_song}', [CollectionController::class, 'remove_song']);
+    Route::put('/collection/{id}/reorder', [CollectionController::class, 'reorder']);
 
 });
