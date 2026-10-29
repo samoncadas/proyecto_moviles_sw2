@@ -2,7 +2,7 @@
 # 1054861125
 
 # Documentacion
-https://docs.google.com/document/d/1OHz9qVOVOw-gvGzQGxiB2N2-foXJNPX9wFaIFIasvyA/edit?usp=drive_link
+https://docs.google.com/document/d/1f1GTLiFA8f7Q9IolkKEN0d4_e2HDGfBtaq4TKsknc-Q/edit?tab=t.0
 # Requisitos previos
 1. PHP >= 8.1 Y Composer
 2. Python >= 3.1 y pip
@@ -30,7 +30,7 @@ https://docs.google.com/document/d/1OHz9qVOVOw-gvGzQGxiB2N2-foXJNPX9wFaIFIasvyA/
 1. python -m venv venv
 2. source venv/Scripts/activate --> (En windows) // source venv/bin/activate --> (En Linux )
 3. pip install -r requirements.txt
-4. cd .env.example .env
+4. cp .env.example .env
 5. Editar credenciales de PostgreSQl
     DATABASE_URL
     SERVICE_TOKEN
@@ -42,7 +42,7 @@ https://docs.google.com/document/d/1OHz9qVOVOw-gvGzQGxiB2N2-foXJNPX9wFaIFIasvyA/
 1. python -m venv venv
 2. source venv/Scripts/activate --> (En windows) // source venv/bin/activate --> (En Linux )
 3. pip install -r requirements.txt
-4. cd .env.example .env
+4. cp .env.example .env
 5. Editar credenciales de PostgreSQl
     DATABASE_URL
     SERVICE_TOKEN
@@ -59,7 +59,7 @@ https://docs.google.com/document/d/1OHz9qVOVOw-gvGzQGxiB2N2-foXJNPX9wFaIFIasvyA/
 
 # CollectionService(express)
 1. npm install
-2. cd .env.example .env
+2. cp .env.example .env
 3. Editar credenciales de MongoDB
     MONGODB_URI
     SERVICE_TOKEN
