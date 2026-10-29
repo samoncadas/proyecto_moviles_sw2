@@ -22,14 +22,31 @@ class CollectionController extends Controller
 
     public function get_collection($id){
         $response = Http::withHeaders([
-            'Authorization' => env('SERVICE_TOKEN')
-        ])->get(env('COLLECTION_SERVICE_URL') . "/$id",[
-            'user_id' => auth() -> id()
+            'Aithorization' => env('SERVICE_TOKEN'), 
+        ]) -> get(env('COLLECTION_SERVICE_URL') . "/$id", [
+            'user_id' => auth() -> id(),
         ]);
+
+        if (!$response -> successful()){
+            return [
+                'status' => $response -> status(),
+                'body' => $response -> body()
+            ];
+        }
+
+        $data = json_decode($response -> body(), true);
+        $groupId = $data['collection']['id_group'] ?? null;
+
+        if($groupId !== null && !$this -> isGroupMember($groupId)){
+            return respnse()->json([
+                'success' => false,
+                'message' => 'No perteneces a este grupo',
+            ], 403);
+        }
 
         return[
             'status' => $response -> status(),
-            'body' => $response -> body()
+            'body' => $response -> body(),
         ];
     }
 
