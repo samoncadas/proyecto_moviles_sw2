@@ -77,6 +77,32 @@ class CollectionController extends Controller
         return $response->successful();
     }
 
+    private function isGroupAdmin($groupId): bool{
+        $repsonse = Http::withHeaders([
+            'Authorization' => env('SERVICE_TOKEN'),
+        ]) -> get(env('GROUP_SERVICE_URL') . "/$groupId/", [
+            'user_id' => auth() -> id(),
+        ]);
+
+        if(!$response -> successful()){
+            return false;
+        }
+
+        $data = $response -> json();
+        $members = $data['group']['members'] ?? [];
+
+        foreach($members as $member){
+            if(
+                (int) ($member['id_user'] ?? 0) === (int) auth() -> id()
+                && ($member['permission'] ?? null) === 'admin'
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function get_group_collections($groupId)
     {
         if (!$this->isGroupMember($groupId)) {
@@ -113,17 +139,45 @@ class CollectionController extends Controller
         ];
     }
 
-    public function delete_collection(Request $request, $id){
+    public function delete_collection(Request $request, $id)
+    {
+        $collectionResponse = Http::withHeaders([
+            'Authorization' => env('SERVICE_TOKEN'),
+        ])->get(env('COLLECTION_SERVICE_URL') . "/$id", [
+            'user_id' => auth()->id(),
+        ]);
+
+        if (!$collectionResponse->successful()) {
+            return [
+                'status' => $collectionResponse->status(),
+                'body' => $collectionResponse->body(),
+            ];
+        }
+
+        $collectionData = $collectionResponse->json();
+        $groupId = $collectionData['collection']['id_group'] ?? null;
+
         $data = ['user_id' => auth()->id()];
-        if ($request->group_admin_delete) $data['group_admin_delete'] = true;
+
+        if ($groupId !== null) {
+            if (!$this->isGroupAdmin($groupId)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Solo un administrador del grupo puede eliminar esta colección',
+                ], 403);
+            }
+
+            // Esta bandera solo se envía después de verificar el rol en el servicio de grupos.
+            $data['group_admin_delete'] = true;
+        }
 
         $response = Http::withHeaders([
-            'Authorization' => env('SERVICE_TOKEN')
-        ])-> delete(env('COLLECTION_SERVICE_URL') . "/$id", $data);
+            'Authorization' => env('SERVICE_TOKEN'),
+        ])->delete(env('COLLECTION_SERVICE_URL') . "/$id", $data);
 
-        return[
-            'status' => $response -> status(),
-            'body' => $response -> body()
+        return [
+            'status' => $response->status(),
+            'body' => $response->body(),
         ];
     }
 
