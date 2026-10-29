@@ -49,16 +49,35 @@ class CollectionController extends Controller
         ];
     }
 
-    public function get_group_collections($groupId){
+    private function isGroupMember($groupId): bool
+    {
+        $response = Http::withHeaders([
+            'Authorization' => env('SERVICE_TOKEN'),
+        ])->get(env('GROUP_SERVICE_URL') . "/$groupId/", [
+            'user_id' => auth()->id(),
+        ]);
+
+        return $response->successful();
+    }
+
+    public function get_group_collections($groupId)
+    {
+        if (!$this->isGroupMember($groupId)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No perteneces a este grupo',
+            ], 403);
+        }
+
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
         ])->get(env('COLLECTION_SERVICE_URL') . "/group/$groupId", [
-            'user_id' => auth()->id()
+            'user_id' => auth()->id(),
         ]);
 
-        return[
+        return [
             'status' => $response->status(),
-            'body' => $response->body()
+            'body' => $response->body(),
         ];
     }
 
