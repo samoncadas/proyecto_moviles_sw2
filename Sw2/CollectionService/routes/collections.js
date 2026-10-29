@@ -219,8 +219,14 @@ router.put('/:id/songs/reorder', authenticate, async (req,res) => {
         if(!collection){
             return res.status(404).json({success: false, message: 'Coleccion no encontrada'})
         }
-        if(collection.id_user !== Number(req.body.user_id)){
-            return res.status(403).json({success: false, message: 'No tienes permiso'})
+        
+        const isGroupMember = collection.id_group !== null && req.body.group_member_edit === true
+
+        if(collection.id_user !== Number(req.body.user_id) && !isGroupMember){
+            return res.status(403).json({
+                success: false,
+                message: 'No tienes permiso para reordenar canciones'
+            })
         }
 
         const {songs} = req.body
