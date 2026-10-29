@@ -94,7 +94,7 @@ def update_group(request, group_id):
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
     
-    if group.id_user != requester_id:
+    if int(group.id_user) != int(requester_id):
         return Response({'success': False, 'message': 'Solo el creador puede editar el grupo'}, status = 403)
     
     group.name = request.data.get('name', group.name).strip()
@@ -115,7 +115,7 @@ def delete_group(request, group_id):
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo inexistente'}, status = 404)
     
-    if group.id_user != requester_id:
+    if int(group.id_user) != int(requester_id):
         return Response({'success': False, 'message': 'Solo el creador puede eliminar el grupo'}, status = 403)
     
     group.delete()
