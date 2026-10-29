@@ -197,7 +197,7 @@ router.delete('/:id/songs/:id_song', authenticate, async(req, res) => {
         if(collection.id_user !== userId && !isGroupMember){
             return res.status(403).json({
                 success: false,
-                message: 'No tienes permiso para eliminar una cación de esta colección'
+                message: 'No tienes permiso para eliminar una canción de esta colección'
             })
         }
 
@@ -209,7 +209,7 @@ router.delete('/:id/songs/:id_song', authenticate, async(req, res) => {
 
         return res.json({success: true, message: 'Cancion eliminada correctamente de la coleccion'})
     }catch(error){
-        return res.status(500).json({success: false, message: 'Error al eliminar cancion de la coleccion'})
+        return res.status(500).json({success: false, message: 'Error al eliminar canción de la coleccion'})
     }
 })
 

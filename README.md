@@ -49,7 +49,7 @@ https://docs.google.com/document/d/1f1GTLiFA8f7Q9IolkKEN0d4_e2HDGfBtaq4TKsknc-Q/
 6. Crear la base de datos en PostgreSQL con comando (psql -U postgres -c "CREATE DATABASE groups_db;") o manualmente (name --> groups_db)
 7. python manage.py migrate
 8. en consola (para crear permisos iniciales):
-    python manage.py sell -c
+    python manage.py shell
     from api.models import Permission
     Permission.objects.get_or_create(name='admin')
     Permission.objects.get_or_create(name='editor')
