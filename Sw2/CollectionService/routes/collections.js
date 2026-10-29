@@ -154,8 +154,13 @@ router.post('/:id/songs', authenticate, async(req, res)=>{
         
         const userId = Number(req.body.user_id)
 
-        if(collection.id_user !== userId){
-            return res.status(403).json({success: false, message: 'No tienes permiso para agregar canciones'})
+        const isGroupMember = collection.id_group !== null && req.body.group_member_edit === true
+
+        if(collection.id_user !== userId && !isGroupMember){
+            return res.status(403).json({
+                success: false,
+                message: 'No tienes permiso para agregar canciones'
+            })
         }
 
         const {id_song} = req.body
@@ -187,8 +192,13 @@ router.delete('/:id/songs/:id_song', authenticate, async(req, res) => {
 
         const userId = Number(req.body.user_id)
 
-        if(collection.id_user !== userId){
-            return res.status(403).json({success: false, message: 'No tienes permiso para eliminar una cancion de este coleccion'})
+        const isGroupMember = collection.id_group !== null && req.body.group_member_edit === true
+
+        if(collection.id_user !== userId && !isGroupMember){
+            return res.status(403).json({
+                success: false,
+                message: 'No tienes permiso para eliminar una cación de esta colección'
+            })
         }
 
         const id_song = parseInt(req.params.id_song)

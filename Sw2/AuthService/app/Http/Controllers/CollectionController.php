@@ -57,7 +57,7 @@ class CollectionController extends Controller
             'name' => $request -> name,
             'id_group' => $request -> id_group,
             'user_id' => auth() -> id(),
-            'client' => $request -> client_id
+            'client_id' => $request -> input('client_id')
         ]);
 
         return[
@@ -182,29 +182,86 @@ class CollectionController extends Controller
     }
 
     public function add_song(Request $request, $id){
-        $response =Http::withHeaders([
-            'Authorization' => env('SERVICE_TOKEN')
-        ])-> post(env('COLLECTION_SERVICE_URL') . "/$id/songs", [
-            'id_song' => $request -> id_song,
+        $collectionResponse = Http::withHeaders([
+            'Authorization' => env('SERVICE_TOKEN'),
+        ]) -> get(env('COLLECTION_SERVICE_URL') . "/$id", [
             'user_id' => auth() -> id()
         ]);
 
-        return[
+        if(!$collectionResponse -> successful()){
+            return[
+                'status' => $collectionResponse -> status(),
+                'body' => $collectionResponse -> body()
+            ];
+        }
+
+        $collectionData = $collectionResponse -> json();
+        $groupId = $collectionData['collection']['id_group'] ?? null;
+
+        $data = [
+            'id_song' => $request -> id_song,
+            'user_id' => auth() -> id(),
+        ];
+
+        if($groupId !== null){
+            if(!$this -> isGroupMember($groupId)){
+                return response() -> json([
+                    'success' => false,
+                    'message' => 'No perteneces a este grupo',
+                ], 403);
+            }
+
+            $data['group_member_edit'] = true;
+        }
+
+        $response = Http::withHeaders([
+            'Authorization' => env('SERVICE_TOKEN'),
+        ]) -> post(env('COLLECTION_SERVICE_URL') . "/$id/songs", $data);
+
+        return [
             'status' => $response -> status(),
-            'body' => $response -> body()
+            'body' => $response -> body(),
         ];
     }
 
-    public function remove_song($id, $songId){
-        $response = Http::withHeaders([
-            'Authorization' => env('SERVICE_TOKEN')
-        ])->delete(env('COLLECTION_SERVICE_URL') . "/$id/songs/$songId", [
-            'user_id' => auth() -> id()
+    public function remove_song($id, $songId)
+    {
+        $collectionResponse = Http::withHeaders([
+            'Authorization' => env('SERVICE_TOKEN'),
+        ])->get(env('COLLECTION_SERVICE_URL') . "/$id", [
+            'user_id' => auth()->id(),
         ]);
 
-        return[
-            'status' => $response -> status(),
-            'body' => $response -> body()
+        if (!$collectionResponse->successful()) {
+            return [
+                'status' => $collectionResponse->status(),
+                'body' => $collectionResponse->body(),
+            ];
+        }
+
+        $collectionData = $collectionResponse->json();
+        $groupId = $collectionData['collection']['id_group'] ?? null;
+
+        $data = ['user_id' => auth()->id()];
+
+        if ($groupId !== null) {
+            if (!$this->isGroupMember($groupId)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No perteneces a este grupo',
+                ], 403);
+            }
+
+            $data['group_member_edit'] = true;
+        }
+
+        $response = Http::withHeaders([
+            'Authorization' => env('SERVICE_TOKEN'),
+        ])->delete(env('COLLECTION_SERVICE_URL') . "/$id/songs/$songId", $data);
+
+        return [
+            'status' => $response->status(),
+            'body' => $response->body(),
         ];
     }
 
