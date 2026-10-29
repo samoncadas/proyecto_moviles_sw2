@@ -50,19 +50,29 @@ class CollectionController extends Controller
         ];
     }
 
-    public function create_collection(Request $request){
+    public function create_collection(Request $request)
+    {
+        $groupId = $request->input('id_group');
+
+        if ($groupId !== null && !$this->isGroupMember($groupId)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No perteneces a este grupo',
+            ], 403);
+        }
+
         $response = Http::withHeaders([
-            'Authorization' => env('SERVICE_TOKEN')
-        ]) -> post(env('COLLECTION_SERVICE_URL'), [
-            'name' => $request -> name,
-            'id_group' => $request -> id_group,
-            'user_id' => auth() -> id(),
-            'client_id' => $request -> input('client_id')
+            'Authorization' => env('SERVICE_TOKEN'),
+        ])->post(env('COLLECTION_SERVICE_URL'), [
+            'name' => $request->input('name'),
+            'id_group' => $groupId,
+            'user_id' => auth()->id(),
+            'client_id' => $request->input('client_id'),
         ]);
 
-        return[
-            'status' => $response -> status(),
-            'body' => $response -> body()
+        return [
+            'status' => $response->status(),
+            'body' => $response->body(),
         ];
     }
 
@@ -124,18 +134,34 @@ class CollectionController extends Controller
         ];
     }
 
-    public function update_collection(Request $request, $id){
+    public function update_collection(Request $request, $id)
+    {
         $data = ['user_id' => auth()->id()];
-        if ($request->has('name')) $data['name'] = $request->name;
-        if ($request->exists('id_group')) $data['id_group'] = $request->id_group;
+
+        if ($request->has('name')) {
+            $data['name'] = $request->input('name');
+        }
+
+        if ($request->exists('id_group')) {
+            $groupId = $request->input('id_group');
+
+            if ($groupId !== null && !$this->isGroupMember($groupId)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No perteneces a este grupo',
+                ], 403);
+            }
+
+            $data['id_group'] = $groupId;
+        }
 
         $response = Http::withHeaders([
-            'Authorization' => env('SERVICE_TOKEN')
+            'Authorization' => env('SERVICE_TOKEN'),
         ])->put(env('COLLECTION_SERVICE_URL') . "/$id", $data);
 
-        return[
-            'status' => $response -> status(),
-            'body' => $response -> body()
+        return [
+            'status' => $response->status(),
+            'body' => $response->body(),
         ];
     }
 
