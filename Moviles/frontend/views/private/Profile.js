@@ -1,15 +1,122 @@
-import { View, Text, TouchableOpacity, Alert, StyleSheet } from 'react-native'
+import { useState } from 'react'
+import { View, Text, TouchableOpacity, Alert, StyleSheet, Linking, FlatList, Modal } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useAuth } from '../../store/authStore'
 import { useAccessibility } from '../../store/accessibilityStore'
-import { logout } from '../../services/auth'
+import { deleteAccount, logout, acceptTerms } from '../../services/auth'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { getBlockedUsers, unblockUser, getModerationReports, updateModerationReport, removeReportedContent } from '../../services/moderation'
 
 export default function Profile() {
-    const { user, singOut } = useAuth()
+    const { user, token, singIn, singOut } = useAuth()
     const { fontScale, canIncreaseFontSize, canDecreaseFontSize, increaseFontSize, decreaseFontSize, resetFontSize } = useAccessibility()
     const navigation = useNavigation()
+    const [blockedUsers, setBlockedUsers] = useState([])
+    const [blockedModalVisible, setBlockedModalVisible] = useState(false)
+    const [loadingBlockedUsers, setLoadingBlockedUsers] = useState(false)
+    const [moderationReports, setModerationReports] = useState([])
+    const [reportsModalVisible, setReportsModalVisible] = useState(false)
+
+    const openModerationReports = async () => {
+        try{
+            const reports = await getModerationReports()
+            setModerationReports(reports)
+            setReportsModalVisible(true)
+        } catch {
+            Alert.alert('Error', 'No se pudo cargar la cola de denuncias')
+        }
+    }
+
+    const handleUpdateReport = async (reportId, status) => {
+        try{
+            await updateModerationReport(reportId, status)
+            setModerationReports((current) =>
+                current.map((report) =>
+                    report.id === reportId ? { ...report, status } : report        
+                )
+            )
+        } catch {
+            Alert.alert('Error', 'No se pudo actualizar la denuncia.')
+        }
+    }
+
+    const handleRemoveReportedContent = (report) => {
+        const contentName =
+            report.target_type === 'song' 
+                ? 'la canción'
+                : report.target_type === 'collection'
+                    ? 'la colección'
+                    : 'el grupo y sus colecciones compartidas'
+
+        Alert.alert(
+            'Retirar contenido',
+            `Esto eliminará permanentemente ${contentName}. ¿Continuar?`,
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Retirar',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try{
+                            await removeReportedContent(report.id)
+                            setModerationReports((current) =>
+                                current.map((item) =>
+                                    item.id === report.id
+                                        ? { ...item, status: 'actioned' }
+                                        : item
+                                )
+                            )
+                            Alert.alert('Contenido retirado', 'La denuncia quedó atendida.')
+                        } catch (error) {
+                            Alert.alert(
+                                'Error',
+                                error.response?.data?.message ||
+                                    'No se pudo retirar el contenido.'
+                            )
+                        }
+                    }
+                }
+            ]
+        )
+    }
+
+    const openBlockedUsers = async () => {
+        setLoadingBlockedUsers(true)
+        try{
+            const users = await getBlockedUsers()
+            setBlockedUsers(users)
+            setBlockedModalVisible(true)
+        } catch {
+            Alert.alert('Error', 'No se pudo cargar la lista de bloqueados')
+        } finally {
+            setLoadingBlockedUsers(false)
+        }
+    }
+
+    const handleUnblockUser = (blockedUser) => {
+        Alert.alert(
+            'Desbloquear usuario',
+            `¿Quieres desbloquear a ${blockedUser.name}?`,
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Desbloquear',
+                    onPress: async () => {
+                        try{
+                            await unblockUser(blockedUser.id)
+                            setBlockedUsers((current) => 
+                            current.filter(
+                                (item) => String(item.id) !== String(blockedUser.id)
+                            ))
+                        } catch {
+                            Alert.alert('Error', 'No se pudo desbloquear al usuario')
+                        }
+                    }
+                }
+            ]
+        )
+    }
 
     const handleLogout = () => {
         Alert.alert('Cerrar sesión', '¿Estás seguro?', [
@@ -23,6 +130,66 @@ export default function Profile() {
                 },
             },
         ])
+    }
+
+    const handleAcceptTerms = () => {
+        Alert.alert(
+            'Términos de uso',
+            'Debes aceptar los términos de uso para modificar canciones, colecciones y grupos.',
+            [
+                {
+                    text: 'Leer términos',
+                    onPress: () => Linking.openURL('https://api.chikirock.baby/terms'),
+                },
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Aceptar',
+                    onPress: async () => {
+                        try{
+                            const result = await acceptTerms()
+                            singIn(
+                                { ...user, terms_accepted_at: result.terms_accepted_at },
+                                token
+                            )
+                            Alert.alert('Listo', 'Aceptaste los términos de uso.')
+                        } catch {
+                            Alert.alert('Error', 'No se pudieron guardar los términos.')
+                        }
+                    },
+                },
+            ]
+        )
+    }
+
+    const handleDeleteAccount = () => {
+        Alert.alert(
+            'Eliminar cuenta',
+            'Esta acción es permanente. Si existe otro usuario, tus canciones y colecciones personales se transferirán. Los grupos con otros integrantes pasarán a un administrador o al miembro más antiguo; los grupos sin otros integrantes y sus colecciones se eliminarán. Si no existe otro usuario, se eliminarán tus canciones, colecciones personales y grupos. También se eliminarán los cambios que aún no se hayan sincronizado.',
+            [
+                { text: 'Cancelar', style: 'cancel'},
+                {
+                    text: 'Eliminar cuenta',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try{
+                            const result = await deleteAccount(user?.id)
+                            singOut()
+                            navigation.reset({
+                                index: 0,
+                                routes: [{ name: 'Login' }],
+                            })
+                            Alert.alert('Cuenta eliminada', result.message)
+                        } catch(error){
+                            Alert.alert(
+                                'No se pudo eliminar',
+                                error.response?.data?.message ||
+                                    'Inténtalo de nuevo cuando tengas conexión.'
+                            )
+                        }
+                    }
+                }
+            ]
+        )
     }
 
     const initial = user?.name?.charAt(0)?.toUpperCase() || '?'
@@ -83,13 +250,197 @@ export default function Profile() {
             </View>
 
             <View style={styles.actionsCard}>
-                <TouchableOpacity style={styles.actionRow} onPress={handleLogout} activeOpacity={0.7}>
-                    <View style={styles.actionIconRed}>
-                        <Ionicons name="log-out-outline" size={20} color={colors.error} />
+                {!user?.terms_accepted_at && (
+                    <TouchableOpacity
+                        style={styles.actionRow}
+                        onPress={handleAcceptTerms}
+                        activeOpacity={0.7}
+                    >
+                        <View style={[styles.actionIconRed, { backgroundColor: colors.primaryLight }]}>
+                            <Ionicons
+                                name="document-text-outline"
+                                size={20}
+                                color={colors.primary}
+                            />
+                        </View>
+                        <Text style={[styles.actionTextRed, { color: colors.primary }]}>
+                            Aceptar términos de uso
+                        </Text>
+                        <Ionicons name="chevron-forward" size={16} color={colors.textMuted}/>
+                    </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                    style={styles.actionRow}
+                    onPress={openBlockedUsers}
+                    activeOpacity={0.7}
+                >
+                    <View style={[styles.actionIconRed, { backgroundColor: colors.primaryLight }]}>
+                        <Ionicons name="ban-outline" size={20} color={colors.primary} />
                     </View>
-                    <Text style={styles.actionTextRed}>Cerrar sesión</Text>
+
+                    <Text style={[styles.actionTextRed, { color: colors.primary }]}>
+                        Usuarios bloqueados
+                    </Text>
                     <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                 </TouchableOpacity>
+
+                {user?.role === 'admin' && (
+                    <TouchableOpacity
+                        style={styles.actionRow}
+                        onPress={openModerationReports}
+                        activeOpacity={0.7}
+                    >
+                        <View style={[styles.actionIconRed, { backgroundColor: colors.primaryLight }]}>
+                            <Ionicons name="shield-checkmark-outline" size={20} color={colors.primary}/>
+                        </View>
+                        <Text style={[styles.actionTextRed, { color: colors.primary }]}>
+                            Revisar denuncias
+                        </Text>
+                        <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                    </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                    style={styles.actionRow}
+                    onPress={handleLogout}
+                    activeOpacity={0.7}
+                >
+                    <View style={styles.actionIconRed}>
+                        <Ionicons name="log-out-outline" size={20} color={colors.error}/>
+                    </View>
+                    <Text style={styles.actionTextRed}>Cerrar sesión</Text>
+                    <Ionicons name="chevron-forward" size={16} color={colors.textMuted}/>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.actionRow}
+                    onPress={handleDeleteAccount}
+                    activeOpacity={0.7}
+                >
+                    <View style={styles.actionIconRed}>
+                        <Ionicons name="trash-outline" size={20} color={colors.error}/>
+                    </View>
+                    <Text style={styles.actionTextRed}>Eliminar cuenta</Text>
+                    <Ionicons name="chevron-forward" size={16} color={colors.textMuted}/>
+                </TouchableOpacity>
+
+                <Modal
+                    visible={blockedModalVisible}
+                    transparent
+                    animationType="fade"
+                    onRequestClose={() => setBlockedModalVisible(false)}
+                >
+                    <View style={styles.modalOverlay}>
+                        <View style={styles.blockedModal}>
+                            <View style={styles.blockedModalHeader}>
+                                <Text style={styles.blockedModalTitle}>Usuarios bloqueados</Text>
+                                <TouchableOpacity onPress={() => setBlockedModalVisible(false)}>
+                                    <Ionicons name="close" size={24} color={colors.text} />
+                                </TouchableOpacity>
+                            </View>
+
+                            {loadingBlockedUsers ? (
+                                <Text style={styles.blockedEmpty}>Cargando...</Text>
+                            ): (
+                                <FlatList
+                                    data={blockedUsers}
+                                    keyExtractor={(item) => String(item.id)}
+                                    renderItem={({ item }) => (
+                                        <View style={styles.blockedRow}>
+                                            <Text style={styles.blockedName}>{item.name}</Text>
+                                            <TouchableOpacity
+                                                onPress={() => handleUnblockUser(item)}
+                                                style={styles.unblockButton}
+                                            >
+                                                <Text style={styles.unblockText}>Desbloquear</Text>
+                                            </TouchableOpacity>
+                                        </View>
+                                    )}
+
+                                    ListEmptyComponent={
+                                        <Text style={styles.blockedEmpty}>
+                                            No tienes usuarios bloqueados
+                                        </Text>
+                                    }
+                                />
+                            )}
+                        </View>
+                    </View>
+                </Modal>
+
+                <Modal
+                    visible={reportsModalVisible}
+                    transparent
+                    animationType="fade"
+                    onRequestClose={() => setReportsModalVisible(false)}
+                >
+                    <View style={styles.modalOverlay}>
+                        <View style={styles.blockedModal}>
+                            <View style={styles.blockedModalHeader}>
+                                <Text style={styles.blockedModalTitle}>Denuncias</Text>
+                                <TouchableOpacity onPress={() => setReportsModalVisible(false)}>
+                                    <Ionicons name="close" size={24} color={colors.text}/>
+                                </TouchableOpacity>
+                            </View>
+
+                            <FlatList
+                                data={moderationReports}
+                                keyExtractor={(item) => String(item.id)}
+                                renderItem={({item}) => (
+                                    <View style={styles.reportCard}>
+                                        <Text style={styles.reportTitle}>
+                                            {item.target_type} . {item.target_id}
+                                        </Text>
+                                        <Text style={styles.reportText}>Motivo: {item.reason}</Text>
+                                        <Text style={styles.reportText}>Estado: {item.status}</Text>
+                                        {item.details ? (
+                                            <Text style={styles.reportText}>{item.details}</Text>
+                                        ) : null}
+                                        
+                                        {(item.status === 'pending' || item.status === 'reviewed') && (
+                                            <View style={styles.reportActions}>
+                                                {(
+                                                    item.target_type === 'song' ||
+                                                    item.target_type === 'collection' ||
+                                                    item.target_type === 'group'
+                                                ) && (
+                                                    <TouchableOpacity
+                                                        style={styles.unblockButton}
+                                                        onPress={() => handleRemoveReportedContent(item)}
+                                                    >
+                                                        <Text style={styles.unblockText}>Retirar contenido</Text>
+                                                    </TouchableOpacity>
+                                                )}
+
+                                                {item.status === 'pending' && (
+                                                    <>
+                                                        <TouchableOpacity
+                                                            style={styles.unblockButton}
+                                                            onPress={() => handleUpdateReport(item.id, 'reviewed')}
+                                                        >
+                                                            <Text style={styles.unblockText}>Marcar revisada</Text>
+                                                        </TouchableOpacity>
+                                                        <TouchableOpacity
+                                                            style={styles.unblockButton}
+                                                            onPress={() => handleUpdateReport(item.id, 'dismissed')}
+                                                        >
+                                                            <Text style={styles.unblockText}>Descartar</Text>
+                                                        </TouchableOpacity>
+                                                    </>
+                                                )}
+                                            </View>
+                                        )}
+                                    </View>
+                                )}
+                                ListEmptyComponent={
+                                    <Text style={styles.blockedEmpty}>No hay denuncias</Text>
+                                }
+                            />
+                        </View>
+                    </View>
+                </Modal>
+
             </View>
         </View>
     )
@@ -144,4 +495,71 @@ const styles = StyleSheet.create({
         backgroundColor: '#FEE2E2', alignItems: 'center', justifyContent: 'center',
     },
     actionTextRed: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.error },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.45)',
+        justifyContent: 'center',
+        padding: spacing.md,
+    },
+    blockedModal: {
+        backgroundColor: colors.white,
+        borderRadius: radius.lg,
+        padding: spacing.md,
+        maxHeight: '70%',
+    },
+    blockedModalHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: spacing.md,
+    },
+    blockedModalTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: colors.text,
+    },
+    blockedRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: spacing.sm,
+        borderTopWidth: 1,
+        borderColor: colors.border,
+    },
+    blockedName: {
+        flex: 1,
+        fontSize: 15,
+        color: colors.text,
+    },
+    unblockButton: {
+        padding: spacing.sm,
+    },
+    unblockText: {
+        color: colors.primary,
+        fontWeight: '600',
+    },
+    blockedEmpty: {
+        color: colors.textSecondary,
+        textAlign: 'center',
+        padding: spacing.lg,
+    },
+    reportCard: {
+        paddingVertical: spacing.sm,
+        borderTopWidth: 1,
+        borderColor: colors.border,
+        gap: spacing.xs,
+    },
+    reportTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: colors.text,
+    },
+    reportText: {
+        fontSize: 13,
+        color: colors.textSecondary,
+    },
+    reportActions: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+    },
 })

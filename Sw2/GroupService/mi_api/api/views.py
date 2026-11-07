@@ -2,6 +2,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
 from .models import Group, GroupMember, Permission
+from django.db import transaction
 import requests
 import os
 from .decorators import require_token
@@ -222,3 +223,141 @@ def remove_member(request, group_id, user_id):
     
     member.delete()
     return Response({'success': True, 'message': 'Miembro eliminado correctamente'})
+
+@api_view(['POST'])
+@require_token
+def prepare_user_deletion(request, user_id):
+    owned_groups = list(Group.objects.filter(id_user=user_id).order_by('id'))
+    delete_orphaned_groups = (
+        request.data.get('delete_orphaned_groups') is True
+    )
+    delete_all_owned_groups = (
+        request.data.get('delete_all_owned_groups') is True
+    )
+
+    if delete_all_owned_groups:
+        deleted_group_ids = [group.id for group in owned_groups]
+
+        if request.data.get('dry_run') is True:
+            return Response({
+                'success': True,
+                'transferred_groups': 0,
+                'deleted_group_ids': deleted_group_ids,
+                'dry_run': True
+            })
+        try:
+            with transaction.atomic():
+                Group.objects.filter(id_user=user_id).delete()
+                GroupMember.objects.filter(id_user=user_id).delete()
+
+            return Response({
+                'success': True,
+                'transferred_groups': 0,
+                'deleted_group_ids': deleted_group_ids,
+            })
+        except Exception:
+            return Response(
+                {
+                    'success': False,
+                    'message': 'No se pudieron borrar los grupos de la cuenta.',
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+
+    transfers = []
+    groups_to_delete = []
+
+    for group in owned_groups:
+        successor = (
+            GroupMember.objects
+            .filter(group=group, permission__name='admin')
+            .exclude(id_user=user_id)
+            .order_by('id')
+            .first()
+        )
+        needs_promotion = False
+
+        if not successor:
+            successor = (
+                GroupMember.objects
+                .filter(group=group)
+                .exclude(id_user=user_id)
+                .order_by('id')
+                .first()
+            )
+            needs_promotion = True
+
+        if not successor:
+            if delete_orphaned_groups:
+                groups_to_delete.append(group)
+                continue
+
+            return Response(
+                {
+                    'success': False,
+                    'message': (
+                        f'El grupo "{group.name}" no tiene otros miembros '
+                        'a quienes transferirlo.'
+                    ),
+                },
+                status=status.HTTP_409_CONFLICT
+            )
+
+        transfers.append((group, successor, needs_promotion))
+
+    if request.data.get('dry_run') is True:
+        return Response({
+            'success': True,
+            'transferred_groups': 0,
+            'deleted_group_ids': [group.id for group in groups_to_delete],
+            'dry_run': True
+        })
+
+    try:
+        admin_permission = None
+        if any(needs_promotion for _, _, needs_promotion in transfers):
+            admin_permission = Permission.objects.get(name='admin')
+
+        deleted_group_ids = [group.id for group in groups_to_delete]
+
+        with transaction.atomic():
+            for group in groups_to_delete:
+                group.delete()
+
+            for group, successor, needs_promotion in transfers:
+                if needs_promotion:
+                    successor.permission = admin_permission
+                    successor.save(update_fields=['permission'])
+
+                group.id_user = successor.id_user
+                group.save(update_fields=['id_user'])
+
+            GroupMember.objects.filter(id_user=user_id).delete()
+
+        return Response({
+            'success': True,
+            'transferred_groups': len(transfers),
+            'deleted_group_ids': deleted_group_ids,
+        })
+    except Exception:
+        return Response(
+            {
+                'success': False,
+                'message': 'No se pudieron preparar los grupos de la cuenta.',
+            },
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        )
+
+
+@api_view(['DELETE'])
+@require_token
+def remove_group_for_moderation(request, group_id):
+    group = Group.objects.filter(id=group_id).first()
+
+    if group:
+        group.delete()
+
+    return Response({
+        'success': True,
+        'message': 'Grupo retirado por moderación.',
+    }, status=status.HTTP_200_OK)

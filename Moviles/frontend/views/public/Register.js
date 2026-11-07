@@ -2,7 +2,7 @@ import { useState } from 'react'
 import {
     View, Text, TextInput, TouchableOpacity, Alert,
     KeyboardAvoidingView, Platform, ActivityIndicator,
-    StyleSheet, ScrollView,
+    StyleSheet, ScrollView, Linking,
 } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
@@ -18,6 +18,7 @@ export default function Register() {
     const [loading, setLoading] = useState(false)
     const { singIn } = useAuth()
     const navigation = useNavigation()
+    const [acceptedTerms, setAcceptedTerms] = useState(false)
 
     const handleRegister = async () => {
         if (!name || !email || !password) {
@@ -28,12 +29,18 @@ export default function Register() {
             Alert.alert('Error', 'La contraseña debe tener al menos 8 caracteres')
             return
         }
+
+        if(!acceptedTerms){
+            Alert.alert('Error', 'Debes aceptar los términos de uso para crear una cuenta')
+            return
+        }
         setLoading(true)
         try {
             const data = await register(
                 name.trim(),
                 email.trim().toLowerCase(),
-                password
+                password,
+                acceptedTerms
             )
 
             if(!data?.token || !data?.user){
@@ -116,6 +123,37 @@ export default function Register() {
                         </View>
                     </View>
 
+                    <TouchableOpacity
+                        style={styles.termsRow}
+                        onPress={() => setAcceptedTerms((current) => !current)}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{checked:acceptedTerms}}
+                        accessibilityLabel="Aceptar los términos de uso"
+                    >
+                        <Ionicons
+                            name={acceptedTerms ? 'checkmark-circle' : 'ellipse-outline'}
+                            size={22}
+                            color={acceptedTerms ? colors.primary : colors.textMuted}
+                        />
+                        <Text style={styles.termsText}>
+                            Acepto los{' '}
+                            <Text
+                                style={styles.termsLink}
+                                onPress={() => Linking.openURL('https://api.chikirock.baby/terms')}
+                            >
+                                términos de uso
+                            </Text>
+
+                            {' y la '}
+                            <Text
+                                style={styles.termsLink}
+                                onPress={() => Linking.openURL('https://api.chikirock.baby/privacy')}
+                            >
+                                política de privacidad
+                            </Text>
+                        </Text>
+                    </TouchableOpacity>
+
                     <TouchableOpacity style={styles.btnPrimary} onPress={handleRegister} disabled={loading} activeOpacity={0.85}>
                         {loading
                             ? <ActivityIndicator color={colors.white} />
@@ -153,4 +191,20 @@ const styles = StyleSheet.create({
         alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm, ...shadow.primary,
     },
     btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    termsRow:{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+        marginTop: spacing.xs,
+    },
+    termsText: {
+        flex: 1,
+        color: colors.textSecondary,
+        fontSize: 13,
+    },
+    termsLink: {
+        color: colors.primary,
+        fontWeight: '600',
+        textDecorationLine: 'underline',
+    }
 })

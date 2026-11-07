@@ -3,27 +3,85 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 class SongController extends Controller
 {
-    public function get_songs(Request $request){
+    public function get_songs(Request $request)
+    {
         $params = [];
-        if ($request->has('search')) $params['search'] = $request->search;
+        if ($request -> has('search')){
+            $params['search'] = $request -> search;
+        }
 
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
-        ])->get(env('SONG_SERVICE_URL') . '/songs', $params);
-        return [
-            'status' => $response->status(),
-            'body' => $response->body(),
-        ];
+        ]) -> get(env('SONG_SERVICE_URL') . '/songs', $params);
+
+        if(!$response -> successful()){
+            return [
+                'status' => $response -> status(),
+                'body' => $response -> body(),
+            ];
+        }
+
+        $songs = json_decode($response -> body(), true);
+        if(!is_array($songs)){
+            return [
+                'status' => $response -> status(),
+                'body' => $response -> body()
+            ];
+        }
+
+        $blockedUserIds = DB::table('user_blocks')
+            -> where('blocker_id', auth() -> id())
+            -> pluck('blocked_user_id')
+            -> map(fn ($id) => (int) $id)
+            -> all();
+
+            $visibleSongs = array_values(array_filter(
+                $songs,
+                fn ($song) => !in_array(
+                    (int) ($song['id_user'] ?? 0),
+                    $blockedUserIds,
+                    true
+                )
+            ));
+
+            return [
+                'status' => $response -> status(),
+                'body' => json_encode($visibleSongs)
+            ];
     }
 
     public function get_song($id){
         $response = Http::withHeaders([
             'Authorization' => env('SERVICE_TOKEN'),
         ])->get(env('SONG_SERVICE_URL') . "/songs/$id");
+
+        if(!$response -> successful()){
+            return[
+                'status' => $response -> status(),
+                'body' => $response -> body(),
+            ];
+        }
+
+        $song = json_decode($response -> body(), true);
+        $isBlocked = is_array($song) && DB::table('user_blocks')
+            -> where('blocker_id', auth() -> id())
+            -> where('blocked_user_id', $song['id_user'] ?? 0)
+            -> exists();
+        
+        if($isBlocked){
+            return [
+                'status' => 404,
+                'body' => json_encode([
+                    'success' => false,
+                    'message' => 'Esta cancion no está disponible.',
+                ]),
+            ];
+        }
 
         return [
             'status' => $response->status(),

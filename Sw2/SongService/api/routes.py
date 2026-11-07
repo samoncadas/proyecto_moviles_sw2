@@ -54,6 +54,25 @@ def get_song(id):
         'authors': [{'id': a.id, 'name': a.name} for a in song.authors],
     })
 
+@songs_bp.route('/internal/moderation/<int:id>', methods=['DELETE'])
+@require_token
+def remove_reported_song(id):
+    song = Song.query.get_or_404(id)
+
+    try:
+        db.session.delete(song)
+        db.session.commit()
+        return jsonify({
+            'success': True,
+            'message': 'Canción retirada por moderación.',
+        })
+    except Exception:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'message': 'No se pudo retirar la canción.',
+        }), 500
+
 @songs_bp.route('/', methods = ['POST'])
 @require_token
 def create_song():
@@ -135,6 +154,68 @@ def create_song():
         }
     }), 201
 
+@songs_bp.route('/users/<int:from_user_id>/transfer', methods=['POST'])
+@require_token
+def transfer_user_songs(from_user_id):
+    data = request.get_json(silent=True) or {}
+
+    try:
+        to_user_id = int(data.get('to_user_id'))
+
+    except (TypeError, ValueError):
+        return jsonify({
+            'success': False,
+            'message': 'El usuario destinatario no es válido',
+        }), 422
+
+    if to_user_id <=0 or to_user_id == from_user_id:
+        return jsonify({
+            'success': False,
+            'message': 'Los usuarios de origen y destino no son válidos'
+        }), 422
+
+    try:
+        transferred = Song.query.filter_by(id_user=from_user_id).update(
+            {Song.id_user: to_user_id},
+            synchronize_session=False
+        )
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'transferred': transferred,
+        })
+
+    except Exception:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'message': 'Error al transferir las canciones'
+        }), 500
+
+@songs_bp.route('/users/<int:user_id>/delete', methods=['DELETE'])
+@require_token
+def delete_user_songs(user_id):
+    try:
+        songs = Song.query.filter_by(id_user=user_id).all()
+        deleted_count = len(songs)
+
+        for song in songs:
+            song.authors.clear()
+            db.session.delete(song)
+
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'deleted': deleted_count,
+        })
+    except Exception:
+        db.session.rollback()
+        return jsonify({
+            'success': False,
+            'message': 'No se pudieron borrar las canciones de la cuenta.',
+        }), 500
 
 @songs_bp.route('/<int:id>', methods = ['PUT'])
 @require_token

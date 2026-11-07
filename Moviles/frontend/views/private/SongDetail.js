@@ -20,7 +20,7 @@ import {
 } from '../../services/offlineCache'
 import { enqueueOfflineSongDelete } from '../../services/offlineSongs'
 import {enqueueCollectionSongAddition} from '../../services/offlineCollections'
-
+import { submitReport } from '../../services/moderation'
 
 export default function SongDetail() {
     const route = useRoute()
@@ -135,6 +135,37 @@ export default function SongDetail() {
         ])
     }
 
+    const sendSongReport = async (reason) => {
+        try{
+            await submitReport({
+                targetType: 'song',
+                targetId: id,
+                reason,
+            })
+            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+        } catch {
+            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+        }
+    }
+
+    const handleReportSong = () => {
+        Alert.alert(
+            'Denunciar canción',
+            'Selecciona el motivo de la denuncia',
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Derechos de autor',
+                    onPress: () => sendSongReport('copyright'),
+                },
+                {
+                    text: 'Otro motivo',
+                    onPress: () => sendSongReport('other')
+                }
+            ]
+        )
+    }
+
     const openCollections = async () => {
         try {
             const res = await getCollections()
@@ -213,6 +244,20 @@ export default function SongDetail() {
                     <TouchableOpacity style={styles.iconBtn} onPress={openCollections}>
                         <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
                     </TouchableOpacity>
+                    {!isOwner && (
+                        <TouchableOpacity
+                            style={styles.iconBtn}
+                            onPress={handleReportSong}
+                            accessibilityRole="button"
+                            accessibilityLabel="Denunciar canción"
+                        >
+                            <Ionicons
+                                name="flag-outline"
+                                size={22}
+                                color={colors.error}
+                            />
+                        </TouchableOpacity>
+                    )}
                     {isOwner && <>
                         <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('EditSong', { id })}>
                             <Ionicons name="pencil-outline" size={22} color={colors.primary} />

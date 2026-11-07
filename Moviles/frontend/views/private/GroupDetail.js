@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, TextInput, StyleSheet } from 'react-native'
+import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, TextInput, StyleSheet, Touchable } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getGroup, deleteGroup, addMember, removeMember, updateMember } from '../../services/groups'
@@ -9,6 +9,7 @@ import CollectionCard from '../../components/CollectionCard'
 import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {saveOfflineData, getOfflineData, getOfflineList} from '../../services/offlineCache'
 import NetInfo from '@react-native-community/netinfo'
+import { submitReport, blockUser } from '../../services/moderation'
 
 const PERMISSIONS = ['admin', 'editor', 'reader']
 const PERM_LABELS = { admin: 'Admin', editor: 'Editor', reader: 'Lector' }
@@ -164,6 +165,68 @@ export default function GroupDetail() {
         ])
     }
 
+    const handleReportMember = (member) => {
+        Alert.alert(
+            'Denunciar usuario',
+            `¿Por qué quieres denunciar a ${member.name || 'este usuario'}?`,
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Acoso',
+                    onPress: async () => {
+                        try{
+                            await submitReport({
+                                targetType: 'user',
+                                targetId: member.id_user,
+                                reason: 'harassment',
+                            })
+                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                        } catch {
+                            Alert.alert('Error', 'No se pudo enviar la denuncia')
+                        }
+                    },
+                },
+                {
+                    text: 'Otro motivo',
+                    onPress: async () => {
+                        try{
+                            await submitReport({
+                                targetType: 'user',
+                                targetId: member.id_user,
+                                reason: 'other',
+                            })
+                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                        } catch {
+                            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+                        }
+                    },
+                },
+            ]
+        )
+    }
+
+    const handleBlockMember = (member) => {
+        Alert.alert(
+            'Bloquear usuario',
+            `¿Quieres bloquear a ${member.name || 'este usuario'}?`,
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Bloquear',
+                    style: 'destructive',
+                    onPress: async () => {
+                        try{
+                            await blockUser(member.id_user)
+                            Alert.alert('Usuario bloqueado', 'Puedes desbloquearlo desde la lista de bloqueados.')
+                        } catch {
+                            Alert.alert('Error', 'No se pudo bloquear al usuario')
+                        }
+                    }
+                }
+            ]
+        )
+    }
+
     const handleDeleteCollection = (colId, isOwner) => {
         Alert.alert('Eliminar colección', '¿Eliminar esta colección del grupo?', [
             { text: 'Cancelar', style: 'cancel' },
@@ -194,6 +257,46 @@ export default function GroupDetail() {
         ])
     }
 
+    const handleReportGroup = () => {
+        Alert.alert(
+            'Denunciar grupo',
+            'Selecciona el motivo de la denuncia.',
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Acoso o abuso',
+                    onPress: async () => {
+                        try {
+                            await submitReport({
+                                targetType: 'group',
+                                targetId: id,
+                                reason: 'harassment',
+                            })
+                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                        } catch {
+                            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+                        }
+                    },
+                },
+                {
+                    text: 'Otro motivo',
+                    onPress: async () => {
+                        try {
+                            await submitReport({
+                                targetType: 'group',
+                                targetId: id,
+                                reason: 'other',
+                            })
+                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                        } catch {
+                            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+                        }
+                    },
+                },
+            ]
+        )
+    }
+
     if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
 
     const isAdmin = myPermission === 'admin'
@@ -207,6 +310,16 @@ export default function GroupDetail() {
                     <Ionicons name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={styles.title} numberOfLines={1}>{group?.name}</Text>
+                {String(group?.id_user) !== String(user?.id) && (
+                    <TouchableOpacity
+                        style={styles.iconBtn}
+                        onPress={handleReportGroup}
+                        accessibilityRole="button"
+                        accessibilityLabel="Denunciar grupo"
+                    >
+                        <Ionicons name="flag-outline" size={22} color={colors.error} />
+                    </TouchableOpacity>
+                )}
                 {isAdmin && (
                     <TouchableOpacity 
                         style={[styles.iconBtn, !isOnline && styles.disabledAction]}
@@ -319,14 +432,43 @@ export default function GroupDetail() {
                                     <View style={[styles.permBadge, { backgroundColor: ps.bg }]}>
                                         <Text style={[styles.permText, { color: ps.text }]}>{PERM_LABELS[item.permission]}</Text>
                                     </View>
-                                    {isAdmin && item.id_user !== user?.id && (
+                                    {String(item.id_user) !== String(user?.id) && (
                                         <View style={styles.memberActions}>
-                                            <TouchableOpacity onPress={() => openEditPerm(item)} style={[styles.iconBtn, !isOnline && styles.disabledAction]} disabled={!isOnline}>
-                                                <Ionicons name="shield-outline" size={22} color={colors.primary} />
+                                            <TouchableOpacity
+                                                onPress={() => handleReportMember(item)}
+                                                style={styles.iconBtn}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`Denunciar a ${item.name || 'usuario'}`}
+                                            >
+                                                <Ionicons name="flag-outline" size={20} color={colors.error} />
                                             </TouchableOpacity>
-                                            <TouchableOpacity onPress={() => handleRemoveMember(item.id_user)} style={[styles.iconBtn, !isOnline && styles.disabledAction]} disabled={!isOnline}>
-                                                <Ionicons name="remove-circle" size={22} color={colors.error} />
+
+                                            <TouchableOpacity
+                                                onPress={() => handleBlockMember(item)}
+                                                style={styles.iconBtn}
+                                                accessibilityRole="button"
+                                                accessibilityLabel={`Bloquear a ${item.name || 'usuario'}`}
+                                            >
+                                                <Ionicons name="ban-outline" size={20} color={colors.error} />
                                             </TouchableOpacity>
+
+                                            {isAdmin && (
+                                                <>
+                                                    <TouchableOpacity
+                                                        onPress={() => openEditPerm(item)}
+                                                        style={[styles.iconBtn, !isOnline && styles.disabledAction]}
+                                                        disabled={!isOnline}
+                                                    >
+                                                        <Ionicons name ="shield-outline" size={22} color={colors.primary} />
+                                                    </TouchableOpacity>
+                                                    <TouchableOpacity
+                                                        onPress={() => handleRemoveMember(item.id_user)}
+                                                        style={[styles.iconBtn, !isOnline && styles.disabledAction]}
+                                                    >
+                                                        <Ionicons name="remove-circle" size={22} color={colors.error} />
+                                                    </TouchableOpacity>
+                                                </>
+                                            )}
                                         </View>
                                     )}
                                 </View>

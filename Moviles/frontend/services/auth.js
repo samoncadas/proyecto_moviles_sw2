@@ -1,11 +1,12 @@
 import api from './api'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
-export const register = async (name, email, password) => {
+export const register = async (name, email, password, acceptedTerms) => {
     const response = await api.post('/api/register', {
         name, 
         email, 
-        password 
+        password,
+        accepted_terms: acceptedTerms
     })
     
     const data =response.data
@@ -26,6 +27,22 @@ export const login = async (email, password) => {
     return response.data
 }
 
+export const acceptTerms = async () => {
+    const response = await api.post('/api/acceptTerms')
+    const storedUser = await AsyncStorage.getItem('user')
+
+    if(storedUser){
+        const user = {
+            ...JSON.parse(storedUser),
+            terms_accepted_at: response.data.terms_accepted_at,
+        }
+
+        await AsyncStorage.setItem('user', JSON.stringify(user))
+    }
+
+    return response.data
+}
+
 export const logout = async () => {
     try {
         await api.post('/api/logout')
@@ -33,6 +50,36 @@ export const logout = async () => {
         await AsyncStorage.removeItem('token')
         await AsyncStorage.removeItem('user')
     }
+}
+
+export const deleteAccount = async (userId) =>{
+    const response = await api.delete('/api/account')
+
+    try{
+        const keys = await AsyncStorage.getAllKeys()
+
+        const keysToRemove = keys.filter((key) => {
+            if(key === 'token' || key === 'user') return true
+
+            if(!userId) return false
+
+            return(
+                key.startsWith(`@chordLyrics:offline:${userId}:`) ||
+                key === `@chordLyrics:pending-author-creates:${userId}` ||
+                key === `@chordLyrics:pending-collection-removals:${userId}` ||
+                key === `@chordLyrics:pending-song-creates:${userId}`
+            )
+        })
+
+        await AsyncStorage.multiRemove(keysToRemove)
+    } catch{
+        await Promise.allSettled([
+            AsyncStorage.removeItem('token'),
+            AsyncStorage.removeItem('user')
+        ])
+    }
+
+    return response.data
 }
 
 export const forgotPassword = async (email) => {

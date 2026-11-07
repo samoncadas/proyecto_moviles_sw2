@@ -37,6 +37,69 @@ router.get('/group/:groupId', authenticate, async(req, res) => {
     }
 })
 
+router.post('/internal/transfer-personal/:fromUserId', authenticate, async (req, res) => {
+    const fromUserId = Number(req.params.fromUserId)
+    const toUserId = Number(req.body.to_user_id)
+
+    if (
+        !Number.isSafeInteger(fromUserId) ||
+        !Number.isSafeInteger(toUserId) ||
+        fromUserId <= 0 ||
+        toUserId <= 0 ||
+        fromUserId === toUserId
+    ) {
+        return res.status(422).json({
+            success: false,
+            message: 'Los usuarios de origen y destino no son válidos',
+        })
+    }
+
+    try {
+        const result = await Collection.updateMany(
+            { id_user: fromUserId, id_group: null },
+            { $set: { id_user: toUserId, client_id: null } }
+        )
+
+        return res.json({
+            success: true,
+            transferred: result.modifiedCount,
+        })
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: 'Error al transferir las colecciones personales',
+        })
+    }
+})
+
+router.post('/internal/anonymize-group-creators/:userId', authenticate, async (req, res) => {
+    const userId = Number(req.params.userId)
+
+    if (!Number.isSafeInteger(userId) || userId <= 0) {
+        return res.status(422).json({
+            success: false,
+            message: 'El usuario no es válido',
+        })
+    }
+
+    try {
+        const result = await Collection.updateMany(
+            { id_user: userId, id_group: { $ne: null } },
+            { $set: { id_user: null } }
+        )
+
+        return res.json({
+            success: true,
+            anonymized: result.modifiedCount,
+        })
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: 'No se pudieron actualizar las colecciones de grupo',
+        })
+    }
+})
+
 router.get('/:id', authenticate, async(req,res) =>{
     try{
         const collection = await Collection.findById(req.params.id)
@@ -122,6 +185,110 @@ router.put('/:id', authenticate, async (req, res) => {
         return res.json({success: true, message: 'Coleccion actualizada correctamente'})
     } catch(error){
         return res.status(500).json({success: false, message: 'Error al actualizar la coleccion', error: error.message})
+    }
+})
+
+router.delete('/internal/moderation/:id', authenticate, async (req, res) => {
+    try{
+        const collection = await Collection.findById(req.params.id)
+
+        if(!collection) {
+            return res.status(404).json({
+                success: false,
+                message: 'Colección no encontrada.',
+            })
+        }
+
+        await collection.deleteOne()
+
+        return res.json({
+            success: true,
+            message: 'Colección retirada por moderación.'
+        })
+    } catch (error){
+        return res.status(500).json({
+            success: false,
+            message: 'No se pudo retirar la colección.'
+        })
+    }
+})
+
+router.delete('/internal/moderation/group/:groupId', authenticate, async (req, res) => {
+    const groupId = Number(req.params.groupId)
+
+    if (!Number.isSafeInteger(groupId) || groupId <= 0) {
+        return res.status(422).json({
+            success: false,
+            message: 'El grupo no es válido.',
+        })
+    }
+
+    try {
+        const result = await Collection.deleteMany({ id_group: groupId })
+
+        return res.json({
+            success: true,
+            deleted: result.deletedCount,
+        })
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: 'No se pudieron retirar las colecciones del grupo.',
+        })
+    }
+})
+
+router.delete('/internal/delete-user-content/:userId', authenticate, async (req, res) => {
+    const userId = Number(req.params.userId)
+    const rawGroupIds = req.body.group_ids || []
+    const deletePersonal = req.body.delete_personal === true
+
+    if (
+        !Number.isSafeInteger(userId) ||
+        userId <= 0 ||
+        !Array.isArray(rawGroupIds)
+    ) {
+        return res.status(422).json({
+            success: false,
+            message: 'Los datos de eliminación no son válidos.',
+        })
+    }
+
+    const groupIds = rawGroupIds.map(Number)
+
+    if (groupIds.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+        return res.status(422).json({
+            success: false,
+            message: 'Hay identificadores de grupo no válidos.',
+        })
+    }
+
+    const filters = []
+
+    if (deletePersonal) {
+        filters.push({ id_user: userId })
+    }
+
+    if (groupIds.length > 0) {
+        filters.push({ id_group: { $in: groupIds } })
+    }
+
+    if (filters.length === 0) {
+        return res.json({ success: true, deleted: 0 })
+    }
+
+    try {
+        const result = await Collection.deleteMany({ $or: filters })
+
+        return res.json({
+            success: true,
+            deleted: result.deletedCount,
+        })
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: 'No se pudieron borrar las colecciones de la cuenta.',
+        })
     }
 })
 

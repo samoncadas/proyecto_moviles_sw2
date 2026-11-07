@@ -11,6 +11,7 @@ import { colors, spacing, radius, shadow } from '../../styles/theme'
 import {saveOfflineData, getOfflineData, removeOfflineData } from '../../services/offlineCache' 
 import { getPendingCollectionRemovals, enqueueCollectionSongRemoval, enqueueCollectionDeletion } from '../../services/offlineCollections'
 import NetInfo from '@react-native-community/netinfo'
+import { submitReport } from '../../services/moderation'
 
 export default function CollectionDetail() {
     const route = useRoute()
@@ -251,6 +252,46 @@ export default function CollectionDetail() {
         ])
     }
 
+    const handleReportCollection = () => {
+        Alert.alert(
+            'Denunciar colección',
+            'Selecciona el motivo de la denuncia.',
+            [
+                { text: 'Cancelar', style: 'cancel' },
+                {
+                    text: 'Derechos de autor',
+                    onPress: async () => {
+                        try {
+                            await submitReport({
+                                targetType: 'collection',
+                                targetId: id,
+                                reason: 'copyright',
+                            })
+                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                        } catch {
+                            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+                        }
+                    },
+                },
+                {
+                    text: 'Otro motivo',
+                    onPress: async () => {
+                        try {
+                            await submitReport({
+                                targetType: 'collection',
+                                targetId: id,
+                                reason: 'other',
+                            })
+                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                        } catch {
+                            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+                        }
+                    },
+                },
+            ]
+        )
+    }
+
     if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
 
     const isOwner = collection?.id_user === user?.id
@@ -264,6 +305,16 @@ export default function CollectionDetail() {
                 </TouchableOpacity>
                 <Text style={styles.title} numberOfLines={1}>{collection?.name}</Text>
                 <View style={styles.headerActions}>
+                    {!isOwner && isGroupCollection && (
+                        <TouchableOpacity
+                            style={styles.iconBtn}
+                            onPress={handleReportCollection}
+                            accessibilityRole="button"
+                            accessibilityLabel="Denunciar colección"
+                        >
+                            <Ionicons name="flag-outline" size={22} color={colors.error} />
+                        </TouchableOpacity>
+                    )}
                     {isOwner && !isGroupCollection && (
                         <TouchableOpacity style={[styles.iconBtn, !isOnline && styles.disabledAction]} onPress={openGroupModal} disabled={!isOnline}>
                             <Ionicons name="people-circle-outline" size={24} color={colors.primary} />

@@ -7,7 +7,7 @@ const songItemSchema = new mongoose.Schema({
 
 const collectionSchema = new mongoose.Schema({
     name: {type: String, required: true, trim: true},
-    id_user: {type: Number, required: true},
+    id_user: {type: Number, default: null},
     id_group: {type: Number, default: null},
     songs: {type: [songItemSchema], default: []},
     client_id:{

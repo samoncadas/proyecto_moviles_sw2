@@ -16,3 +16,6 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     return view('welcome');
 });
+Route::view('/delete-account', 'delete-account') -> name('account.deletion');
+Route::view('/terms', 'terms') -> name('terms');
+Route::view('/privacy', 'privacy') -> name('privacy');
