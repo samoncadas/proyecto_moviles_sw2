@@ -1,3 +1,4 @@
+<?php
 use Illuminate\Database\Migrations\Migration;
 useIlluminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
