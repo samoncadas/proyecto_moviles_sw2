@@ -18,7 +18,7 @@ Route::middleware(['auth:api'])->group(function () {
     //Auth
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/refresh', [AuthController::class, 'refresh']);
-    Route::post('/acceptTerms', [AuthController::class, 'acceptTerms']);
+    Route::post('/acceptTerms', [AuthController::class, 'acceptedTerms']);
     Route::delete('/account', [AuthController::class, 'deleteAccount']);
 
     //Song

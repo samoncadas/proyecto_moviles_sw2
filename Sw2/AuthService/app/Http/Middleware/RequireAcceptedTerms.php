@@ -10,7 +10,7 @@ class RequireAcceptedTerms
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $user = $request -> use();
+        $user = $request -> user();
 
         if($user && !$user -> terms_accepted_at){
             return response() -> json([
