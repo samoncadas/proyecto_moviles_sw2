@@ -2,7 +2,8 @@ import {useState} from 'react'
 import{
     Modal, View, Text, TouchableOpacity, ScrollView, StyleSheet
 } from 'react-native'
-import {colors, spacing, radius} from '../styles/theme'
+import {spacing, radius} from '../styles/theme'
+import { useTheme } from '../store/themeStore' 
 
 const ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const QUALITIES = ['', 'm', '7', 'maj7', 'm7', 'sus4', 'dim', 'aug']
@@ -10,6 +11,8 @@ const QUALITIES = ['', 'm', '7', 'maj7', 'm7', 'sus4', 'dim', 'aug']
 export default function ChordPicker({visible, onClose, onInsert}) {
     const [root, setRoot] = useState('C')
     const [quality, setQuality] = useState('')
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
 
     const chord = `${root}${quality}`
 
@@ -94,14 +97,14 @@ export default function ChordPicker({visible, onClose, onInsert}) {
         </Modal>
     )
 }
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
     overlay: {
         flex: 1,
         justifyContent: 'flex-end',
         backgroundColor: 'rgba(0,0,0,0.45)',
     },
     sheet: {
-        backgroundColor: colors.white,
+        backgroundColor: colors.surface,
         borderTopLeftRadius: radius.xl,
         borderTopRightRadius: radius.xl,
         padding: spacing.lg,

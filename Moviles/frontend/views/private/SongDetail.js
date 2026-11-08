@@ -11,7 +11,8 @@ import { getCollections, addSongToCollection } from '../../services/collections'
 import ChordProViewer from '../../components/ChordProViewer'
 import { useAuth } from '../../store/authStore'
 import { useAccessibility } from '../../store/accessibilityStore'
-import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { spacing, radius, shadow } from '../../styles/theme'
+import { useTheme } from '../../store/themeStore'
 import {
     saveOfflineData,
     getOfflineData,
@@ -36,6 +37,8 @@ export default function SongDetail() {
     const [collections, setCollections] = useState([])
     const [showAddToCollection, setShowAddToCollection] = useState(false)
     const [transposedSections, setTransposedSections] = useState(null)
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
 
     useEffect(() => { loadSong() }, [id])
 
@@ -351,9 +354,9 @@ export default function SongDetail() {
     )
 }
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.white },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+const createStyles = (colors) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.surface },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
     header: { flexDirection: 'row', alignItems: 'center', paddingTop: 52, paddingBottom: spacing.md, paddingHorizontal: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm },
     backBtn: { padding: spacing.xs },
     headerInfo: { flex: 1 },
@@ -362,7 +365,7 @@ const styles = StyleSheet.create({
     headerActions: { flexDirection: 'row', gap: spacing.xs },
     iconBtn: { padding: spacing.xs },
     transposeBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primaryLight, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.sm },
-    toneChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.white, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 3 },
+    toneChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surface, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 3 },
     toneText: { fontSize: 13, fontWeight: '700', color: colors.primary },
     transposeLabel: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.primary },
     notePicker: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, padding: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
@@ -373,7 +376,7 @@ const styles = StyleSheet.create({
     lyricsScroll: { flex: 1 },
     lyricsContent: { padding: spacing.md, paddingBottom: spacing.xxl },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-    sheet: { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
+    sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
     sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
     emptyText: { textAlign: 'center', color: colors.textMuted, paddingVertical: spacing.lg },
     colRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },

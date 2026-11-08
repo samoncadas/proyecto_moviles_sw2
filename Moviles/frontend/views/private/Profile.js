@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { View, Text, TouchableOpacity, Alert, StyleSheet, Linking, FlatList, Modal } from 'react-native'
+import { View, Text, TouchableOpacity, Alert, StyleSheet, Linking, FlatList, Modal, Switch } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useAuth } from '../../store/authStore'
 import { useAccessibility } from '../../store/accessibilityStore'
 import { deleteAccount, logout, acceptTerms } from '../../services/auth'
-import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { spacing, radius, shadow } from '../../styles/theme'
+import { useTheme } from '../../store/themeStore'
 import { getBlockedUsers, unblockUser, getModerationReports, updateModerationReport, removeReportedContent } from '../../services/moderation'
 
 export default function Profile() {
@@ -17,6 +18,8 @@ export default function Profile() {
     const [loadingBlockedUsers, setLoadingBlockedUsers] = useState(false)
     const [moderationReports, setModerationReports] = useState([])
     const [reportsModalVisible, setReportsModalVisible] = useState(false)
+    const { colors, isDark, toggleTheme } = useTheme()
+    const styles = createStyles(colors)
 
     const openModerationReports = async () => {
         try{
@@ -270,6 +273,27 @@ export default function Profile() {
                     </TouchableOpacity>
                 )}
 
+                <View style={styles.actionRow}>
+                    <View style={[styles.actionIconRed, { backgroundColor: colors.primaryLight}]}>
+                        <Ionicons
+                            name={isDark ? 'moon' : 'sunny'}
+                            size={20}
+                            color={colors.primary}
+                        />
+                    </View>
+                    <Text style={[styles.actionTextRed, { color: colors.text }]}>
+                        Modo oscuro
+                    </Text>
+                    <Switch
+                        value={isDark}
+                        onValueChange={toggleTheme}
+                        trackColor={{ false: colors.border, true: colors.primary }}
+                        thumbColor={colors.white}
+                        accessibilityRole="switch"
+                        accessibilityLabel="Activar modo oscuro"
+                    />
+                </View>
+
                 <TouchableOpacity
                     style={styles.actionRow}
                     onPress={openBlockedUsers}
@@ -446,16 +470,16 @@ export default function Profile() {
     )
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    header: { backgroundColor: colors.white, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
+    header: { backgroundColor: colors.surface, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
     title: { fontSize: 26, fontWeight: '700', color: colors.text },
     avatarCard: {
-        backgroundColor: colors.white, margin: spacing.md, borderRadius: radius.lg,
+        backgroundColor: colors.surface, margin: spacing.md, borderRadius: radius.lg,
         padding: spacing.xl, alignItems: 'center', ...shadow.sm,
     },
     accessibilityCard: {
-        backgroundColor: colors.white, marginHorizontal: spacing.md, marginBottom: spacing.md,
+        backgroundColor: colors.surface, marginHorizontal: spacing.md, marginBottom: spacing.md,
         borderRadius: radius.lg, padding: spacing.md, ...shadow.sm,
     },
     accessibilityHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
@@ -483,7 +507,7 @@ const styles = StyleSheet.create({
     },
     roleText: { fontSize: 13, fontWeight: '600', color: colors.primary },
     actionsCard: {
-        backgroundColor: colors.white, marginHorizontal: spacing.md,
+        backgroundColor: colors.surface, marginHorizontal: spacing.md,
         borderRadius: radius.lg, ...shadow.sm, overflow: 'hidden',
     },
     actionRow: {
@@ -502,7 +526,7 @@ const styles = StyleSheet.create({
         padding: spacing.md,
     },
     blockedModal: {
-        backgroundColor: colors.white,
+        backgroundColor: colors.surface,
         borderRadius: radius.lg,
         padding: spacing.md,
         maxHeight: '70%',

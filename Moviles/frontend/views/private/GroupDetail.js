@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react'
-import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, TextInput, StyleSheet, Touchable } from 'react-native'
+import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, TextInput, StyleSheet, Touchable, KeyboardAvoidingView } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getGroup, deleteGroup, addMember, removeMember, updateMember } from '../../services/groups'
 import { getGroupCollections, deleteCollection, deleteGroupCollection } from '../../services/collections'
 import { useAuth } from '../../store/authStore'
 import CollectionCard from '../../components/CollectionCard'
-import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { spacing, radius, shadow } from '../../styles/theme'
+import { useTheme } from '../../store/themeStore'
 import {saveOfflineData, getOfflineData, getOfflineList} from '../../services/offlineCache'
 import NetInfo from '@react-native-community/netinfo'
 import { submitReport, blockUser } from '../../services/moderation'
@@ -42,7 +43,8 @@ export default function GroupDetail() {
     const [savingPerm, setSavingPerm] = useState(false)
 
     const [isOnline, setIsOnline] = useState(true)
-
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
 
     useEffect(() => { loadAll() }, [id])
     useEffect(() => {
@@ -518,63 +520,65 @@ export default function GroupDetail() {
 
             {/* Add member modal */}
             <Modal visible={showAdd} transparent animationType="slide">
-                <View style={styles.overlay}>
-                    <View style={styles.sheet}>
-                        <Text style={styles.sheetTitle}>Agregar miembro</Text>
-                        <Text style={styles.fieldLabel}>Correo del usuario</Text>
-                        <TextInput
-                            style={styles.sheetInput}
-                            placeholder="usuario@correo.com"
-                            placeholderTextColor={colors.textMuted}
-                            value={newEmail}
-                            onChangeText={setNewEmail}
-                            keyboardType="email-address"
-                            autoCapitalize="none"
-                            autoFocus
-                        />
-                        <Text style={styles.fieldLabel}>Permiso</Text>
-                        <View style={styles.permRow}>
-                            {PERMISSIONS.map((p) => (
-                                <TouchableOpacity
-                                    style={[
-                                        styles.btnPrimary,
-                                        (!isOnline || adding) && styles.disabledAction,
-                                    ]}
-                                    onPress={() => setNewPerm(p)}
-                                    disabled={adding || !isOnline}
-                                    activeOpacity={0.85}
-                                >
-                                    <Text style={[styles.permOptionText, newPerm === p && styles.permOptionTextActive]}>
-                                        {PERM_LABELS[p]}
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
+                <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+                    <View style={styles.overlay}>
+                        <View style={styles.sheet}>
+                            <Text style={styles.sheetTitle}>Agregar miembro</Text>
+                            <Text style={styles.fieldLabel}>Correo del usuario</Text>
+                            <TextInput
+                                style={styles.sheetInput}
+                                placeholder="usuario@correo.com"
+                                placeholderTextColor={colors.textMuted}
+                                value={newEmail}
+                                onChangeText={setNewEmail}
+                                keyboardType="email-address"
+                                autoCapitalize="none"
+                                autoFocus
+                            />
+                            <Text style={styles.fieldLabel}>Permiso</Text>
+                            <View style={styles.permRow}>
+                                {PERMISSIONS.map((p) => (
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.btnPrimary,
+                                            (!isOnline || adding) && styles.disabledAction,
+                                        ]}
+                                        onPress={() => setNewPerm(p)}
+                                        disabled={adding || !isOnline}
+                                        activeOpacity={0.85}
+                                    >
+                                        <Text style={[styles.permOptionText, newPerm === p && styles.permOptionTextActive]}>
+                                            {PERM_LABELS[p]}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
+                            <TouchableOpacity style={styles.btnPrimary} onPress={handleAddMember} disabled={adding} activeOpacity={0.85}>
+                                {adding ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Agregar</Text>}
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowAdd(false); setNewEmail('') }}>
+                                <Text style={styles.btnCancelText}>Cancelar</Text>
+                            </TouchableOpacity>
                         </View>
-                        <TouchableOpacity style={styles.btnPrimary} onPress={handleAddMember} disabled={adding} activeOpacity={0.85}>
-                            {adding ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Agregar</Text>}
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowAdd(false); setNewEmail('') }}>
-                            <Text style={styles.btnCancelText}>Cancelar</Text>
-                        </TouchableOpacity>
                     </View>
-                </View>
+                </KeyboardAvoidingView>
             </Modal>
         </View>
     )
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
     header: {
-        flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white,
+        flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
         paddingTop: 52, paddingBottom: spacing.md, paddingHorizontal: spacing.md,
         borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm,
     },
     iconBtn: { padding: spacing.xs },
     title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
     tabBar: {
-        flexDirection: 'row', backgroundColor: colors.white,
+        flexDirection: 'row', backgroundColor: colors.surface,
         borderBottomWidth: 1, borderBottomColor: colors.border,
     },
     tab: {
@@ -595,7 +599,7 @@ const styles = StyleSheet.create({
     collectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     deleteBtn: { padding: spacing.sm },
     memberRow: {
-        flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white,
+        flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
         paddingHorizontal: spacing.md, paddingVertical: spacing.md, gap: spacing.md,
     },
     memberAvatar: {
@@ -614,7 +618,7 @@ const styles = StyleSheet.create({
     emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: {
-        backgroundColor: colors.white, borderTopLeftRadius: radius.xl,
+        backgroundColor: colors.surface, borderTopLeftRadius: radius.xl,
         borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md,
     },
     sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },

@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { View, Text, TextInput, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors, spacing, radius } from "../styles/theme";
+import { spacing, radius } from "../styles/theme";
+import { useTheme } from "../store/themeStore";
 import ChordPicker from "./ChordPicker";
 
 const SECTION_TYPES = ["Intro", "Verso", "Pre-coro", "Coro", "Puente", "Outro"];
@@ -22,6 +23,8 @@ export default function SongSectionsEditor({ sections, onChange, fontScale = 1 }
     const [chordSectionId, setChordSectionId] = useState(null)
     const [selections, setSelections] = useState({})
     const inputRefs = useRef({})
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
 
     const addSection = (type) => {
         const cleanType = type.trim()
@@ -210,7 +213,7 @@ export default function SongSectionsEditor({ sections, onChange, fontScale = 1 }
     )
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
     container: { gap: spacing.sm },
     heading: { fontSize: 16, fontWeight: '700', color: colors.text },
     hint: { fontSize: 13, color: colors.textSecondary },

@@ -6,7 +6,8 @@ import {
     ActivityIndicator,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { colors, spacing, radius, shadow } from '../styles/theme'
+import { spacing, radius, shadow } from '../styles/theme'
+import { useTheme } from '../store/themeStore'
 
 export default function SongCard({
     song,
@@ -17,6 +18,8 @@ export default function SongCard({
     isSavingOffline = false,
     canSaveOffline = true,
 }) {
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
     const authors = song.authors?.map((author) => author.name).join(', ') || 'Sin autor'
     const downloadDisabled =
         isSavingOffline || (!isSavedOffline && !canSaveOffline)
@@ -95,7 +98,7 @@ export default function SongCard({
     )
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
     row: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -106,7 +109,7 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: colors.white,
+        backgroundColor: colors.surface,
         borderRadius: radius.md,
         padding: spacing.md,
         ...shadow.sm,
@@ -141,7 +144,7 @@ const styles = StyleSheet.create({
         borderRadius: radius.full,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: colors.white,
+        backgroundColor: colors.surface,
         ...shadow.sm,
     },
     downloadDisabled: {

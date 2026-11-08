@@ -7,7 +7,8 @@ import { getGroups } from '../../services/groups'
 import { getSong } from '../../services/songs'
 import { useAuth } from '../../store/authStore'
 import SongCard from '../../components/SongCard'
-import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { spacing, radius, shadow } from '../../styles/theme'
+import { useTheme } from '../../store/themeStore'
 import {saveOfflineData, getOfflineData, removeOfflineData } from '../../services/offlineCache' 
 import { getPendingCollectionRemovals, enqueueCollectionSongRemoval, enqueueCollectionDeletion } from '../../services/offlineCollections'
 import NetInfo from '@react-native-community/netinfo'
@@ -28,6 +29,8 @@ export default function CollectionDetail() {
     const [loadingGroups, setLoadingGroups] = useState(false)
     const [assigning, setAssigning] = useState(false)
     const [isOnline, setIsOnline] = useState(true)
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
 
     useEffect(() => {
         const unsubscribe = NetInfo.addEventListener((network) => {
@@ -414,11 +417,11 @@ export default function CollectionDetail() {
     )
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+    center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
     header: {
-        flexDirection: 'row', alignItems: 'center', backgroundColor: colors.white,
+        flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
         paddingTop: 52, paddingBottom: spacing.md, paddingHorizontal: spacing.md,
         borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm,
     },
@@ -439,7 +442,7 @@ const styles = StyleSheet.create({
     emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: {
-        backgroundColor: colors.white, borderTopLeftRadius: radius.xl,
+        backgroundColor: colors.surface, borderTopLeftRadius: radius.xl,
         borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md,
         maxHeight: '70%',
     },

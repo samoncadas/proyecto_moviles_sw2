@@ -14,6 +14,25 @@ export const colors = {
     warning: '#F59E0B',
 }
 
+export const themes = {
+    light: colors,
+    dark: {
+        primary: '#A59BFF',
+        primaryLight: '#2C2847',
+        primaryDark: '#D0CAFF',
+        white: '#FFFFFF',
+        background: '#111318',
+        surface: '#1B1E25',
+        border: '#343946',
+        text: '#F4F5F8',
+        textSecondary: '#C1C5D0',
+        textMuted: '#9299A8',
+        error: '#F87171',
+        success: '#34D399',
+        warning: '#FBBF24'
+    },
+}
+
 export const spacing = {
     xs: 4,
     sm: 8,

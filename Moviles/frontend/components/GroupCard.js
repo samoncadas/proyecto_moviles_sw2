@@ -1,6 +1,7 @@
 import { TouchableOpacity, View, Text, StyleSheet } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { colors, spacing, radius, shadow } from '../styles/theme'
+import { spacing, radius, shadow } from '../styles/theme'
+import { useTheme } from '../store/themeStore'
 
 const PERMISSION_CONFIG = {
     admin:  { label: 'Admin',  bg: '#FEE2E2', text: '#B91C1C' },
@@ -9,6 +10,8 @@ const PERMISSION_CONFIG = {
 }
 
 export default function GroupCard({ group, onPress }) {
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
     const cfg = PERMISSION_CONFIG[group.permission] || { label: group.permission, bg: '#F3F4F6', text: '#374151' }
 
     return (
@@ -27,10 +30,10 @@ export default function GroupCard({ group, onPress }) {
     )
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
     card: {
         flexDirection: 'row', alignItems: 'center',
-        backgroundColor: colors.white, borderRadius: radius.md,
+        backgroundColor: colors.surface, borderRadius: radius.md,
         padding: spacing.md, ...shadow.sm,
     },
     iconContainer: {

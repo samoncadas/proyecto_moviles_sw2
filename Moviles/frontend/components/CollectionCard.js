@@ -1,8 +1,12 @@
 import { TouchableOpacity, View, Text, StyleSheet } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import { colors, spacing, radius, shadow } from '../styles/theme'
+import { spacing, radius, shadow } from '../styles/theme'
+import { useTheme } from '../store/themeStore'
 
 export default function CollectionCard({ collection, onPress }) {
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
+
     return (
         <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.75}>
             <View style={styles.iconContainer}>
@@ -20,10 +24,10 @@ export default function CollectionCard({ collection, onPress }) {
     )
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
     card: {
         flexDirection: 'row', alignItems: 'center',
-        backgroundColor: colors.white, borderRadius: radius.md,
+        backgroundColor: colors.surface, borderRadius: radius.md,
         padding: spacing.md, ...shadow.sm,
     },
     iconContainer: {

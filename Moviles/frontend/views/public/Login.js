@@ -8,7 +8,8 @@ import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { login } from '../../services/auth'
 import { useAuth } from '../../store/authStore'
-import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { spacing, radius, shadow } from '../../styles/theme'
+import { useTheme } from '../../store/themeStore'
 
 export default function Login() {
     const [email, setEmail] = useState('')
@@ -17,6 +18,8 @@ export default function Login() {
     const [loading, setLoading] = useState(false)
     const { singIn, user, loading: authLoading } = useAuth()
     const navigation = useNavigation()
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
 
     useEffect(() => {
         if (!authLoading && user) {
@@ -52,6 +55,7 @@ export default function Login() {
         <KeyboardAvoidingView
             style={styles.container}
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            
         >
             <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                 <View style={styles.logoContainer}>
@@ -122,8 +126,8 @@ export default function Login() {
     )
 }
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.white },
+const createStyles = (colors) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.surface },
     scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.xxl },
     logoContainer: { alignItems: 'center', marginBottom: spacing.xl },
     logoCircle: {

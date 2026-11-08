@@ -7,13 +7,16 @@ import {
 import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { forgotPassword } from '../../services/auth'
-import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { spacing, radius, shadow } from '../../styles/theme'
+import { useTheme } from '../../store/themeStore'
 
 export default function ForgotPassword() {
     const [email, setEmail] = useState('')
     const [loading, setLoading] = useState(false)
     const [sent, setSent] = useState(false)
     const navigation = useNavigation()
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
 
     const handleSend = async () => {
         if (!email) { Alert.alert('Error', 'Por favor ingresa tu correo'); return }
@@ -83,8 +86,8 @@ export default function ForgotPassword() {
     )
 }
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.white },
+const createStyles = (colors) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.surface },
     inner: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.lg },
     backBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xl },
     backText: { color: colors.primary, fontSize: 15, fontWeight: '500' },
@@ -105,7 +108,7 @@ const styles = StyleSheet.create({
         alignItems: 'center', justifyContent: 'center', ...shadow.primary,
     },
     btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
-    successContainer: { flex: 1, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl },
+    successContainer: { flex: 1, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl },
     successIcon: {
         width: 80, height: 80, borderRadius: radius.full,
         backgroundColor: colors.primaryLight, alignItems: 'center',

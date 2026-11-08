@@ -1,4 +1,5 @@
 import { View, Text } from 'react-native'
+import { useTheme } from '../store/themeStore'
 
 function parseLine(line) {
     const parts = []
@@ -17,11 +18,11 @@ function parseLine(line) {
     return parts
 }
 
-function ChordLine({ line, fontScale }) {
+function ChordLine({ line, fontScale, colors }) {
     if (!line.includes('[')) {
         return (
             <View style={{ marginBottom: 4 }}>
-                <Text style={{ fontFamily: 'monospace', fontSize: 15 * fontScale, color: '#1F2937' }}>
+                <Text style={{ fontFamily: 'monospace', fontSize: 15 * fontScale, color: colors.text }}>
                     {line || ' '}
                 </Text>
             </View>
@@ -39,13 +40,13 @@ function ChordLine({ line, fontScale }) {
                             fontFamily: 'monospace',
                             fontSize: 12 * fontScale,
                             fontWeight: 'bold',
-                            color: '#534AB7',
+                            color: colors.primary,
                             minHeight: 16,
                         }}
                     >
                         {part.chord || ''}
                     </Text>
-                    <Text style={{ fontFamily: 'monospace', fontSize: 15 * fontScale, color: '#1F2937' }}>
+                    <Text style={{ fontFamily: 'monospace', fontSize: 15 * fontScale, color: colors.text }}>
                         {part.text || ' '}
                     </Text>
                 </View>
@@ -55,12 +56,18 @@ function ChordLine({ line, fontScale }) {
 }
 
 export default function ChordProViewer({ lyrics, fontScale = 1 }) {
+    const { colors } = useTheme()
     if (!lyrics) return null
 
     return (
         <View>
             {lyrics.split('\n').map((line, i) => (
-                <ChordLine key={i} line={line} fontScale={fontScale} />
+                <ChordLine 
+                key={i}
+                line={line}
+                fontScale={fontScale}
+                colors={colors}
+                />
             ))}
         </View>
     )

@@ -8,7 +8,8 @@ import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { register} from '../../services/auth'
 import { useAuth } from '../../store/authStore'
-import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { spacing, radius, shadow } from '../../styles/theme'
+import { useTheme } from '../../store/themeStore'
 
 export default function Register() {
     const [name, setName] = useState('')
@@ -19,6 +20,8 @@ export default function Register() {
     const { singIn } = useAuth()
     const navigation = useNavigation()
     const [acceptedTerms, setAcceptedTerms] = useState(false)
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
 
     const handleRegister = async () => {
         if (!name || !email || !password) {
@@ -166,8 +169,8 @@ export default function Register() {
     )
 }
 
-const styles = StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.white },
+const createStyles = (colors) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.surface },
     scroll: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xxl, paddingBottom: spacing.xl },
     backBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xl },
     backText: { color: colors.primary, fontSize: 15, fontWeight: '500' },

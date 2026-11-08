@@ -1,12 +1,10 @@
-import { createStaticNavigation } from '@react-navigation/native'
+import { createStaticNavigation, DefaultTheme, DarkTheme } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
 import { Ionicons } from '@expo/vector-icons'
-
 import Login from './views/public/Login'
 import Register from './views/public/Register'
 import ForgotPassword from './views/public/ForgotPassword'
-
 import Home from './views/private/Home'
 import Collections from './views/private/Collections'
 import Groups from './views/private/Groups'
@@ -16,19 +14,18 @@ import CreateSong from './views/private/CreateSong'
 import EditSong from './views/private/EditSong'
 import CollectionDetail from './views/private/CollectionDetail'
 import GroupDetail from './views/private/GroupDetail'
+import { StatusBar } from 'expo-status-bar'
+import { useTheme } from './store/themeStore'
 
 const MainTabs = createBottomTabNavigator({
     screenOptions: {
         headerShown: false,
-        tabBarActiveTintColor: '#534AB7',
-        tabBarInactiveTintColor: '#9CA3AF',
+        tabBarHideOnKeyboard: true,
         tabBarStyle: {
             height: 60,
             paddingBottom: 8,
             paddingTop: 4,
             borderTopWidth: 0.5,
-            borderTopColor: '#E5E7EB',
-            backgroundColor: '#fff',
         },
     },
     screens: {
@@ -82,5 +79,26 @@ const RootStack = createNativeStackNavigator({
 const Navigation = createStaticNavigation(RootStack)
 
 export default function Router() {
-    return <Navigation />
+    const { colors, isDark } = useTheme()
+    const baseTheme = isDark ? DarkTheme : DefaultTheme
+
+    const navigationTheme = {
+        ...baseTheme,
+        colors: {
+            ...baseTheme.colors,
+            primary: colors.primary,
+            background: colors.background,
+            card: colors.surface,
+            text: colors.text,
+            border: colors.border,
+            notification: colors.error,
+        },
+    }
+
+    return (
+        <>
+            <StatusBar style={isDark ? 'light' : 'dark'} />
+            <Navigation theme={navigationTheme} />
+        </>
+    )
 }

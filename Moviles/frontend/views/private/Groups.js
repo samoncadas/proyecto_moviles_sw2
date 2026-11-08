@@ -1,13 +1,14 @@
 import { useState, useCallback } from 'react'
 import {
     View, Text, FlatList, TouchableOpacity, Alert,
-    ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet,
+    ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet, KeyboardAvoidingView
 } from 'react-native'
 import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getGroups, createGroup } from '../../services/groups'
 import GroupCard from '../../components/GroupCard'
-import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { spacing, radius, shadow } from '../../styles/theme'
+import { useTheme } from '../../store/themeStore'   
 import {useAuth} from '../../store/authStore'
 import {
     saveOfflineData,
@@ -25,6 +26,8 @@ export default function Groups() {
     const navigation = useNavigation()
     const {user} = useAuth()
     const {isConnected} = useOfflineSync()
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
 
     const fetchGroups = useCallback(async () => {
         try {
@@ -117,38 +120,40 @@ export default function Groups() {
             </TouchableOpacity>
 
             <Modal visible={showCreate} transparent animationType="slide">
-                <View style={styles.overlay}>
-                    <View style={styles.sheet}>
-                        <Text style={styles.sheetTitle}>Nuevo grupo</Text>
-                        <TextInput
-                            style={styles.sheetInput}
-                            placeholder="Nombre del grupo"
-                            placeholderTextColor={colors.textMuted}
-                            value={newName}
-                            onChangeText={setNewName}
-                            autoFocus
-                        />
-                        {!isConnected && (
-                            <Text style={styles.offlineMessage}>
-                                Crear grupos requiere conexión a internet
-                            </Text>
-                        )}
-                        <TouchableOpacity style={[styles.btnPrimary, (!isConnected || creating) && styles.disabledAction]} onPress={handleCreate} disabled={creating || !isConnected} activeOpacity={0.85}>
-                            {creating ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Crear</Text>}
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowCreate(false); setNewName('') }}>
-                            <Text style={styles.btnCancelText}>Cancelar</Text>
-                        </TouchableOpacity>
+                <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+                    <View style={styles.overlay}>
+                        <View style={styles.sheet}>
+                            <Text style={styles.sheetTitle}>Nuevo grupo</Text>
+                            <TextInput
+                                style={styles.sheetInput}
+                                placeholder="Nombre del grupo"
+                                placeholderTextColor={colors.textMuted}
+                                value={newName}
+                                onChangeText={setNewName}
+                                autoFocus
+                            />
+                            {!isConnected && (
+                                <Text style={styles.offlineMessage}>
+                                    Crear grupos requiere conexión a internet
+                                </Text>
+                            )}
+                            <TouchableOpacity style={[styles.btnPrimary, (!isConnected || creating) && styles.disabledAction]} onPress={handleCreate} disabled={creating || !isConnected} activeOpacity={0.85}>
+                                {creating ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Crear</Text>}
+                            </TouchableOpacity>
+                            <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowCreate(false); setNewName('') }}>
+                                <Text style={styles.btnCancelText}>Cancelar</Text>
+                            </TouchableOpacity>
+                        </View>
                     </View>
-                </View>
+                </KeyboardAvoidingView>
             </Modal>
         </View>
     )
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    header: { backgroundColor: colors.white, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
+    header: { backgroundColor: colors.surface, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
     title: { fontSize: 26, fontWeight: '700', color: colors.text },
     list: { padding: spacing.md, paddingBottom: 90 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -161,7 +166,7 @@ const styles = StyleSheet.create({
         backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', ...shadow.primary,
     },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-    sheet: { backgroundColor: colors.white, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
+    sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
     sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
     sheetInput: {
         height: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md,

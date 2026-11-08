@@ -7,7 +7,8 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getSongs, getSong } from '../../services/songs'
 import SongCard from '../../components/SongCard'
-import { colors, spacing, radius, shadow } from '../../styles/theme'
+import { spacing, radius, shadow } from '../../styles/theme'
+import { useTheme } from '../../store/themeStore'
 import {useAuth} from '../../store/authStore'
 import {
     saveOfflineData,
@@ -25,6 +26,8 @@ export default function Home() {
     const [savingOfflineId, setSavingOfflineId] = useState(null)
     const navigation = useNavigation()
     const {user} = useAuth()
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
     const{
         pendingCount,
         isSyncing,
@@ -293,9 +296,9 @@ export default function Home() {
     )
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    header: { backgroundColor: colors.white, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
+    header: { backgroundColor: colors.surface, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
     title: { fontSize: 26, fontWeight: '700', color: colors.text, marginBottom: spacing.md },
     searchBar: {
         flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
