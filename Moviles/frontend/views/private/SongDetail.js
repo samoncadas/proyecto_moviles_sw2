@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
     View, Text, ScrollView, TouchableOpacity, Alert,
     ActivityIndicator, Modal, StyleSheet,
@@ -39,6 +39,8 @@ export default function SongDetail() {
     const [transposedSections, setTransposedSections] = useState(null)
     const { colors } = useTheme()
     const styles = createStyles(colors)
+    const lyricsScrollRef = useRef(null)
+    const sectionPositions = useRef({})
 
     useEffect(() => { loadSong() }, [id])
 
@@ -230,6 +232,8 @@ export default function SongDetail() {
     if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
 
     const isOwner = song?.id_user === user?.id
+    const visibleSections = transposedSections || song?.sections || []
+    const canNavigateSections = transposedLyric === null && visibleSections.length > 0
 
     return (
         <View style={styles.container}>
@@ -305,29 +309,85 @@ export default function SongDetail() {
                 </View>
             )}
 
-            <ScrollView style={styles.lyricsScroll} contentContainerStyle={styles.lyricsContent}>
+            <ScrollView
+                ref={lyricsScrollRef}
+                style={styles.lyricsScroll}
+                contentContainerStyle={styles.lyricsContent}
+            >
                 {transposedLyric !== null ? (
                     <ChordProViewer
                         lyrics={transposedLyric}
                         fontScale={fontScale}
                     />
-                ) : (transposedSections || song?.sections)?.length ? (
-                    (transposedSections || song.sections).map((section) => (
-                        <View key={section.id} style={styles.songSection}>
-                            <Text style={styles.sectionTitle}>{section.title}</Text>
-                            <ChordProViewer
-                                lyrics={section.lyric}
-                                fontScale={fontScale}
-                            />
-                        </View>
-                    ))
+                ) : visibleSections.length > 0 ? (
+                    visibleSections.map((section, index) => {
+                        const sectionKey = section.id ?? `${section.title}-${index}`
+
+                        return (
+                            <View
+                                key={sectionKey}
+                                style={styles.songSection}
+                                onLayout={({ nativeEvent }) => {
+                                    sectionPositions.current[sectionKey] =
+                                        nativeEvent.layout.y
+                                }}
+                            >
+                                <Text style={styles.sectionTitle}>
+                                    {section.title}
+                                </Text>
+                                <ChordProViewer
+                                    lyrics={section.lyric}
+                                    fontScale={fontScale}
+                                />
+                            </View>
+                        )
+                    })
                 ) : (
                     <ChordProViewer
-                        lyrics={song?.lyric}
-                        fontScale={fontScale}
+                    lyrics={song?.lyric}
+                    fontScale={fontScale}
                     />
                 )}
             </ScrollView>
+
+            {canNavigateSections && (
+                <ScrollView
+                    style={styles.sectionNavigator}
+                    contentContainerStyle={styles.sectionNavigatorContent}
+                    nestedScrollEnabled
+                >
+                    {visibleSections.map((section, index) => {
+                        const sectionKey =
+                            section.id ?? `${section.title}-${index}`
+
+                        return (
+                            <TouchableOpacity
+                                key={sectionKey}
+                                style={styles.sectionNavButton}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Ir a ${section.title}`}
+                                onPress={() => {
+                                    const y = sectionPositions.current[sectionKey]
+
+                                    if(typeof y === 'number'){
+                                        lyricsScrollRef.current?.scrollTo({
+                                            y,
+                                            animated: true,
+                                        })
+                                    }
+                                }}
+                            >
+                                <Text
+                                    style={styles.sectionNavText}
+                                    numberOfLines={1}
+                                >
+                                    {section.title}
+                                </Text>
+                            </TouchableOpacity>
+                        )
+                    })}
+                </ScrollView>
+            )}
 
             <Modal visible={showAddToCollection} transparent animationType="slide">
                 <View style={styles.overlay}>
@@ -389,5 +449,34 @@ const createStyles = (colors) => StyleSheet.create({
         fontWeight: '700',
         color: colors.primary,
         marginBottom: spacing.sm,
-},
+    },
+        sectionNavigator: {
+        position: 'absolute',
+        right: spacing.sm,
+        top: '38%',
+        maxHeight: 220,
+        maxWidth: 110,
+        zIndex: 5,
+        elevation: 5,
+        backgroundColor: colors.surface,
+        borderRadius: radius.md,
+        borderWidth: 1,
+        borderColor: colors.border,
+        padding: spacing.xs,
+    },
+    sectionNavigatorContent: {
+        gap: spacing.xs,
+    },
+    sectionNavButton: {
+        minHeight: 36,
+        justifyContent: 'center',
+        paddingHorizontal: spacing.sm,
+        borderRadius: radius.sm,
+        backgroundColor: colors.primaryLight,
+    },
+    sectionNavText: {
+        color: colors.primary,
+        fontSize: 11,
+        fontWeight: '700',
+    },
 })
