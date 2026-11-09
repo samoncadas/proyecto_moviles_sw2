@@ -13,6 +13,10 @@ use App\Http\Controllers\ModerationController;
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/forgotPassword', [AuthController::class, 'forgotPassword']);
+Route::post('/resetPasswordWithCode', [AuthController::class, 'resetPasswordWithCode']) -> middleware('throttle:10,1');
+Route::post('/verifyEmail', [AuthController::class, 'verifyEmail']) -> middleware('throttle:10,1');
+Route::post('/resendVerificationCode', [AuthController::class, 'resendVerificationCode']) -> middleware('throttle:2,1');
+
 
 Route::middleware(['auth:api'])->group(function () {
     //Auth

@@ -6,7 +6,7 @@ import {
 } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { login } from '../../services/auth'
+import { login, resendVerificationCode } from '../../services/auth'
 import { useAuth } from '../../store/authStore'
 import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
@@ -37,7 +37,33 @@ export default function Login() {
             const data = await login(email, password)
             singIn(data.user, data.token)
         } catch (error) {
-            Alert.alert('Error', error.response?.data?.message || 'Credenciales incorrectas')
+            if (error.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
+                const verificationEmail = email.trim().toLowerCase()
+
+                try{
+                    await resendVerificationCode(verificationEmail)
+                    navigation.navigate('VerifyEmail', {
+                        email: verificationEmail,
+                    })
+                } catch (resendError) {
+                    Alert.alert(
+                        'Verifica tu correo',
+                        resendError.response?.data?.message ||
+                            'No se pudo enviar el código. Inténtalo de nuevo.'
+                    )
+
+                    navigation.navigate('VerifyEmail', {
+                        email: verificationEmail,
+                    })
+                }
+
+                return
+            }
+
+            Alert.alert(
+                'Error',
+                error.response?.data?.message || 'Credenciales incorrectas'
+            )
         } finally {
             setLoading(false)
         }

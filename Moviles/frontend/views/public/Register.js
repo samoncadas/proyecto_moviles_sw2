@@ -6,10 +6,9 @@ import {
 } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { register} from '../../services/auth'
-import { useAuth } from '../../store/authStore'
 import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
+import { register } from '../../services/auth'
 
 export default function Register() {
     const [name, setName] = useState('')
@@ -17,7 +16,6 @@ export default function Register() {
     const [password, setPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
     const [loading, setLoading] = useState(false)
-    const { singIn } = useAuth()
     const navigation = useNavigation()
     const [acceptedTerms, setAcceptedTerms] = useState(false)
     const { colors } = useTheme()
@@ -39,19 +37,20 @@ export default function Register() {
         }
         setLoading(true)
         try {
-            const data = await register(
+            await register(
                 name.trim(),
                 email.trim().toLowerCase(),
                 password,
                 acceptedTerms
             )
 
-            if(!data?.token || !data?.user){
-                throw new Error('El servidor no devolvió la sesión al crear la cuenta')
-            }
-
-            singIn(data.user, data.token)
-            navigation.reset({index: 0, routes: [{name: 'MainTabs'}]})
+            navigation.reset({
+                index: 0,
+                routes: [{
+                    name: 'VerifyEmail',
+                    params: { email: email.trim().toLowerCase() },
+                }],
+            })
 
         } catch (error) {
             const errors = error.response?.data?.errors

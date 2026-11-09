@@ -13,7 +13,6 @@ import { useTheme } from '../../store/themeStore'
 export default function ForgotPassword() {
     const [email, setEmail] = useState('')
     const [loading, setLoading] = useState(false)
-    const [sent, setSent] = useState(false)
     const navigation = useNavigation()
     const { colors } = useTheme()
     const styles = createStyles(colors)
@@ -22,30 +21,17 @@ export default function ForgotPassword() {
         if (!email) { Alert.alert('Error', 'Por favor ingresa tu correo'); return }
         setLoading(true)
         try {
-            await forgotPassword(email)
-            setSent(true)
+            const normalizedEmail = email.trim().toLowerCase()
+            await forgotPassword(normalizedEmail)
+
+            navigation.navigate('ResetPassword', {
+                email: normalizedEmail,
+            })
         } catch (error) {
             Alert.alert('Error', error.response?.data?.message || 'Error al enviar el correo')
         } finally {
             setLoading(false)
         }
-    }
-
-    if (sent) {
-        return (
-            <View style={styles.successContainer}>
-                <View style={styles.successIcon}>
-                    <Ionicons name="checkmark" size={36} color={colors.primary} />
-                </View>
-                <Text style={styles.successTitle}>Correo enviado</Text>
-                <Text style={styles.successText}>
-                    Revisa tu bandeja de entrada y sigue las instrucciones para restablecer tu contraseña.
-                </Text>
-                <TouchableOpacity style={styles.btnPrimary} onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Login' }] })}>
-                    <Text style={styles.btnPrimaryText}>Volver al inicio de sesión</Text>
-                </TouchableOpacity>
-            </View>
-        )
     }
 
     return (
@@ -57,7 +43,7 @@ export default function ForgotPassword() {
                 </TouchableOpacity>
 
                 <Text style={styles.title}>Recuperar contraseña</Text>
-                <Text style={styles.subtitle}>Ingresa tu correo y te enviaremos las instrucciones.</Text>
+                <Text style={styles.subtitle}>Ingresa tu correo y te enviaremos un código de 6 dígitos</Text>
 
                 <View style={styles.field}>
                     <Text style={styles.label}>Correo electrónico</Text>
@@ -78,7 +64,7 @@ export default function ForgotPassword() {
                 <TouchableOpacity style={styles.btnPrimary} onPress={handleSend} disabled={loading} activeOpacity={0.85}>
                     {loading
                         ? <ActivityIndicator color={colors.white} />
-                        : <Text style={styles.btnPrimaryText}>Enviar instrucciones</Text>
+                        : <Text style={styles.btnPrimaryText}>Enviar código</Text>
                     }
                 </TouchableOpacity>
             </View>

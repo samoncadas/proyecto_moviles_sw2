@@ -1,0 +1,170 @@
+import { useState } from 'react'
+import {
+    View,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    ActivityIndicator,
+    Alert,
+    StyleSheet,
+    KeyboardAvoidingView,
+    Platform,
+} from 'react-native'
+import { useNavigation, useRoute } from '@react-navigation/native'
+import { useAuth } from '../../store/authStore'
+import { verifyEmail, resendVerificationCode } from '../../services/auth'
+import { useTheme } from '../../store/themeStore'
+import { spacing, radius } from '../../styles/theme'
+
+export default function VerifyEmail() {
+    const navigation = useNavigation()
+    const route = useRoute()
+    const { singIn } = useAuth()
+    const { colors } = useTheme()
+    const styles = createStyles(colors)
+
+    const email = route.params?.email || ''
+    const [code, setCode] = useState('')
+    const [loading, setLoading] = useState(false)
+    const [resending, setResending] = useState(false)
+
+    const handleVerify = async () => {
+        if (!/^\d{6}$/.test(code)) {
+            Alert.alert('Código inválido', 'Escribe los 6 dígitos que recibiste.')
+            return
+        }
+
+        setLoading(true)
+
+        try {
+            const result = await verifyEmail(email, code)
+            singIn(result.user, result.token)
+            navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] })
+        } catch (error) {
+            Alert.alert(
+                'No se pudo verificar',
+                error.response?.data?.message || 'Revisa el código e inténtalo de nuevo.'
+            )
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const handleResend = async () => {
+        setResending(true)
+
+        try {
+            const result = await resendVerificationCode(email)
+            Alert.alert('Solicitud enviada', result.message)
+        } catch (error) {
+            Alert.alert(
+                'No se pudo enviar',
+                error.response?.data?.message || 'Inténtalo de nuevo más tarde.'
+            )
+        } finally {
+            setResending(false)
+        }
+    }
+
+    return (
+        <KeyboardAvoidingView
+            style={styles.container}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+            <View style={styles.content}>
+                <Text style={styles.title}>Verifica tu correo</Text>
+                <Text style={styles.message}>
+                    Enviamos un código de 6 dígitos a {email}
+                </Text>
+
+                <TextInput
+                    style={styles.input}
+                    value={code}
+                    onChangeText={(value) => setCode(value.replace(/\D/g, '').slice(0, 6))}
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    placeholder="000000"
+                    placeholderTextColor={colors.textMuted}
+                    textAlign="center"
+                />
+
+                <TouchableOpacity
+                    style={styles.button}
+                    onPress={handleVerify}
+                    disabled={loading}
+                >
+                    {loading
+                        ? <ActivityIndicator color={colors.white} />
+                        : <Text style={styles.buttonText}>Verificar correo</Text>}
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.resend}
+                    onPress={handleResend}
+                    disabled={resending}
+                >
+                    <Text style={styles.resendText}>
+                        {resending ? 'Enviando…' : 'Reenviar código'}
+                    </Text>
+                </TouchableOpacity>
+            </View>
+        </KeyboardAvoidingView>
+    )
+}
+
+const createStyles = (colors) => StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: colors.background,
+        justifyContent: 'center',
+        padding: spacing.lg,
+    },
+    content: {
+        backgroundColor: colors.surface,
+        padding: spacing.lg,
+        borderRadius: radius.lg,
+        gap: spacing.md,
+    },
+    title: {
+        color: colors.text,
+        fontSize: 24,
+        fontWeight: '700',
+        textAlign: 'center',
+    },
+    message: {
+        color: colors.textSecondary,
+        fontSize: 15,
+        textAlign: 'center',
+    },
+    input: {
+        color: colors.text,
+        backgroundColor: colors.background,
+        borderColor: colors.border,
+        borderWidth: 1,
+        borderRadius: radius.md,
+        height: 56,
+        fontSize: 24,
+        letterSpacing: 8,
+    },
+    button: {
+        height: 52,
+        borderRadius: radius.full,
+        backgroundColor: colors.primary,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    buttonText: {
+        color: colors.white,
+        fontSize: 16,
+        fontWeight: '700',
+    },
+    resend: {
+        alignItems: 'center',
+        padding: spacing.sm,
+    },
+    resendText: {
+        color: colors.primary,
+        fontSize: 15,
+        fontWeight: '600',
+    },
+})

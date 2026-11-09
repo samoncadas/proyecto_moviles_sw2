@@ -16,6 +16,8 @@ import CollectionDetail from './views/private/CollectionDetail'
 import GroupDetail from './views/private/GroupDetail'
 import { StatusBar } from 'expo-status-bar'
 import { useTheme } from './store/themeStore'
+import VerifyEmail from './views/public/VerifyEmail'
+import ResetPassword from './views/public/ResetPassword'
 
 const MainTabs = createBottomTabNavigator({
     screenOptions: {
@@ -66,7 +68,9 @@ const RootStack = createNativeStackNavigator({
     screens: {
         Login: Login,
         Register: Register,
+        VerifyEmail: VerifyEmail,
         ForgotPassword: ForgotPassword,
+        ResetPassword: ResetPassword,
         MainTabs: MainTabs,
         SongDetail: SongDetail,
         CreateSong: CreateSong,

@@ -19,6 +19,21 @@ export const register = async (name, email, password, acceptedTerms) => {
     return response.data
 }
 
+export const verifyEmail = async (email, code) => {
+    const response = await api.post('/api/verifyEmail', { email, code })
+    const { token, user } = response.data
+
+    await AsyncStorage.setItem('token', token)
+    await AsyncStorage.setItem('user', JSON.stringify(user))
+
+    return response.data
+}
+
+export const resendVerificationCode = async (email) => {
+    const response = await api.post('/api/resendVerificationCode', { email })
+    return response.data
+}
+
 export const login = async (email, password) => {
     const response = await api.post('/api/login', { email, password })
     const { token, user } = response.data
@@ -84,6 +99,22 @@ export const deleteAccount = async (userId) =>{
 
 export const forgotPassword = async (email) => {
     const response = await api.post('/api/forgotPassword', { email })
+    return response.data
+}
+
+export const resetPasswordWithCode = async (
+    email,
+    code,
+    password,
+    passwordConfirmation
+) => {
+    const response = await api.post('/api/resetPasswordWithCode', {
+        email,
+        code,
+        password,
+        password_confirmation: passwordConfirmation,
+    })
+
     return response.data
 }
 
