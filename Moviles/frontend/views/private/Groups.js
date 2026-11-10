@@ -15,6 +15,8 @@ import {
     getOfflineList
 } from '../../services/offlineCache'
 import {useOfflineSync} from '../../store/offlineSyncStore'
+import LoadingSkeleton from '../../components/LoadingSkeleton'
+import EmptyState from '../../components/EmptyState'
 
 export default function Groups() {
     const [groups, setGroups] = useState([])
@@ -94,7 +96,7 @@ export default function Groups() {
             </View>
 
             {loading ? (
-                <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <LoadingSkeleton variant='group' count ={4} />
             ) : (
                 <FlatList
                     data={groups}
@@ -106,11 +108,13 @@ export default function Groups() {
                     ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
                     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchGroups() }} colors={[colors.primary]} />}
                     ListEmptyComponent={
-                        <View style={styles.empty}>
-                            <Ionicons name="people-outline" size={56} color={colors.border} />
-                            <Text style={styles.emptyTitle}>Sin grupos</Text>
-                            <Text style={styles.emptyText}>Crea un grupo para colaborar con otros músicos</Text>
-                        </View>
+                        <EmptyState
+                            icon="people-outline"
+                            title="Aún no tienes grupos"
+                            message="Crea un grupo para colaborar con otros músicos."
+                            actionLabel="Crear grupo"
+                            onAction={() => setShowCreate(true)}
+                        />
                     }
                 />
             )}
@@ -155,7 +159,7 @@ const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: { backgroundColor: colors.surface, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
     title: { fontSize: 26, fontWeight: '700', color: colors.text },
-    list: { padding: spacing.md, paddingBottom: 90 },
+    list: { flexGrow: 1, padding: spacing.md, paddingBottom: 90 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
     emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },

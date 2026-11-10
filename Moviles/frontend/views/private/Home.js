@@ -16,6 +16,8 @@ import {
     removeOfflineData
 } from '../../services/offlineCache'
 import { useOfflineSync } from '../../store/offlineSyncStore'
+import LoadingSkeleton from '../../components/LoadingSkeleton'
+import EmptyState from '../../components/EmptyState'
 
 export default function Home() {
     const [allSongs, setAllSongs] = useState([])
@@ -252,9 +254,7 @@ export default function Home() {
             )}
 
             {loading ? (
-                <View style={styles.center}>
-                    <ActivityIndicator size="large" color={colors.primary} />
-                </View>
+                <LoadingSkeleton variant="song" count={5} />
             ) : (
                 <FlatList
                     data={songs}
@@ -280,11 +280,13 @@ export default function Home() {
                         <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchSongs() }} colors={[colors.primary]} />
                     }
                     ListEmptyComponent={
-                        <View style={styles.empty}>
-                            <Ionicons name="musical-notes-outline" size={56} color={colors.border} />
-                            <Text style={styles.emptyTitle}>Sin canciones</Text>
-                            <Text style={styles.emptyText}>Crea tu primera canción con el botón +</Text>
-                        </View>
+                        <EmptyState
+                            icon="musical-notes-outline"
+                            title="Aún no hay canciones"
+                            message="Crea tu primera canción para verla aquí."
+                            actionLabel="Crear canción"
+                            onAction={() => navigation.navigate('CreateSong')}
+                        />
                     }
                 />
             )}
@@ -307,7 +309,7 @@ const createStyles = (colors) => StyleSheet.create({
         borderWidth: 1, borderColor: colors.border,
     },
     searchInput: { flex: 1, fontSize: 15, color: colors.text, height: 34 },
-    list: { padding: spacing.md, paddingBottom: 90 },
+    list: { flexGrow: 1, padding: spacing.md, paddingBottom: 90 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
     emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },

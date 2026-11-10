@@ -28,7 +28,7 @@ const createStyles = (colors) => StyleSheet.create({
     card: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.surface, borderRadius: radius.md,
-        padding: spacing.md, ...shadow.sm,
+        padding: spacing.md, borderWidth: 1, borderColor: colors.border, ...shadow.sm,
     },
     iconContainer: {
         width: 42, height: 42, borderRadius: radius.full,

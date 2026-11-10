@@ -22,6 +22,27 @@ import {
 import { enqueueOfflineSongDelete } from '../../services/offlineSongs'
 import {enqueueCollectionSongAddition} from '../../services/offlineCollections'
 import { submitReport } from '../../services/moderation'
+import LoadingSkeleton from '../../components/LoadingSkeleton'
+
+const getSectionKey = (section, index) =>
+    section.id ?? `${section.title}-${index}`
+
+const getSectionShortLabel = (section) => {
+    const title = section.title || section.type || ''
+    const number = title.match(/\d+/)?.[0] || ''
+    const type = (section.type || title.replace(/\s*\d+$/, '')).trim().toLowerCase()
+    const abbreviations = {
+        intro: 'I',
+        verso: 'V',
+        'pre-coro': 'PC',
+        coro: 'C',
+        puente: 'P',
+        outro: 'O',
+    }
+    const prefix = abbreviations[type] || type.slice(0, 2).toUpperCase()
+
+    return `${prefix}${number}`
+}
 
 export default function SongDetail() {
     const route = useRoute()
@@ -37,12 +58,17 @@ export default function SongDetail() {
     const [collections, setCollections] = useState([])
     const [showAddToCollection, setShowAddToCollection] = useState(false)
     const [transposedSections, setTransposedSections] = useState(null)
+    const [activeSectionKey, setActiveSectionKey] = useState(null)
     const { colors } = useTheme()
     const styles = createStyles(colors)
     const lyricsScrollRef = useRef(null)
     const sectionPositions = useRef({})
 
-    useEffect(() => { loadSong() }, [id])
+    useEffect(() => {
+        sectionPositions.current = {}
+        setActiveSectionKey(null)
+        loadSong()
+    }, [id])
 
     const deleteCurrentSong = async() => {
         if(String(id).startsWith('local-')){
@@ -229,7 +255,7 @@ export default function SongDetail() {
         }
     }
 
-    if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
+    if (loading) return <LoadingSkeleton variant='song' count={4} />
 
     const isOwner = song?.id_user === user?.id
     const visibleSections = transposedSections || song?.sections || []
@@ -309,10 +335,82 @@ export default function SongDetail() {
                 </View>
             )}
 
+            {canNavigateSections && (
+                <View style={styles.sectionNavigator}>
+                    <Text style={styles.sectionNavigatorTitle}>ESTRUCTURA</Text>
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.sectionNavContent}
+                    >
+                        {visibleSections.map((section, index) => {
+                            const key = getSectionKey(section, index)
+                            const isActive = activeSectionKey
+                                ? activeSectionKey === key
+                                : index === 0
+
+                            return (
+                                <TouchableOpacity
+                                    key={key}
+                                    style={[
+                                        styles.sectionNavButton,
+                                        isActive && styles.sectionNavButtonActive,
+                                    ]}
+                                    accessibilityRole="button"
+                                    accessibilityLabel={`Ir a ${section.title}`}
+                                    accessibilityState={{ selected: isActive }}
+                                    onPress={() => {
+                                        const y = sectionPositions.current[key]
+
+                                        if (typeof y === 'number') {
+                                            setActiveSectionKey(key)
+                                            lyricsScrollRef.current?.scrollTo({
+                                                y,
+                                                animated: true,
+                                            })
+                                        }
+                                    }}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.sectionNavText,
+                                            isActive && styles.sectionNavTextActive,
+                                        ]}
+                                    >
+                                        {getSectionShortLabel(section)}
+                                    </Text>
+                                </TouchableOpacity>
+                            )
+                        })}
+                    </ScrollView>
+                </View>
+            )}
+
             <ScrollView
                 ref={lyricsScrollRef}
                 style={styles.lyricsScroll}
                 contentContainerStyle={styles.lyricsContent}
+                scrollEventThrottle={16}
+                onScroll={({ nativeEvent }) => {
+                    if (!visibleSections.length) return
+
+                    const currentY = nativeEvent.contentOffset.y + 72
+                    let currentSection = visibleSections[0]
+                    let currentIndex = 0
+
+                    visibleSections.forEach((section, index) => {
+                        const key = getSectionKey(section, index)
+                        const position = sectionPositions.current[key]
+
+                        if (typeof position === 'number' && position <= currentY) {
+                            currentSection = section
+                            currentIndex = index
+                        }
+                    })
+
+                    const key = getSectionKey(currentSection, currentIndex)
+                    if (key !== activeSectionKey) setActiveSectionKey(key)
+                }}
             >
                 {transposedLyric !== null ? (
                     <ChordProViewer
@@ -321,7 +419,7 @@ export default function SongDetail() {
                     />
                 ) : visibleSections.length > 0 ? (
                     visibleSections.map((section, index) => {
-                        const sectionKey = section.id ?? `${section.title}-${index}`
+                        const sectionKey = getSectionKey(section, index)
 
                         return (
                             <View
@@ -349,45 +447,6 @@ export default function SongDetail() {
                     />
                 )}
             </ScrollView>
-
-            {canNavigateSections && (
-                <ScrollView
-                    style={styles.sectionNavigator}
-                    contentContainerStyle={styles.sectionNavigatorContent}
-                    nestedScrollEnabled
-                >
-                    {visibleSections.map((section, index) => {
-                        const sectionKey =
-                            section.id ?? `${section.title}-${index}`
-
-                        return (
-                            <TouchableOpacity
-                                key={sectionKey}
-                                style={styles.sectionNavButton}
-                                accessibilityRole="button"
-                                accessibilityLabel={`Ir a ${section.title}`}
-                                onPress={() => {
-                                    const y = sectionPositions.current[sectionKey]
-
-                                    if(typeof y === 'number'){
-                                        lyricsScrollRef.current?.scrollTo({
-                                            y,
-                                            animated: true,
-                                        })
-                                    }
-                                }}
-                            >
-                                <Text
-                                    style={styles.sectionNavText}
-                                    numberOfLines={1}
-                                >
-                                    {section.title}
-                                </Text>
-                            </TouchableOpacity>
-                        )
-                    })}
-                </ScrollView>
-            )}
 
             <Modal visible={showAddToCollection} transparent animationType="slide">
                 <View style={styles.overlay}>
@@ -450,33 +509,45 @@ const createStyles = (colors) => StyleSheet.create({
         color: colors.primary,
         marginBottom: spacing.sm,
     },
-        sectionNavigator: {
-        position: 'absolute',
-        right: spacing.sm,
-        top: '38%',
-        maxHeight: 220,
-        maxWidth: 110,
-        zIndex: 5,
-        elevation: 5,
+    sectionNavigator: {
         backgroundColor: colors.surface,
-        borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: colors.border,
-        padding: spacing.xs,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+        paddingTop: spacing.sm,
+        paddingBottom: spacing.sm,
     },
-    sectionNavigatorContent: {
+    sectionNavigatorTitle: {
+        marginHorizontal: spacing.md,
+        marginBottom: spacing.xs,
+        color: colors.textMuted,
+        fontSize: 10,
+        fontWeight: '700',
+        letterSpacing: 1,
+    },
+    sectionNavContent: {
+        flexDirection: 'row',
         gap: spacing.xs,
+        paddingHorizontal: spacing.md,
     },
     sectionNavButton: {
-        minHeight: 36,
+        minWidth: 42,
+        height: 36,
         justifyContent: 'center',
         paddingHorizontal: spacing.sm,
-        borderRadius: radius.sm,
-        backgroundColor: colors.primaryLight,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: colors.border,
+        borderRadius: radius.full,
+        backgroundColor: colors.background,
+    },
+    sectionNavButtonActive: {
+        backgroundColor: colors.primary,
+        borderColor: colors.primary,
     },
     sectionNavText: {
-        color: colors.primary,
-        fontSize: 11,
+        color: colors.textSecondary,
+        fontSize: 12,
         fontWeight: '700',
     },
+    sectionNavTextActive: { color: colors.primaryText },
 })

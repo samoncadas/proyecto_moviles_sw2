@@ -4,15 +4,19 @@ import { spacing, radius, shadow } from '../styles/theme'
 import { useTheme } from '../store/themeStore'
 
 const PERMISSION_CONFIG = {
-    admin:  { label: 'Admin',  bg: '#FEE2E2', text: '#B91C1C' },
-    editor: { label: 'Editor', bg: '#FEF3C7', text: '#B45309' },
-    reader: { label: 'Lector', bg: '#D1FAE5', text: '#065F46' },
+    admin:  { label: 'Admin', background: 'roleAdminBg', foreground: 'roleAdminText' },
+    editor: { label: 'Editor', background: 'roleEditorBg', foreground: 'roleEditorText' },
+    reader: { label: 'Lector', background: 'roleReaderBg', foreground: 'roleReaderText' },
 }
 
 export default function GroupCard({ group, onPress }) {
     const { colors } = useTheme()
     const styles = createStyles(colors)
-    const cfg = PERMISSION_CONFIG[group.permission] || { label: group.permission, bg: '#F3F4F6', text: '#374151' }
+    const cfg = PERMISSION_CONFIG[group.permission] || {
+        label: group.permission,
+        background: 'border',
+        foreground: 'textSecondary',
+    }
 
     return (
         <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.75}>
@@ -22,8 +26,8 @@ export default function GroupCard({ group, onPress }) {
             <View style={styles.info}>
                 <Text style={styles.name} numberOfLines={1}>{group.name}</Text>
             </View>
-            <View style={[styles.badge, { backgroundColor: cfg.bg }]}>
-                <Text style={[styles.badgeText, { color: cfg.text }]}>{cfg.label}</Text>
+            <View style={[styles.badge, { backgroundColor: colors[cfg.background] }]}>
+                <Text style={[styles.badgeText, { color: colors[cfg.foreground] }]}>{cfg.label}</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
         </TouchableOpacity>
@@ -34,7 +38,7 @@ const createStyles = (colors) => StyleSheet.create({
     card: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.surface, borderRadius: radius.md,
-        padding: spacing.md, ...shadow.sm,
+        padding: spacing.md, borderWidth: 1, borderColor: colors.border, ...shadow.sm,
     },
     iconContainer: {
         width: 42, height: 42, borderRadius: radius.full,

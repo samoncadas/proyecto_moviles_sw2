@@ -13,6 +13,8 @@ import {saveOfflineData, getOfflineData, removeOfflineData } from '../../service
 import { getPendingCollectionRemovals, enqueueCollectionSongRemoval, enqueueCollectionDeletion } from '../../services/offlineCollections'
 import NetInfo from '@react-native-community/netinfo'
 import { submitReport } from '../../services/moderation'
+import LoadingSkeleton from '../../components/LoadingSkeleton'
+import EmptyState from '../../components/EmptyState'
 
 export default function CollectionDetail() {
     const route = useRoute()
@@ -295,7 +297,7 @@ export default function CollectionDetail() {
         )
     }
 
-    if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
+    if (loading) return <LoadingSkeleton variant='song' count={4} />
 
     const isOwner = collection?.id_user === user?.id
     const isGroupCollection = collection?.id_group != null
@@ -361,11 +363,11 @@ export default function CollectionDetail() {
                 contentContainerStyle={styles.list}
                 ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
                 ListEmptyComponent={
-                    <View style={styles.empty}>
-                        <Ionicons name="musical-notes-outline" size={56} color={colors.border} />
-                        <Text style={styles.emptyTitle}>Colección vacía</Text>
-                        <Text style={styles.emptyText}>Agrega canciones desde el detalle de cada canción</Text>
-                    </View>
+                    <EmptyState
+                        icon="musical-notes-outline"
+                        title="Esta colección está vacía"
+                        message="Puedes agregar canciones desde el detalle de cada canción."
+                    />
                 }
             />
 
@@ -434,7 +436,7 @@ const createStyles = (colors) => StyleSheet.create({
         backgroundColor: colors.primaryLight,
     },
     groupBadgeText: { fontSize: 13, fontWeight: '600', color: colors.primary },
-    list: { padding: spacing.md, paddingBottom: 40 },
+    list: { flexGrow: 1, padding: spacing.md, paddingBottom: 40 },
     songRow: { flexDirection: 'row', alignItems: 'center' },
     removeBtn: { padding: spacing.sm },
     empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },

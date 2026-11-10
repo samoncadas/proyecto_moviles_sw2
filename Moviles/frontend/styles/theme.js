@@ -12,6 +12,13 @@ export const colors = {
     error: '#EF4444',
     success: '#10B981',
     warning: '#F59E0B',
+    primaryText: '#FFFFFF',
+    roleAdminBg: '#FEE2E2',
+    roleAdminText: '#B91C1C',
+    roleEditorBg: '#FEF3C7',
+    roleEditorText: '#B45309',
+    roleReaderBg: '#D1FAE5',
+    roleReaderText: '#065F46',
 }
 
 export const themes = {
@@ -29,7 +36,14 @@ export const themes = {
         textMuted: '#9299A8',
         error: '#F87171',
         success: '#34D399',
-        warning: '#FBBF24'
+        warning: '#FBBF24',
+        primaryText: '#17142A',
+        roleAdminBg: '#3A242B',
+        roleAdminText: '#FDA4AF',
+        roleEditorBg: '#3B3020',
+        roleEditorText: '#FCD34D',
+        roleReaderBg: '#1F342B',
+        roleReaderText: '#86EFAC'
     },
 }
 

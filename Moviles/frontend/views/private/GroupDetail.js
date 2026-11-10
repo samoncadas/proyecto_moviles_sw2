@@ -11,13 +11,15 @@ import { useTheme } from '../../store/themeStore'
 import {saveOfflineData, getOfflineData, getOfflineList} from '../../services/offlineCache'
 import NetInfo from '@react-native-community/netinfo'
 import { submitReport, blockUser } from '../../services/moderation'
+import LoadingSkeleton from '../../components/LoadingSkeleton'
+import EmptyState from '../../components/EmptyState'
 
 const PERMISSIONS = ['admin', 'editor', 'reader']
 const PERM_LABELS = { admin: 'Admin', editor: 'Editor', reader: 'Lector' }
-const PERM_STYLES = {
-    admin:  { bg: '#FEE2E2', text: '#B91C1C' },
-    editor: { bg: '#FEF3C7', text: '#B45309' },
-    reader: { bg: '#D1FAE5', text: '#065F46' },
+const PERM_DESCRIPTIONS = {
+    admin: 'Gestiona grupo y roles',
+    editor: 'Organiza colecciones',
+    reader: 'Solo consulta',
 }
 
 export default function GroupDetail() {
@@ -45,6 +47,11 @@ export default function GroupDetail() {
     const [isOnline, setIsOnline] = useState(true)
     const { colors } = useTheme()
     const styles = createStyles(colors)
+    const permissionStyles = {
+        admin: { bg: colors.roleAdminBg, text: colors.roleAdminText },
+        editor: { bg: colors.roleEditorBg, text: colors.roleEditorText },
+        reader: { bg: colors.roleReaderBg, text: colors.roleReaderText },
+    }
 
     useEffect(() => { loadAll() }, [id])
     useEffect(() => {
@@ -299,7 +306,7 @@ export default function GroupDetail() {
         )
     }
 
-    if (loading) return <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
+    if (loading) return <LoadingSkeleton variant='collection' count={3} />
 
     const isAdmin = myPermission === 'admin'
     const canManageCollections = myPermission === 'admin' || myPermission === 'editor'
@@ -386,15 +393,15 @@ export default function GroupDetail() {
                         contentContainerStyle={styles.list}
                         ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
                         ListEmptyComponent={
-                            <View style={styles.empty}>
-                                <Ionicons name="albums-outline" size={56} color={colors.border} />
-                                <Text style={styles.emptyTitle}>Sin colecciones</Text>
-                                <Text style={styles.emptyText}>
-                                    {canManageCollections
-                                        ? 'Asigna una colección a este grupo desde el detalle de la colección'
-                                        : 'Aún no hay colecciones en este grupo'}
-                                </Text>
-                            </View>
+                            <EmptyState
+                                icon="albums-outline"
+                                title="Sin colecciones"
+                                message={
+                                    canManageCollections
+                                        ? 'Asigna una colección a este grupo desde el detalle de la colección.'
+                                        : 'Aún no hay colecciones en este grupo.'
+                                }
+                            />
                         }
                     />
                 </>
@@ -420,7 +427,10 @@ export default function GroupDetail() {
                         data={group?.members || []}
                         keyExtractor={(item) => String(item.id_user)}
                         renderItem={({ item }) => {
-                            const ps = PERM_STYLES[item.permission] || { bg: '#F3F4F6', text: '#374151' }
+                            const ps = permissionStyles[item.permission] || {
+                                bg: colors.border,
+                                text: colors.textSecondary,
+                            }
                             return (
                                 <View style={styles.memberRow}>
                                     <View style={styles.memberAvatar}>
@@ -479,10 +489,13 @@ export default function GroupDetail() {
                         contentContainerStyle={styles.list}
                         ItemSeparatorComponent={() => <View style={styles.separator} />}
                         ListEmptyComponent={
-                            <View style={styles.empty}>
-                                <Ionicons name="people-outline" size={56} color={colors.border} />
-                                <Text style={styles.emptyTitle}>Sin miembros</Text>
-                            </View>
+                            <EmptyState
+                                icon="people-outline"
+                                title="Sin miembros"
+                                message="Invita a otras personas para colaborar en este grupo."
+                                actionLabel={isAdmin ? 'Invitar miembro' : undefined}
+                                onAction={isAdmin ? () => setShowAdd(true) : undefined}
+                            />
                         }
                     />
                 </>
@@ -502,9 +515,14 @@ export default function GroupDetail() {
                                     onPress={() => setEditPerm(p)}
                                     disabled={!isOnline}
                                 >
-                                    <Text style={[styles.permOptionText, editPerm === p && styles.permOptionTextActive]}>
-                                        {PERM_LABELS[p]}
-                                    </Text>
+                                    <View style={styles.permOptionContent}>
+                                        <Text style={[styles.permOptionText, editPerm === p && styles.permOptionTextActive]}>
+                                            {PERM_LABELS[p]}
+                                        </Text>
+                                        <Text style={[styles.permOptionDescription, editPerm === p && styles.permOptionTextActive]}>
+                                            {PERM_DESCRIPTIONS[p]}
+                                        </Text>
+                                    </View>
                                 </TouchableOpacity>
                             ))}
                         </View>
@@ -539,17 +557,35 @@ export default function GroupDetail() {
                             <View style={styles.permRow}>
                                 {PERMISSIONS.map((p) => (
                                     <TouchableOpacity
+                                        key={p}
                                         style={[
-                                            styles.btnPrimary,
+                                            styles.permOption,
+                                            newPerm === p && styles.permOptionActive,
                                             (!isOnline || adding) && styles.disabledAction,
                                         ]}
                                         onPress={() => setNewPerm(p)}
                                         disabled={adding || !isOnline}
-                                        activeOpacity={0.85}
+                                        accessibilityRole="radio"
+                                        accessibilityState={{ selected: newPerm === p }}
                                     >
-                                        <Text style={[styles.permOptionText, newPerm === p && styles.permOptionTextActive]}>
-                                            {PERM_LABELS[p]}
-                                        </Text>
+                                        <View style={styles.permOptionContent}>
+                                            <Text
+                                                style={[
+                                                    styles.permOptionText,
+                                                    newPerm === p && styles.permOptionTextActive,
+                                                ]}
+                                            >
+                                                {PERM_LABELS[p]}
+                                            </Text>
+                                            <Text
+                                                style={[
+                                                    styles.permOptionDescription,
+                                                    newPerm === p && styles.permOptionTextActive,
+                                                ]}
+                                            >
+                                                {PERM_DESCRIPTIONS[p]}
+                                            </Text>
+                                        </View>
                                     </TouchableOpacity>
                                 ))}
                             </View>
@@ -595,7 +631,7 @@ const createStyles = (colors) => StyleSheet.create({
     subHeaderText: { fontSize: 13, color: colors.textSecondary },
     addMemberBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     addMemberText: { fontSize: 14, fontWeight: '600', color: colors.primary },
-    list: { padding: spacing.md, paddingBottom: 40 },
+    list: { flexGrow: 1, padding: spacing.md, paddingBottom: 40 },
     collectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     deleteBtn: { padding: spacing.sm },
     memberRow: {
@@ -627,14 +663,29 @@ const createStyles = (colors) => StyleSheet.create({
         height: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md,
         paddingHorizontal: spacing.md, fontSize: 15, color: colors.text, backgroundColor: colors.background,
     },
-    permRow: { flexDirection: 'row', gap: spacing.sm },
+    permRow: { flexDirection: 'row', gap: spacing.xs },
     permOption: {
-        flex: 1, height: 40, borderRadius: radius.md, borderWidth: 1.5,
-        borderColor: colors.border, alignItems: 'center', justifyContent: 'center',
+        flex: 1,
+        minHeight: 68,
+        paddingHorizontal: spacing.xs,
+        paddingVertical: spacing.sm,
+        borderRadius: radius.md,
+        borderWidth: 1.5,
+        borderColor: colors.border,
+        backgroundColor: colors.surface,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     permOptionActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-    permOptionText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
-    permOptionTextActive: { color: colors.white },
+    permOptionContent: { alignItems: 'center', gap: 3 },
+    permOptionText: { fontSize: 13, fontWeight: '700', color: colors.text },
+    permOptionDescription: {
+        fontSize: 10,
+        lineHeight: 13,
+        textAlign: 'center',
+        color: colors.textSecondary,
+    },
+    permOptionTextActive: { color: colors.primaryText },
     btnPrimary: {
         height: 52, borderRadius: radius.full, backgroundColor: colors.primary,
         alignItems: 'center', justifyContent: 'center', ...shadow.primary,

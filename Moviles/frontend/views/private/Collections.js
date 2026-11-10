@@ -15,6 +15,8 @@ import {
     getOfflineList
 } from '../../services/offlineCache'
 import { enqueueOfflineCollection, getAllPendingCollectionOperations } from '../../services/offlineCollections'
+import LoadingSkeleton from '../../components/LoadingSkeleton'
+import EmptyState from '../../components/EmptyState'
 
 export default function Collections() {
     const [collections, setCollections] = useState([])
@@ -176,7 +178,7 @@ export default function Collections() {
             </View>
 
             {loading ? (
-                <View style={styles.center}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <LoadingSkeleton variant='collection' count={4} />    
             ) : (
                 <FlatList
                     data={collections}
@@ -188,11 +190,13 @@ export default function Collections() {
                     ItemSeparatorComponent={() => <View style={{ height: spacing.sm }} />}
                     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchCollections() }} colors={[colors.primary]} />}
                     ListEmptyComponent={
-                        <View style={styles.empty}>
-                            <Ionicons name="albums-outline" size={56} color={colors.border} />
-                            <Text style={styles.emptyTitle}>Sin colecciones</Text>
-                            <Text style={styles.emptyText}>Crea una colección para organizar tus canciones</Text>
-                        </View>
+                        <EmptyState
+                            icon="albums-outline"
+                            title="Aún no tienes colecciones"
+                            message="Organiza tus canciones creando una colección."
+                            actionLabel="Crear colección"
+                            onAction={() => setShowCreate(true)}
+                        />
                     }
                 />
             )}
@@ -232,7 +236,7 @@ const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: { backgroundColor: colors.surface, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
     title: { fontSize: 26, fontWeight: '700', color: colors.text },
-    list: { padding: spacing.md, paddingBottom: 90 },
+    list: { flexGrow: 1, padding: spacing.md, paddingBottom: 90 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
     emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
