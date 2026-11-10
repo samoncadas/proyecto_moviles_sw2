@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View, Text, TouchableOpacity, Alert, StyleSheet, Linking, FlatList, Modal, Switch } from 'react-native'
+import { View, Text, TouchableOpacity, Alert, StyleSheet, Linking, FlatList, Modal, Switch, ScrollView } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useAuth } from '../../store/authStore'
@@ -18,6 +18,7 @@ export default function Profile() {
     const [loadingBlockedUsers, setLoadingBlockedUsers] = useState(false)
     const [moderationReports, setModerationReports] = useState([])
     const [reportsModalVisible, setReportsModalVisible] = useState(false)
+    const [expandedSection, setExpandedSection] = useState(null)
     const { colors, isDark, toggleTheme } = useTheme()
     const styles = createStyles(colors)
 
@@ -196,6 +197,36 @@ export default function Profile() {
     }
 
     const initial = user?.name?.charAt(0)?.toUpperCase() || '?'
+    const toggleSection = (section) => {
+        setExpandedSection((current) => current === section ? null : section)
+    }
+
+    const renderSectionHeader = (section, title, description, icon) => {
+        const expanded = expandedSection === section
+
+        return (
+            <TouchableOpacity
+                style={styles.sectionHeader}
+                onPress={() => toggleSection(section)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}
+            >
+                <View style={styles.sectionIcon}>
+                    <Ionicons name={icon} size={20} color={colors.primary} />
+                </View>
+                <View style={styles.sectionInfo}>
+                    <Text style={styles.sectionTitle}>{title}</Text>
+                    <Text style={styles.sectionDescription}>{description}</Text>
+                </View>
+                <Ionicons
+                    name={expanded ? 'chevron-up' : 'chevron-down'}
+                    size={18}
+                    color={colors.textMuted}
+                />
+            </TouchableOpacity>
+        )
+    }
 
     return (
         <View style={styles.container}>
@@ -203,6 +234,7 @@ export default function Profile() {
                 <Text style={styles.title}>Perfil</Text>
             </View>
 
+            <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <View style={styles.avatarCard}>
                 <View style={styles.avatarCircle}>
                     <Text style={styles.avatarInitial}>{initial}</Text>
@@ -216,6 +248,9 @@ export default function Profile() {
                 )}
             </View>
 
+            <View style={styles.accordionCard}>
+                {renderSectionHeader('preferences', 'Preferencias', 'Apariencia y lectura', 'options-outline')}
+                {expandedSection === 'preferences' && <View style={styles.sectionContent}>
             <View style={styles.accessibilityCard}>
                 <View style={styles.accessibilityHeading}>
                     <View style={styles.accessibilityIcon}>
@@ -251,8 +286,26 @@ export default function Profile() {
                 </View>
                 <Text style={styles.accessibilityRange}>Mínimo 80% · Máximo 160% · Toca el porcentaje para restablecer</Text>
             </View>
+            <View style={styles.actionRow}>
+                <View style={[styles.actionIconRed, { backgroundColor: colors.primaryLight }]}>
+                    <Ionicons name={isDark ? 'moon' : 'sunny'} size={20} color={colors.primary} />
+                </View>
+                <Text style={[styles.actionTextRed, { color: colors.text }]}>Modo oscuro</Text>
+                <Switch
+                    value={isDark}
+                    onValueChange={toggleTheme}
+                    trackColor={{ false: colors.border, true: colors.primary }}
+                    thumbColor={colors.white}
+                    accessibilityRole="switch"
+                    accessibilityLabel="Activar modo oscuro"
+                />
+            </View>
+                </View>}
+            </View>
 
-            <View style={styles.actionsCard}>
+            <View style={styles.accordionCard}>
+                {renderSectionHeader('privacy', 'Privacidad y seguridad', 'Términos y usuarios bloqueados', 'shield-checkmark-outline')}
+                {expandedSection === 'privacy' && <View style={styles.sectionContent}>
                 {!user?.terms_accepted_at && (
                     <TouchableOpacity
                         style={styles.actionRow}
@@ -273,27 +326,6 @@ export default function Profile() {
                     </TouchableOpacity>
                 )}
 
-                <View style={styles.actionRow}>
-                    <View style={[styles.actionIconRed, { backgroundColor: colors.primaryLight}]}>
-                        <Ionicons
-                            name={isDark ? 'moon' : 'sunny'}
-                            size={20}
-                            color={colors.primary}
-                        />
-                    </View>
-                    <Text style={[styles.actionTextRed, { color: colors.text }]}>
-                        Modo oscuro
-                    </Text>
-                    <Switch
-                        value={isDark}
-                        onValueChange={toggleTheme}
-                        trackColor={{ false: colors.border, true: colors.primary }}
-                        thumbColor={colors.white}
-                        accessibilityRole="switch"
-                        accessibilityLabel="Activar modo oscuro"
-                    />
-                </View>
-
                 <TouchableOpacity
                     style={styles.actionRow}
                     onPress={openBlockedUsers}
@@ -309,7 +341,12 @@ export default function Profile() {
                     <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                 </TouchableOpacity>
 
-                {user?.role === 'admin' && (
+                </View>}
+            </View>
+
+            {user?.role === 'admin' && <View style={styles.accordionCard}>
+                {renderSectionHeader('admin', 'Administración', 'Herramientas de moderación', 'shield-outline')}
+                {expandedSection === 'admin' && <View style={styles.sectionContent}>
                     <TouchableOpacity
                         style={styles.actionRow}
                         onPress={openModerationReports}
@@ -323,8 +360,12 @@ export default function Profile() {
                         </Text>
                         <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
                     </TouchableOpacity>
-                )}
+                </View>}
+            </View>}
 
+            <View style={styles.accordionCard}>
+                {renderSectionHeader('account', 'Cuenta', 'Cerrar sesión o eliminar tu cuenta', 'person-outline')}
+                {expandedSection === 'account' && <View style={styles.sectionContent}>
                 <TouchableOpacity
                     style={styles.actionRow}
                     onPress={handleLogout}
@@ -348,6 +389,8 @@ export default function Profile() {
                     <Text style={styles.actionTextRed}>Eliminar cuenta</Text>
                     <Ionicons name="chevron-forward" size={16} color={colors.textMuted}/>
                 </TouchableOpacity>
+                </View>}
+            </View>
 
                 <Modal
                     visible={blockedModalVisible}
@@ -465,7 +508,7 @@ export default function Profile() {
                     </View>
                 </Modal>
 
-            </View>
+            </ScrollView>
         </View>
     )
 }
@@ -474,6 +517,7 @@ const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: { backgroundColor: colors.surface, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
     title: { fontSize: 26, fontWeight: '700', color: colors.text },
+    content: { paddingBottom: spacing.xl },
     avatarCard: {
         backgroundColor: colors.surface, margin: spacing.md, borderRadius: radius.lg,
         padding: spacing.xl, alignItems: 'center', ...shadow.sm,
@@ -506,6 +550,39 @@ const createStyles = (colors) => StyleSheet.create({
         borderRadius: radius.full, paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
     },
     roleText: { fontSize: 13, fontWeight: '600', color: colors.primary },
+    accordionCard: {
+        backgroundColor: colors.surface,
+        marginHorizontal: spacing.md,
+        marginBottom: spacing.sm,
+        borderRadius: radius.lg,
+        ...shadow.sm,
+        overflow: 'hidden',
+    },
+    sectionHeader: {
+        minHeight: 72,
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        gap: spacing.md,
+    },
+    sectionIcon: {
+        width: 40,
+        height: 40,
+        borderRadius: radius.md,
+        backgroundColor: colors.primaryLight,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    sectionInfo: { flex: 1, gap: 3 },
+    sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+    sectionDescription: { fontSize: 12, color: colors.textSecondary },
+    sectionContent: {
+        paddingHorizontal: spacing.md,
+        paddingBottom: spacing.sm,
+        borderTopWidth: 1,
+        borderColor: colors.border,
+    },
     actionsCard: {
         backgroundColor: colors.surface, marginHorizontal: spacing.md,
         borderRadius: radius.lg, ...shadow.sm, overflow: 'hidden',
