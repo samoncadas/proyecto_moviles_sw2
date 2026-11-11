@@ -7,7 +7,7 @@ import {
 } from './offlineCache'
 import {removePendingCollectionOperationsForSong} from './offlineCollections'
 
-const queueKey = (userId) => `@chordLyrics:pending-song-creates:${userId}`
+const queueKey = (userId) => `@Encore:pending-song-creates:${userId}`
 
 async function readQueue(userId) {
     try {

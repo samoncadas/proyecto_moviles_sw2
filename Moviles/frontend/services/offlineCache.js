@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 const cacheKey = (userId, type, id) =>
-    `@chordLyrics:offline:${userId}:${type}:${id}`
+    `@Encore:offline:${userId}:${type}:${id}`
 
 export async function saveOfflineData(userId, type, id, data) {
     if (!userId || id == null || data == null) return
@@ -27,7 +27,7 @@ export async function getOfflineList(userId, type) {
     if (!userId) return []
 
     try {
-        const prefix = `@chordLyrics:offline:${userId}:${type}:`
+        const prefix = `@Encore:offline:${userId}:${type}:`
         const keys = (await AsyncStorage.getAllKeys())
             .filter((key) => key.startsWith(prefix))
 

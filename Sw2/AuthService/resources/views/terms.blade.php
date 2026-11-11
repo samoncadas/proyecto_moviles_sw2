@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Términos de uso - ChordLyrics</title>
+    <title>Términos de uso - Encore</title>
 </head>
 <body>
     <main>
         <h1>Términos de uso</h1>
 
         <p>
-            Al crear una cuenta, aceptas estas reglas para las canciones, colecciones y grupos que compartas en ChordLyrics.
+            Al crear una cuenta, aceptas estas reglas para las canciones, colecciones y grupos que compartas en Encore.
         </p>
 
         <h2>Contenido permitido</h2>
@@ -34,7 +34,7 @@
         <h2>Moderación</h2>
 
         <p>
-            ChordLyrics revisa las denuncias recibidas y puede retirar canciones, colecciones o grupos que incumplan estas reglas.
+            Encore revisa las denuncias recibidas y puede retirar canciones, colecciones o grupos que incumplan estas reglas.
         </p>
     </main>
 </body>

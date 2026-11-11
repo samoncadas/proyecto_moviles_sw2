@@ -79,10 +79,10 @@ export const deleteAccount = async (userId) =>{
             if(!userId) return false
 
             return(
-                key.startsWith(`@chordLyrics:offline:${userId}:`) ||
-                key === `@chordLyrics:pending-author-creates:${userId}` ||
-                key === `@chordLyrics:pending-collection-removals:${userId}` ||
-                key === `@chordLyrics:pending-song-creates:${userId}`
+                key.startsWith(`@Encore:offline:${userId}:`) ||
+                key === `@Encore:pending-author-creates:${userId}` ||
+                key === `@Encore:pending-collection-removals:${userId}` ||
+                key === `@Encore:pending-song-creates:${userId}`
             )
         })
 

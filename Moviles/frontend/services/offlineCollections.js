@@ -7,7 +7,7 @@ import {
 } from './offlineCache'
 
 const queueKey = (userId) =>
-    `@chordLyrics:pending-collection-removals:${userId}`
+    `@Encore:pending-collection-removals:${userId}`
 
 async function readQueue(userId) {
     try {

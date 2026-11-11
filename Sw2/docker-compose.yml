@@ -55,7 +55,7 @@ services:
     restart: always
     mem_limit: 384m
     environment:
-      APP_NAME: ChordLyrics-AuthService
+      APP_NAME: Encore-AuthService
       APP_ENV: production
       APP_DEBUG: "false"
       APP_URL: ${APP_URL:-http://localhost:8000}

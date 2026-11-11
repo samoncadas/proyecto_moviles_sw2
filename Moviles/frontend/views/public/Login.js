@@ -88,7 +88,7 @@ export default function Login() {
                     <View style={styles.logoCircle}>
                         <Ionicons name="musical-notes" size={36} color={colors.white} />
                     </View>
-                    <Text style={styles.appName}>ChordLyrics</Text>
+                    <Text style={styles.appName}>Encore</Text>
                     <Text style={styles.appTagline}>Crea. Comparte. Toca.</Text>
                 </View>
 

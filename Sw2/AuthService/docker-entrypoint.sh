@@ -3,7 +3,7 @@ set -e
 
 echo "Creando archivo .env..."
 cat > /var/www/html/.env << EOF
-APP_NAME=ChordLyrics-AuthService
+APP_NAME=Encore-AuthService
 APP_KEY=${APP_KEY}
 APP_ENV=production
 APP_DEBUG=false
@@ -31,7 +31,7 @@ MAIL_PORT=${MAIL_PORT}
 MAIL_USERNAME=${MAIL_USERNAME}
 MAIL_PASSWORD=${MAIL_PASSWORD}
 MAIL_FROM_ADDRESS=${MAIL_FROM_ADDRESS}
-MAIL_FROM_NAME=ChordLyrics
+MAIL_FROM_NAME=Encore
 EOF
 
 echo "Corriendo migraciones..."

@@ -3,7 +3,7 @@ import  AsyncStorage from '@react-native-async-storage/async-storage'
 import { themes } from '../styles/theme'
 
 const ThemeContext = createContext(null)
-const THEME_STORAGE_KEY = '@chordLyrics:theme'
+const THEME_STORAGE_KEY = '@Encore:theme'
 
 export function ThemeProvider({ children }) {
     const [mode, setmode] = useState('dark')

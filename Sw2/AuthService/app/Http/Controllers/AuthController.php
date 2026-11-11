@@ -202,11 +202,11 @@ class AuthController extends Controller
                 );
 
                 Mail::raw(
-                    "Tu código para restablecer la contraseña de ChordLyrics es: {$code}\n\nEl código vence en 10 minutos.",
+                    "Tu código para restablecer la contraseña de Encore es: {$code}\n\nEl código vence en 10 minutos.",
                     function ($message) use ($email) {
                         $message
                             ->to($email)
-                            ->subject('Recupera tu contraseña de ChordLyrics');
+                            ->subject('Recupera tu contraseña de Encore');
                     }
                 );
             } catch (\Throwable $error) {
@@ -547,11 +547,11 @@ class AuthController extends Controller
         );
 
         Mail::raw(
-            "Tu código de verificación de ChordLyrics es: {$code}\n\nEl código vence en 10 minutos.",
+            "Tu código de verificación de Encore es: {$code}\n\nEl código vence en 10 minutos.",
             function ($message) use ($user) {
                 $message
                     ->to($user->email)
-                    ->subject('Verifica tu correo de ChordLyrics');
+                    ->subject('Verifica tu correo de Encore');
             }
         );
     }

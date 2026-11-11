@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Eliminar cuenta - ChordLyrics</title>
+    <title>Eliminar cuenta - Encore</title>
     <style>
         body{
             margin: 0;
@@ -53,7 +53,7 @@
 </head>
 <body>
     <main>
-        <h1>Eliminar cuenta de ChordLyrics</h1>
+        <h1>Eliminar cuenta de Encore</h1>
         
         <p>
             Esta acción es permanente. Si hay otro usuario, tus canciones y colecciones

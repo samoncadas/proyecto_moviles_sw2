@@ -3,16 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Política de privacidad - ChordLyrics</title>
+    <title>Política de privacidad - Encore</title>
 </head>
 <body>
     <main>
-        <h1>Política de privacidad de ChordLyrics</h1>
+        <h1>Política de privacidad de Encore</h1>
         <p>Última actualización: 7 de noviembre de 2026</p>
 
         <h2>Responsable y contacto</h2>
         <p>
-            Responsable de ChordLyrics: Samuel Moncada Salazar.
+            Responsable de Encore: Samuel Moncada Salazar.
             Para preguntas sobre privacidad o solicitudes relacionadas con tus datos,
             escríbenos a <a href="mailto:samumoncada225@gmail.com">samumoncada225@gmail.com</a>.
         </p>
@@ -52,7 +52,7 @@
         <h2>Con quién se comparten</h2>
         <p>
             El contenido que agregas a un grupo puede ser visto por los integrantes
-            de ese grupo. Para operar ChordLyrics, los datos se procesan en los
+            de ese grupo. Para operar Encore, los datos se procesan en los
             servicios de autenticación, canciones, colecciones y grupos, y en la
             infraestructura de alojamiento y bases de datos que los soporta.
             No vendemos datos personales. También podemos divulgar datos cuando sea

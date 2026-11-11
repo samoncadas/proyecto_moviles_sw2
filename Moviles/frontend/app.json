@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ChordLyrics",
+    "name": "Encore",
     "slug": "chordlyrics",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -18,10 +18,10 @@
         "backgroundColor": "#534AB7"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.chordlyrics.app"
+      "package": "com.Encore.app"
     },
     "ios": {
-      "bundleIdentifier": "com.chordlyrics.app",
+      "bundleIdentifier": "com.Encore.app",
       "supportsTablet": true
     },
     "web": {
