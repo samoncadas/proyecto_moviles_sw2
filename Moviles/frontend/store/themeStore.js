@@ -6,7 +6,7 @@ const ThemeContext = createContext(null)
 const THEME_STORAGE_KEY = '@chordLyrics:theme'
 
 export function ThemeProvider({ children }) {
-    const [mode, setmode] = useState('light')
+    const [mode, setmode] = useState('dark')
 
     useEffect(() => {
         let isMounted = true
@@ -19,7 +19,7 @@ export function ThemeProvider({ children }) {
                     setmode(savedMode)
                 }
             } catch{
-                // Si no se puede leer la preferencia, se mantiene en modo claro
+                // Si no se puede leer la preferencia, se mantiene en modo oscuro
             }
         }
 

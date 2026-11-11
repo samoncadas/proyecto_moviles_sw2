@@ -2,15 +2,15 @@ import { useState, useEffect } from 'react'
 import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, StyleSheet } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { getCollection, deleteCollection, removeSongFromCollection, assignCollectionToGroup, updateCollection } from '../../services/collections'
+import { getCollection, deleteCollection, removeSongFromCollection, assignCollectionToGroup, updateCollection, addSongToCollection } from '../../services/collections'
 import { getGroups } from '../../services/groups'
-import { getSong } from '../../services/songs'
+import { getSong, getSongs } from '../../services/songs'
 import { useAuth } from '../../store/authStore'
 import SongCard from '../../components/SongCard'
 import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
-import {saveOfflineData, getOfflineData, removeOfflineData } from '../../services/offlineCache' 
-import { getPendingCollectionRemovals, enqueueCollectionSongRemoval, enqueueCollectionDeletion } from '../../services/offlineCollections'
+import {saveOfflineData, getOfflineData, removeOfflineData, getOfflineList } from '../../services/offlineCache' 
+import { getPendingCollectionRemovals, enqueueCollectionSongRemoval, enqueueCollectionDeletion, enqueueCollectionSongAddition } from '../../services/offlineCollections'
 import NetInfo from '@react-native-community/netinfo'
 import { submitReport } from '../../services/moderation'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
@@ -25,6 +25,10 @@ export default function CollectionDetail() {
     const [collection, setCollection] = useState(null)
     const [songs, setSongs] = useState([])
     const [loading, setLoading] = useState(true)
+    const [showAddSongModal, setShowAddSongModal] = useState(false)
+    const [availableSongs, setAvailableSongs] = useState([])
+    const [loadingAvailableSongs, setLoadingAvailableSongs] = useState(false)
+    const [addingSongId, setAddingSongId] = useState(null)
 
     const [showGroupModal, setShowGroupModal] = useState(false)
     const [groups, setGroups] = useState([])
@@ -99,6 +103,125 @@ export default function CollectionDetail() {
             }
         }finally {
             setLoading(false)
+        }
+    }
+
+    const openAddSongModal = async () => 
+    {
+        setShowAddSongModal(true)
+        setLoadingAvailableSongs(true)
+
+        try {
+            const res = await getSongs()
+            const allSongs = Array.isArray(res.data)
+                ? res.data
+                : res.data?.songs || []
+
+            const existingIds = new Set(
+                songs.map((song) => String(song.id))
+            )
+
+            setAvailableSongs(
+                allSongs.filter((song) => !existingIds.has(String(song.id)))
+            )
+        } catch {
+            const cachedSongs = await getOfflineList(user?.id, 'song-summary')
+            const existingIds = new Set(
+                songs.map((song) => String(song.id))
+            )
+
+            setAvailableSongs(
+                cachedSongs.filter(
+                    (song) => !existingIds.has(String(song.id))
+                )
+            )
+        } finally {
+            setLoadingAvailableSongs(false)
+        }
+    }
+
+    const handleAddSong = async (song) => {
+        setAddingSongId(String(song.id))
+
+        try {
+            let queuedOffline = false
+
+            try {
+                if (String(id).startsWith('local-collection-')) {
+                    await enqueueCollectionSongAddition(user?.id, id, song)
+                    queuedOffline = true
+                } else {
+                    await addSongToCollection(id, song.id)
+                }
+            } catch (error) {
+                if (error.response) {
+                    Alert.alert(
+                        'Error',
+                        error.response.data?.message ||
+                            'No se pudo agregar la canción'
+                    )
+                    return
+                }
+
+                try {
+                    await enqueueCollectionSongAddition(user?.id, id, song)
+                    queuedOffline = true
+                } catch {
+                    Alert.alert(
+                        'Error',
+                        'No se pudo guardar la operación en este dispositivo'
+                    )
+                    return
+                }
+            }
+
+            const nextSongs = songs.some(
+                (item) => String(item.id) === String(song.id)
+            )
+                ? songs
+                : [...songs, song]
+
+            const currentCollectionSongs = collection?.songs || []
+            const alreadyInCollection = currentCollectionSongs.some(
+                (item) => String(item.id_song) === String(song.id)
+            )
+
+            const nextCollection = {
+                ...collection,
+                songs: alreadyInCollection
+                    ? currentCollectionSongs
+                    : [
+                        ...currentCollectionSongs,
+                        {
+                            id_song: song.id,
+                            order: currentCollectionSongs.length + 1,
+                        },
+                    ],
+            }
+
+            setSongs(nextSongs)
+            setCollection(nextCollection)
+            setAvailableSongs((current) =>
+                current.filter(
+                    (item) => String(item.id) !== String(song.id)
+                )
+            )
+
+            await saveOfflineData(user?.id, 'collection', id, {
+                collection: nextCollection,
+                songs: nextSongs,
+            })
+
+            Alert.alert(
+                queuedOffline ? 'Guardado' : 'Listo',
+                queuedOffline
+                    ? 'La canción se agregará cuando vuelva la conexión'
+                    : 'Canción agregada a la colección'
+            )
+        } catch {
+            Alert.alert('Error', 'No se pudo guardar la colección en este dispositivo')
+        } finally {
+            setAddingSongId(null)
         }
     }
 
@@ -309,6 +432,16 @@ export default function CollectionDetail() {
                     <Ionicons name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={styles.title} numberOfLines={1}>{collection?.name}</Text>
+                {(isOwner || isGroupCollection) && (
+                    <TouchableOpacity
+                        style={styles.iconBtn}
+                        onPress={openAddSongModal}
+                        accessibilityRole='button'
+                        accessibilityLabel='Agregar canciones a la colección'
+                    >
+                        <Ionicons name="add-circle-outline" size={24} color={colors.primary} />
+                    </TouchableOpacity>
+                )}
                 <View style={styles.headerActions}>
                     {!isOwner && isGroupCollection && (
                         <TouchableOpacity
@@ -366,7 +499,7 @@ export default function CollectionDetail() {
                     <EmptyState
                         icon="musical-notes-outline"
                         title="Esta colección está vacía"
-                        message="Puedes agregar canciones desde el detalle de cada canción."
+                        message="Puedes agregar canciones con el botón + de la parte superior."
                     />
                 }
             />
@@ -411,6 +544,102 @@ export default function CollectionDetail() {
                         )}
                         <TouchableOpacity style={styles.btnCancel} onPress={() => setShowGroupModal(false)}>
                             <Text style={styles.btnCancelText}>Cancelar</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
+
+            <Modal
+                visible={showAddSongModal}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setShowAddSongModal(false)}
+            >
+                <View style={styles.overlay}>
+                    <View style={styles.sheet}>
+                        <Text style={styles.sheetTitle}>Agregar canciones</Text>
+
+                        {loadingAvailableSongs ? (
+                            <ActivityIndicator
+                                size="large"
+                                color={colors.primary}
+                                style={{ paddingVertical: spacing.lg }}
+                            />
+                        ) : availableSongs.length === 0 ? (
+                            <View style={styles.emptyModal}>
+                                <Ionicons
+                                    name="musical-notes-outline"
+                                    size={40}
+                                    color={colors.border}
+                                />
+                                <Text style={styles.emptyModalText}>
+                                    No hay más canciones disponibles para agregar
+                                </Text>
+                            </View>
+                        ) : (
+                            <FlatList
+                                data={availableSongs}
+                                keyExtractor={(item) => String(item.id)}
+                                renderItem={({ item }) => (
+                                    <TouchableOpacity
+                                        style={[
+                                            styles.groupOption,
+                                            addingSongId && styles.disabledAction,
+                                        ]}
+                                        onPress={() => handleAddSong(item)}
+                                        disabled={addingSongId !== null}
+                                        activeOpacity={0.7}
+                                    >
+                                        <View style={styles.groupOptionIcon}>
+                                            <Ionicons
+                                                name="musical-note"
+                                                size={18}
+                                                color={colors.primary}
+                                            />
+                                        </View>
+
+                                        <View style={{ flex: 1 }}>
+                                            <Text
+                                                style={styles.groupOptionText}
+                                                numberOfLines={1}
+                                            >
+                                                {item.name}
+                                            </Text>
+                                            <Text
+                                                style={styles.songAuthors}
+                                                numberOfLines={1}
+                                            >
+                                                {item.authors?.map((author) => author.name).join(', ') ||
+                                                    'Sin autor'}
+                                            </Text>
+                                        </View>
+
+                                        {addingSongId === String(item.id) ? (
+                                            <ActivityIndicator
+                                                size="small"
+                                                color={colors.primary}
+                                            />
+                                        ) : (
+                                            <Ionicons
+                                                name="add"
+                                                size={20}
+                                                color={colors.primary}
+                                            />
+                                        )}
+                                    </TouchableOpacity>
+                                )}
+                                ItemSeparatorComponent={() => (
+                                    <View style={styles.groupSeparator} />
+                                )}
+                                style={styles.groupList}
+                            />
+                        )}
+
+                        <TouchableOpacity
+                            style={styles.btnCancel}
+                            onPress={() => setShowAddSongModal(false)}
+                        >
+                            <Text style={styles.btnCancelText}>Cerrar</Text>
                         </TouchableOpacity>
                     </View>
                 </View>
@@ -466,4 +695,9 @@ const createStyles = (colors) => StyleSheet.create({
     disabledAction: {
         opacity: 0.45,
     },
+    songAuthors: {
+        fontSize: 12,
+        color: colors.textSecondary,
+        marginTop: 2,
+    }
 })

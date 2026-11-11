@@ -3,7 +3,7 @@ import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getGroup, deleteGroup, addMember, removeMember, updateMember } from '../../services/groups'
-import { getGroupCollections, deleteCollection, deleteGroupCollection } from '../../services/collections'
+import { getCollections, getGroupCollections, deleteCollection, deleteGroupCollection, assignCollectionToGroup } from '../../services/collections'
 import { useAuth } from '../../store/authStore'
 import CollectionCard from '../../components/CollectionCard'
 import { spacing, radius, shadow } from '../../styles/theme'
@@ -33,6 +33,11 @@ export default function GroupDetail() {
     const [loading, setLoading] = useState(true)
     const [myPermission, setMyPermission] = useState(null)
     const [activeTab, setActiveTab] = useState('collections')
+
+    const [showAddCollection, setShowAddCollection] = useState(false)
+    const [availableCollections, setAvailableCollections] = useState([])
+    const [loadingAvailableCollections, setLoadingAvailableCollections] = useState(false)
+    const [assigningCollectionId, setAssigningCollectionId] = useState(null)
 
     const [showAdd, setShowAdd] = useState(false)
     const [newEmail, setNewEmail] = useState('')
@@ -121,6 +126,64 @@ export default function GroupDetail() {
                 (cachedCollections || []).filter((collection) =>
                     availableIds.has(String(collection._id || collection.id)))
             )
+        }
+    }
+
+    const openAddCollectionModal = async () => {
+        setShowAddCollection(true)
+        setLoadingAvailableCollections(true)
+
+        try {
+            const res = await getCollections()
+            const allCollections = res.data.collections || res.data || []
+
+            const currentIds = new Set(
+                collections.map((collection) =>
+                    String(collection._id || collection.id)
+                )
+            )
+
+            setAvailableCollections(
+                allCollections.filter((collection) => {
+                    const collectionId = collection._id || collection.id
+
+                    return (
+                        String(collection.id_user) === String(user?.id) &&
+                        collection.id_group == null &&
+                        !currentIds.has(String(collectionId))
+                    )
+                })
+            )
+        } catch {
+            Alert.alert('Error', 'No se pudieron cargar tus colecciones')
+            setShowAddCollection(false)
+        } finally {
+            setLoadingAvailableCollections(false)
+        }
+    }
+
+    const handleAddCollectionToGroup = async (collection) => {
+        const collectionId = collection._id || collection.id
+        setAssigningCollectionId(String(collectionId))
+
+        try {
+            await assignCollectionToGroup(collectionId, id)
+
+            setCollections((current) => [
+                ...current,
+                { ...collection, id_group: id },
+            ])
+            setShowAddCollection(false)
+            Alert.alert('Listo', 'Colección agregada al grupo')
+            loadCollections()
+        } catch (error) {
+            Alert.alert(
+                'Error',
+                error.response?.data?.message ||
+                    'No se pudo agregar la colección al grupo'
+            )
+        } finally {
+            setAssigningCollectionId(null)
         }
     }
 
@@ -366,7 +429,30 @@ export default function GroupDetail() {
             {activeTab === 'collections' && (
                 <>
                     <View style={styles.subHeader}>
-                        <Text style={styles.subHeaderText}>{collections.length} colección(es)</Text>
+                        <Text style={styles.subHeaderText}>
+                            {collections.length} colección(es)
+                        </Text>
+
+                        {canManageCollections && (
+                            <TouchableOpacity
+                                style={[
+                                    styles.addMemberBtn,
+                                    (!isOnline || assigningCollectionId !== null) &&
+                                        styles.disabledAction,
+                                ]}
+                                onPress={openAddCollectionModal}
+                                disabled={!isOnline || assigningCollectionId !== null}
+                                accessibilityRole='button'
+                                accessibilityLabel='Agregar una colección al grupo'
+                            >
+                                <Ionicons
+                                    name="add-circle-outline"
+                                    size={18}
+                                    color={colors.primary}
+                                />
+                                <Text style={styles.addMemberText}>Agregar</Text>
+                            </TouchableOpacity>
+                        )}
                     </View>
                     <FlatList
                         data={collections}
@@ -398,8 +484,14 @@ export default function GroupDetail() {
                                 title="Sin colecciones"
                                 message={
                                     canManageCollections
-                                        ? 'Asigna una colección a este grupo desde el detalle de la colección.'
+                                        ? 'Agrega una de tus colecciones personales a este grupo.'
                                         : 'Aún no hay colecciones en este grupo.'
+                                }
+                                actionLabel={
+                                    canManageCollections ? 'Agregar colección' : undefined
+                                }
+                                onAction={
+                                    canManageCollections ? openAddCollectionModal : undefined
                                 }
                             />
                         }
@@ -599,6 +691,110 @@ export default function GroupDetail() {
                     </View>
                 </KeyboardAvoidingView>
             </Modal>
+
+            <Modal
+                visible={showAddCollection}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setShowAddCollection(false)}
+            >
+                <View style={styles.overlay}>
+                    <View style={styles.sheet}>
+                        <Text style={styles.sheetTitle}>Agregar colección al grupo</Text>
+
+                        {loadingAvailableCollections ? (
+                            <ActivityIndicator
+                                size="large"
+                                color={colors.primary}
+                                style={{ paddingVertical: spacing.lg }}
+                            />
+                        ) : availableCollections.length === 0 ? (
+                            <View style={styles.emptyModal}>
+                                <Ionicons
+                                    name="albums-outline"
+                                    size={40}
+                                    color={colors.border}
+                                />
+                                <Text style={styles.emptyModalText}>
+                                    No tienes colecciones personales disponibles
+                                </Text>
+                            </View>
+                        ) : (
+                            <FlatList
+                                data={availableCollections}
+                                keyExtractor={(item) =>
+                                    String(item._id || item.id)
+                                }
+                                renderItem={({ item }) => {
+                                    const collectionId = item._id || item.id
+                                    const isAssigning =
+                                        assigningCollectionId === String(collectionId)
+
+                                    return (
+                                        <TouchableOpacity
+                                            style={[
+                                                styles.collectionOption,
+                                                assigningCollectionId !== null &&
+                                                    styles.disabledAction,
+                                            ]}
+                                            onPress={() =>
+                                                handleAddCollectionToGroup(item)
+                                            }
+                                            disabled={assigningCollectionId !== null}
+                                            activeOpacity={0.7}
+                                        >
+                                            <View style={styles.collectionOptionIcon}>
+                                                <Ionicons
+                                                    name="albums-outline"
+                                                    size={18}
+                                                    color={colors.primary}
+                                                />
+                                            </View>
+
+                                            <Text
+                                                style={styles.collectionOptionText}
+                                                numberOfLines={1}
+                                            >
+                                                {item.name}
+                                            </Text>
+
+                                            {isAssigning ? (
+                                                <ActivityIndicator
+                                                    size="small"
+                                                    color={colors.primary}
+                                                />
+                                            ) : (
+                                                <Ionicons
+                                                    name="chevron-forward"
+                                                    size={16}
+                                                    color={colors.textMuted}
+                                                />
+                                            )}
+                                        </TouchableOpacity>
+                                    )
+                                }}
+                                ItemSeparatorComponent={() => (
+                                    <View style={styles.groupSeparator} />
+                                )}
+                                style={styles.groupList}
+                            />
+                        )}
+
+                        {!isOnline && (
+                            <Text style={styles.offlineMessage}>
+                                Agregar colecciones requiere conexión a internet.
+                            </Text>
+                        )}
+
+                        <TouchableOpacity
+                            style={styles.btnCancel}
+                            onPress={() => setShowAddCollection(false)}
+                        >
+                            <Text style={styles.btnCancelText}>Cerrar</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
         </View>
     )
 }
@@ -634,6 +830,26 @@ const createStyles = (colors) => StyleSheet.create({
     list: { flexGrow: 1, padding: spacing.md, paddingBottom: 40 },
     collectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     deleteBtn: { padding: spacing.sm },
+    collectionOption: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: spacing.md,
+        gap: spacing.md,
+    },
+    collectionOptionIcon: {
+        width: 36,
+        height: 36,
+        borderRadius: radius.full,
+        backgroundColor: colors.primaryLight,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    collectionOptionText: {
+        flex: 1,
+        fontSize: 15,
+        fontWeight: '600',
+        color: colors.text,
+},
     memberRow: {
         flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface,
         paddingHorizontal: spacing.md, paddingVertical: spacing.md, gap: spacing.md,

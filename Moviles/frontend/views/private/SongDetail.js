@@ -59,12 +59,30 @@ export default function SongDetail() {
     const [showAddToCollection, setShowAddToCollection] = useState(false)
     const [transposedSections, setTransposedSections] = useState(null)
     const [activeSectionKey, setActiveSectionKey] = useState(null)
+    const [autoScroll, setAutoScroll] = useState(false)
+    const [autoScrollSpeed, setAutoScrollSpeed] = useState(1)
     const { colors } = useTheme()
     const styles = createStyles(colors)
     const lyricsScrollRef = useRef(null)
     const sectionPositions = useRef({})
+    const currentScrollY = useRef(0)
 
     useEffect(() => {
+        if (!autoScroll) return
+
+        const timer = setInterval(() => {
+            lyricsScrollRef.current?.scrollTo({
+                y: currentScrollY.current + autoScrollSpeed,
+                animated: false
+            })
+        }, 50)
+
+        return () => clearInterval(timer)
+    }, [autoScroll, autoScrollSpeed])
+
+    useEffect(() => {
+        setAutoScroll(false)
+        currentScrollY.current = 0
         sectionPositions.current = {}
         setActiveSectionKey(null)
         loadSong()
@@ -386,13 +404,81 @@ export default function SongDetail() {
                 </View>
             )}
 
+            <View style={styles.autoScrollBar}>
+                <TouchableOpacity
+                    style={[
+                        styles.autoScrollButton,
+                        autoScroll && styles.autoScrollButtonActive,
+                    ]}
+                    onPress={() => setAutoScroll((current) => !current)}
+                    accessibilityRole="button"
+                    accessibilityLabel={autoScroll ? 'Pausar desplazamiento automático': 'Iniciar desplazamiento automático'}
+                >
+                    <Ionicons
+                        name={autoScroll ? 'pause' : 'play'}
+                        size={16}
+                        color={autoScroll ? colors.primaryText : colors.primary}
+                    />
+                    <Text
+                        style={[
+                            styles.autoScrollButtonText,
+                            autoScroll && styles.autoScrollButtonTextActive,
+                        ]}
+                    >
+                        {autoScroll ? 'Pausar' : 'Autoscroll'}
+                    </Text>
+                </TouchableOpacity>
+
+                <View style={styles.autoScrollSpeedControls}>
+                    <TouchableOpacity
+                        style={[
+                            styles.autoScrollSpeedButton,
+                            autoScrollSpeed === 1 && styles.autoScrollSpeedButtonDisabled,
+                        ]}
+                        onPress={() => setAutoScrollSpeed((speed) => Math.max(1, speed - 1))}
+                        disabled={autoScrollSpeed === 1}
+                        accessibilityRole="button"
+                        accessibilityLabel="Disminuir velocidad"
+                    >
+                        <Ionicons name="remove" size={18} color={colors.primary} />
+                    </TouchableOpacity>
+
+                    <Text style={styles.autoScrollSpeedText}>
+                        Nivel {autoScrollSpeed}
+                    </Text>
+
+                    <TouchableOpacity
+                        style={[
+                            styles.autoScrollSpeedButton,
+                            autoScrollSpeed === 5 && styles.autoScrollSpeedButtonDisabled,
+                        ]}
+                        onPress={() => setAutoScrollSpeed((speed) => Math.min(5, speed + 1))}
+                        disabled={autoScrollSpeed === 5}
+                        accessibilityRole='button'
+                        accessibilityLabel='Aumentar velocidad'
+                    >
+                        <Ionicons name="add" size={18} color={colors.primary} />
+                    </TouchableOpacity>
+                </View>
+            </View>
+
             <ScrollView
                 ref={lyricsScrollRef}
                 style={styles.lyricsScroll}
                 contentContainerStyle={styles.lyricsContent}
                 scrollEventThrottle={16}
                 onScroll={({ nativeEvent }) => {
-                    if (!visibleSections.length) return
+                    currentScrollY.current = nativeEvent.contentOffset.y
+
+                    const reachedBottom =
+                        nativeEvent.layoutMeasurement.height + nativeEvent.contentOffset.y >=
+                        nativeEvent.contentSize.height - 1
+                    
+                    if(reachedBottom && autoScroll){
+                        setAutoScroll(false)
+                    }
+
+                    if(!visibleSections.length) return
 
                     const currentY = nativeEvent.contentOffset.y + 72
                     let currentSection = visibleSections[0]
@@ -506,7 +592,7 @@ const createStyles = (colors) => StyleSheet.create({
     sectionTitle: {
         fontSize: 16,
         fontWeight: '700',
-        color: colors.primary,
+        color: colors.sectionHeading,
         marginBottom: spacing.sm,
     },
     sectionNavigator: {
@@ -550,4 +636,58 @@ const createStyles = (colors) => StyleSheet.create({
         fontWeight: '700',
     },
     sectionNavTextActive: { color: colors.primaryText },
+
+    autoScrollBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+    },
+    autoScrollButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.xs,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        borderRadius: radius.full,
+        borderWidth: 1,
+        borderColor: colors.primary,
+    },
+    autoScrollButtonActive: {
+        backgroundColor: colors.primary,
+    },
+    autoScrollButtonText: {
+        color: colors.primary,
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    autoScrollButtonTextActive: {
+        color: colors.primaryText,
+    },
+    autoScrollSpeedControls: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.xs,
+    },
+    autoScrollSpeedButton: {
+        width: 32,
+        height: 32,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: radius.full,
+        backgroundColor: colors.primaryLight,
+    },
+    autoScrollSpeedButtonDisabled: {
+        opacity: 0.4,
+    },
+    autoScrollSpeedText: {
+        minWidth: 54,
+        textAlign: 'center',
+        color: colors.textSecondary,
+        fontSize: 12,
+        fontWeight: '600',
+    },
 })
