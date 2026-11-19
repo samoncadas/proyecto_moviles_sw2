@@ -7,6 +7,7 @@ import { useAccessibility } from '../../store/accessibilityStore'
 import { deleteAccount, logout, acceptTerms } from '../../services/auth'
 import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
+import EncoreAlert from '../../components/EncoreAlert'
 import { getBlockedUsers, unblockUser, getModerationReports, updateModerationReport, removeReportedContent } from '../../services/moderation'
 
 export default function Profile() {
@@ -19,8 +20,10 @@ export default function Profile() {
     const [moderationReports, setModerationReports] = useState([])
     const [reportsModalVisible, setReportsModalVisible] = useState(false)
     const [expandedSection, setExpandedSection] = useState(null)
+    const [showLogoutAlert, setShowLogoutAlert] = useState(false)
     const { colors, isDark, toggleTheme } = useTheme()
     const styles = createStyles(colors)
+    
 
     const openModerationReports = async () => {
         try{
@@ -122,18 +125,23 @@ export default function Profile() {
         )
     }
 
-    const handleLogout = () => {
-        Alert.alert('Cerrar sesión', '¿Estás seguro?', [
-            { text: 'Cancelar', style: 'cancel' },
-            {
-                text: 'Salir', style: 'destructive',
-                onPress: async () => {
-                    try { await logout() } catch {}
-                    singOut()
-                    navigation.reset({ index: 0, routes: [{ name: 'Login' }] })
-                },
-            },
-        ])
+    const handleLogout= () => {
+        setShowLogoutAlert(true)
+    }
+
+    const handleLogoutSelection = async (index) => {
+        setShowLogoutAlert(false)
+
+        if(index !== 1) return
+
+        try{
+            await logout()
+        } catch{
+
+        }
+
+        singOut()
+        navigation.reset({index: 0, routes: [{ name: 'Login' }]})
     }
 
     const handleAcceptTerms = () => {
@@ -232,6 +240,19 @@ export default function Profile() {
         <View style={styles.container}>
             <View style={styles.header}>
                 <Text style={styles.title}>Perfil</Text>
+
+                {showLogoutAlert && (
+                    <EncoreAlert
+                        title="¿Cerrar sesión"
+                        message="Tus canciones descargadas seguirán en este dispositivo para cuando vuelvas a entrar con tu cuenta."
+                        buttons={[
+                            { text: 'Seguir en Encore', style: 'cancel'},
+                            { text: 'Cerrar sesión'},
+                        ]}
+                        onSelect={handleLogoutSelection}
+                        onCancel={() => setShowLogoutAlert(false)}
+                    />
+                )}
             </View>
 
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
