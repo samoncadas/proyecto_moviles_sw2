@@ -1,7 +1,8 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { useState } from 'react'
 import {
     View, Text, TextInput, TouchableOpacity,
-    Alert, KeyboardAvoidingView, Platform,
+    KeyboardAvoidingView, Platform,
     ActivityIndicator, StyleSheet,
 } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
@@ -11,6 +12,7 @@ import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
 
 export default function ForgotPassword() {
+    const { showAlert } = useFeedback()
     const [email, setEmail] = useState('')
     const [loading, setLoading] = useState(false)
     const navigation = useNavigation()
@@ -18,7 +20,7 @@ export default function ForgotPassword() {
     const styles = createStyles(colors)
 
     const handleSend = async () => {
-        if (!email) { Alert.alert('Error', 'Por favor ingresa tu correo'); return }
+        if (!email) { showAlert('Error', 'Por favor ingresa tu correo'); return }
         setLoading(true)
         try {
             const normalizedEmail = email.trim().toLowerCase()
@@ -28,7 +30,7 @@ export default function ForgotPassword() {
                 email: normalizedEmail,
             })
         } catch (error) {
-            Alert.alert('Error', error.response?.data?.message || 'Error al enviar el correo')
+            showAlert('Error', error.response?.data?.message || 'Error al enviar el correo')
         } finally {
             setLoading(false)
         }

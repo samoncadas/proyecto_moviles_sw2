@@ -7,13 +7,16 @@ import { useOfflineSync } from '../store/offlineSyncStore'
 import OfflineSyncManager from '../services/OfflineSyncManager'
 import { enqueueCollectionSongAddition, getAllPendingCollectionOperations } from '../services/offlineCollections'
 import { addSongToCollection } from '../services/collections'
-import { Alert } from 'react-native'
+import { useFeedback } from '../store/feedbackStore'
 
 jest.mock('@react-native-async-storage/async-storage', () =>
     require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('../services/songs', () => ({ getSong: jest.fn(), deleteSong: jest.fn(), updateSong: jest.fn() }))
 jest.mock('../services/collections', () => ({ addSongToCollection: jest.fn() }))
-jest.mock('react-native', () => ({ Alert: { alert: jest.fn() } }))
+jest.mock('../store/feedbackStore', () => {
+    const feedback = { showAlert: jest.fn() }
+    return { useFeedback: () => feedback }
+})
 jest.mock('../store/authStore', () => ({ useAuth: () => ({ user: { id: 1 } }) }))
 jest.mock('../store/offlineSyncStore', () => ({ useOfflineSync: jest.fn() }))
 jest.mock('@react-native-community/netinfo', () => ({
@@ -121,5 +124,5 @@ test('un cambio de rol descarta la edición rechazada y permite sincronizar otra
     expect(await sync()).toMatchObject({ pendingCount: 0 })
     expect(addSongToCollection).toHaveBeenCalledWith('personal', song.id)
     expect(await getAllPendingCollectionOperations(1)).toEqual([])
-    expect(Alert.alert).toHaveBeenCalled()
+    expect(useFeedback().showAlert).toHaveBeenCalled()
 })

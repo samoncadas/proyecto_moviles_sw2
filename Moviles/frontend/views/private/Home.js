@@ -1,8 +1,9 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { isNetworkFailure, loadSongForUser, reconcileSongCatalog, visibleCachedSongs } from '../../services/songCache'
 import { useState, useCallback } from 'react'
 import {
     View, Text, FlatList, TouchableOpacity, TextInput,
-    ActivityIndicator, Alert, RefreshControl, StyleSheet,
+    ActivityIndicator, RefreshControl, StyleSheet,
 } from 'react-native'
 import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
@@ -21,6 +22,7 @@ import LoadingSkeleton from '../../components/LoadingSkeleton'
 import EmptyState from '../../components/EmptyState'
 
 export default function Home() {
+    const { showAlert, showToast } = useFeedback()
     const [allSongs, setAllSongs] = useState([])
     const [search, setSearch] = useState('')
     const [loading, setLoading] = useState(true)
@@ -101,7 +103,7 @@ export default function Home() {
         } catch (error) {
             if (!isNetworkFailure(error)) {
                 setAllSongs([])
-                Alert.alert('Error', 'No se pudo cargar el catálogo de canciones.')
+                showAlert('Error', 'No se pudo cargar el catálogo de canciones.')
                 return
             }
             const cachedSummaries = await getOfflineList(user?.id, 'song-summary')
@@ -122,7 +124,7 @@ export default function Home() {
             setAllSongs(await visibleCachedSongs(user?.id, availableSongs))
             
             if(availableSongs.length === 0){
-                Alert.alert(
+                showAlert(
                     'Sin conexión',
                     'No hay canciones completas guardadas en este dispositivo'
                 )
@@ -151,9 +153,9 @@ export default function Home() {
             if (!saved) throw new Error('Canción no disponible')
 
             setOfflineSongIds((current) => new Set(current).add(songId))
-            Alert.alert('Guardada', 'Podrás abrir esta canción sin conexión')
+            showToast('Guardada', 'Podrás abrir esta canción sin conexión')
         } catch{
-            Alert.alert(
+            showAlert(
                 'Error',
                 'No se pudo guardar la canción. Comprueba tu conexión a internet e inténtalo de nuevo'
             )
@@ -180,12 +182,12 @@ export default function Home() {
                 )
             }
 
-            Alert.alert(
+            showToast(
                 'Descarga eliminada',
                 'La canción seguirá disponible cuando tengas conexión'
             )
         } catch{
-            Alert.alert('Error', 'No se pudo quitar la descarga')
+            showAlert('Error', 'No se pudo quitar la descarga')
         }
     }
 

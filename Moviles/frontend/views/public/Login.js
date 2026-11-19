@@ -1,7 +1,8 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { useState, useEffect } from 'react'
 import {
     Image, View, Text, TextInput, TouchableOpacity,
-    Alert, KeyboardAvoidingView, Platform,
+    KeyboardAvoidingView, Platform,
     ActivityIndicator, StyleSheet, ScrollView,
 } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
@@ -12,6 +13,7 @@ import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
 
 export default function Login() {
+    const { showAlert } = useFeedback()
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
@@ -29,7 +31,7 @@ export default function Login() {
 
     const handleLogin = async () => {
         if (!email || !password) {
-            Alert.alert('Error', 'Por favor completa todos los campos')
+            showAlert('Error', 'Por favor completa todos los campos')
             return
         }
         setLoading(true)
@@ -46,7 +48,7 @@ export default function Login() {
                         email: verificationEmail,
                     })
                 } catch (resendError) {
-                    Alert.alert(
+                    showAlert(
                         'Verifica tu correo',
                         resendError.response?.data?.message ||
                             'No se pudo enviar el código. Inténtalo de nuevo.'
@@ -60,7 +62,7 @@ export default function Login() {
                 return
             }
 
-            Alert.alert(
+            showAlert(
                 'Error',
                 error.response?.data?.message || 'Credenciales incorrectas'
             )

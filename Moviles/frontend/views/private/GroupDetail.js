@@ -1,5 +1,6 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { useState, useEffect } from 'react'
-import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, TextInput, StyleSheet, Touchable, KeyboardAvoidingView } from 'react-native'
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, Modal, TextInput, StyleSheet, Touchable, KeyboardAvoidingView } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { getGroup, deleteGroup, addMember, removeMember, updateMember } from '../../services/groups'
@@ -23,6 +24,7 @@ const PERM_DESCRIPTIONS = {
 }
 
 export default function GroupDetail() {
+    const { showAlert, showToast } = useFeedback()
     const route = useRoute()
     const { id } = route.params
     const navigation = useNavigation()
@@ -86,7 +88,7 @@ export default function GroupDetail() {
                     cachedGroup.members?.find((m) => m.id_user === user?.id)?.permission
                 )
             } else{
-                Alert.alert('Error', 'No hay conexión y este grupo no está guardado')
+                showAlert('Error', 'No hay conexión y este grupo no está guardado')
                 navigation.goBack()
                 return
             }
@@ -155,7 +157,7 @@ export default function GroupDetail() {
                 })
             )
         } catch {
-            Alert.alert('Error', 'No se pudieron cargar tus colecciones')
+            showAlert('Error', 'No se pudieron cargar tus colecciones')
             setShowAddCollection(false)
         } finally {
             setLoadingAvailableCollections(false)
@@ -174,10 +176,10 @@ export default function GroupDetail() {
                 { ...collection, id_group: id },
             ])
             setShowAddCollection(false)
-            Alert.alert('Listo', 'Colección agregada al grupo')
+            showToast('Listo', 'Colección agregada al grupo')
             loadCollections()
         } catch (error) {
-            Alert.alert(
+            showAlert(
                 'Error',
                 error.response?.data?.message ||
                     'No se pudo agregar la colección al grupo'
@@ -195,7 +197,7 @@ export default function GroupDetail() {
             setShowAdd(false); setNewEmail(''); setNewPerm('reader')
             const res = await getGroup(id)
             setGroup(res.data.group || res.data)
-        } catch (e) { Alert.alert('Error', e.response?.data?.message || 'Error al agregar') }
+        } catch (e) { showAlert('Error', e.response?.data?.message || 'Error al agregar') }
         finally { setAdding(false) }
     }
 
@@ -216,14 +218,14 @@ export default function GroupDetail() {
             setGroup(g)
             setMyPermission(g.members?.find((m) => m.id_user === user?.id)?.permission)
         } catch (e) {
-            Alert.alert('Error', e.response?.data?.message || 'No se pudo actualizar el permiso')
+            showAlert('Error', e.response?.data?.message || 'No se pudo actualizar el permiso')
         } finally {
             setSavingPerm(false)
         }
     }
 
     const handleRemoveMember = (userId) => {
-        Alert.alert('Remover', '¿Remover este miembro?', [
+        showAlert('Remover', '¿Remover este miembro?', [
             { text: 'Cancelar', style: 'cancel' },
             {
                 text: 'Remover', style: 'destructive', onPress: async () => {
@@ -231,14 +233,14 @@ export default function GroupDetail() {
                         await removeMember(id, userId)
                         const res = await getGroup(id)
                         setGroup(res.data.group || res.data)
-                    } catch { Alert.alert('Error', 'No se pudo remover') }
+                    } catch { showAlert('Error', 'No se pudo remover') }
                 }
             },
         ])
     }
 
     const handleReportMember = (member) => {
-        Alert.alert(
+        showAlert(
             'Denunciar usuario',
             `¿Por qué quieres denunciar a ${member.name || 'este usuario'}?`,
             [
@@ -252,9 +254,9 @@ export default function GroupDetail() {
                                 targetId: member.id_user,
                                 reason: 'harassment',
                             })
-                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
                         } catch {
-                            Alert.alert('Error', 'No se pudo enviar la denuncia')
+                            showAlert('Error', 'No se pudo enviar la denuncia')
                         }
                     },
                 },
@@ -267,9 +269,9 @@ export default function GroupDetail() {
                                 targetId: member.id_user,
                                 reason: 'other',
                             })
-                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
                         } catch {
-                            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+                            showAlert('Error', 'No se pudo enviar la denuncia.')
                         }
                     },
                 },
@@ -278,7 +280,7 @@ export default function GroupDetail() {
     }
 
     const handleBlockMember = (member) => {
-        Alert.alert(
+        showAlert(
             'Bloquear usuario',
             `¿Quieres bloquear a ${member.name || 'este usuario'}?`,
             [
@@ -289,9 +291,9 @@ export default function GroupDetail() {
                     onPress: async () => {
                         try{
                             await blockUser(member.id_user)
-                            Alert.alert('Usuario bloqueado', 'Puedes desbloquearlo desde la lista de bloqueados.')
+                            showAlert('Usuario bloqueado', 'Puedes desbloquearlo desde la lista de bloqueados.')
                         } catch {
-                            Alert.alert('Error', 'No se pudo bloquear al usuario')
+                            showAlert('Error', 'No se pudo bloquear al usuario')
                         }
                     }
                 }
@@ -300,7 +302,7 @@ export default function GroupDetail() {
     }
 
     const handleDeleteCollection = (colId, isOwner) => {
-        Alert.alert('Eliminar colección', '¿Eliminar esta colección del grupo?', [
+        showAlert('Eliminar colección', '¿Eliminar esta colección del grupo?', [
             { text: 'Cancelar', style: 'cancel' },
             {
                 text: 'Eliminar', style: 'destructive', onPress: async () => {
@@ -311,26 +313,26 @@ export default function GroupDetail() {
                             await deleteGroupCollection(colId)
                         }
                         loadCollections()
-                    } catch { Alert.alert('Error', 'No se pudo eliminar') }
+                    } catch { showAlert('Error', 'No se pudo eliminar') }
                 }
             },
         ])
     }
 
     const handleDeleteGroup = () => {
-        Alert.alert('Eliminar grupo', '¿Estás seguro?', [
+        showAlert('Eliminar grupo', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
             {
                 text: 'Eliminar', style: 'destructive', onPress: async () => {
                     try { await deleteGroup(id); navigation.goBack() }
-                    catch { Alert.alert('Error', 'No se pudo eliminar') }
+                    catch { showAlert('Error', 'No se pudo eliminar') }
                 }
             },
         ])
     }
 
     const handleReportGroup = () => {
-        Alert.alert(
+        showAlert(
             'Denunciar grupo',
             'Selecciona el motivo de la denuncia.',
             [
@@ -344,9 +346,9 @@ export default function GroupDetail() {
                                 targetId: id,
                                 reason: 'harassment',
                             })
-                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
                         } catch {
-                            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+                            showAlert('Error', 'No se pudo enviar la denuncia.')
                         }
                     },
                 },
@@ -359,9 +361,9 @@ export default function GroupDetail() {
                                 targetId: id,
                                 reason: 'other',
                             })
-                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
                         } catch {
-                            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+                            showAlert('Error', 'No se pudo enviar la denuncia.')
                         }
                     },
                 },

@@ -1,7 +1,7 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { useState, useCallback } from 'react'
 import {
-    View, Text, FlatList, TouchableOpacity, Alert,
-    ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet, KeyboardAvoidingView
+    View, Text, FlatList, TouchableOpacity, ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet, KeyboardAvoidingView
 } from 'react-native'
 import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
@@ -19,6 +19,7 @@ import LoadingSkeleton from '../../components/LoadingSkeleton'
 import EmptyState from '../../components/EmptyState'
 
 export default function Groups() {
+    const { showAlert } = useFeedback()
     const [groups, setGroups] = useState([])
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
@@ -62,7 +63,7 @@ export default function Groups() {
             setGroups(availableGroups)
 
             if(availableGroups.length === 0){
-                Alert.alert(
+                showAlert(
                     'Sin conexión',
                     'No hay grupos completos guardado en este dispositivo'
                 )
@@ -83,7 +84,7 @@ export default function Groups() {
             await createGroup(newName.trim())
             setNewName(''); setShowCreate(false); fetchGroups()
         } catch {
-            Alert.alert('Error', 'No se pudo crear el grupo')
+            showAlert('Error', 'No se pudo crear el grupo')
         } finally {
             setCreating(false)
         }

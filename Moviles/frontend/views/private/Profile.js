@@ -1,5 +1,6 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { useState } from 'react'
-import { View, Text, TouchableOpacity, Alert, StyleSheet, Linking, FlatList, Modal, Switch, ScrollView } from 'react-native'
+import { View, Text, TouchableOpacity, StyleSheet, Linking, FlatList, Modal, Switch, ScrollView } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import { useAuth } from '../../store/authStore'
@@ -11,6 +12,7 @@ import EncoreAlert from '../../components/EncoreAlert'
 import { getBlockedUsers, unblockUser, getModerationReports, updateModerationReport, removeReportedContent } from '../../services/moderation'
 
 export default function Profile() {
+    const { showAlert, showToast } = useFeedback()
     const { user, token, singIn, singOut } = useAuth()
     const { fontScale, canIncreaseFontSize, canDecreaseFontSize, increaseFontSize, decreaseFontSize, resetFontSize } = useAccessibility()
     const navigation = useNavigation()
@@ -31,7 +33,7 @@ export default function Profile() {
             setModerationReports(reports)
             setReportsModalVisible(true)
         } catch {
-            Alert.alert('Error', 'No se pudo cargar la cola de denuncias')
+            showAlert('Error', 'No se pudo cargar la cola de denuncias')
         }
     }
 
@@ -44,7 +46,7 @@ export default function Profile() {
                 )
             )
         } catch {
-            Alert.alert('Error', 'No se pudo actualizar la denuncia.')
+            showAlert('Error', 'No se pudo actualizar la denuncia.')
         }
     }
 
@@ -56,7 +58,7 @@ export default function Profile() {
                     ? 'la colección'
                     : 'el grupo y sus colecciones compartidas'
 
-        Alert.alert(
+        showAlert(
             'Retirar contenido',
             `Esto eliminará permanentemente ${contentName}. ¿Continuar?`,
             [
@@ -74,9 +76,9 @@ export default function Profile() {
                                         : item
                                 )
                             )
-                            Alert.alert('Contenido retirado', 'La denuncia quedó atendida.')
+                            showAlert('Contenido retirado', 'La denuncia quedó atendida.')
                         } catch (error) {
-                            Alert.alert(
+                            showAlert(
                                 'Error',
                                 error.response?.data?.message ||
                                     'No se pudo retirar el contenido.'
@@ -95,14 +97,14 @@ export default function Profile() {
             setBlockedUsers(users)
             setBlockedModalVisible(true)
         } catch {
-            Alert.alert('Error', 'No se pudo cargar la lista de bloqueados')
+            showAlert('Error', 'No se pudo cargar la lista de bloqueados')
         } finally {
             setLoadingBlockedUsers(false)
         }
     }
 
     const handleUnblockUser = (blockedUser) => {
-        Alert.alert(
+        showAlert(
             'Desbloquear usuario',
             `¿Quieres desbloquear a ${blockedUser.name}?`,
             [
@@ -117,7 +119,7 @@ export default function Profile() {
                                 (item) => String(item.id) !== String(blockedUser.id)
                             ))
                         } catch {
-                            Alert.alert('Error', 'No se pudo desbloquear al usuario')
+                            showAlert('Error', 'No se pudo desbloquear al usuario')
                         }
                     }
                 }
@@ -145,7 +147,7 @@ export default function Profile() {
     }
 
     const handleAcceptTerms = () => {
-        Alert.alert(
+        showAlert(
             'Términos de uso',
             'Debes aceptar los términos de uso para modificar canciones, colecciones y grupos.',
             [
@@ -163,9 +165,9 @@ export default function Profile() {
                                 { ...user, terms_accepted_at: result.terms_accepted_at },
                                 token
                             )
-                            Alert.alert('Listo', 'Aceptaste los términos de uso.')
+                            showToast('Listo', 'Aceptaste los términos de uso.')
                         } catch {
-                            Alert.alert('Error', 'No se pudieron guardar los términos.')
+                            showAlert('Error', 'No se pudieron guardar los términos.')
                         }
                     },
                 },
@@ -174,7 +176,7 @@ export default function Profile() {
     }
 
     const handleDeleteAccount = () => {
-        Alert.alert(
+        showAlert(
             'Eliminar cuenta',
             'Esta acción es permanente. Si existe otro usuario, tus canciones y colecciones personales se transferirán. Los grupos con otros integrantes pasarán a un administrador o al miembro más antiguo; los grupos sin otros integrantes y sus colecciones se eliminarán. Si no existe otro usuario, se eliminarán tus canciones, colecciones personales y grupos. También se eliminarán los cambios que aún no se hayan sincronizado.',
             [
@@ -190,9 +192,9 @@ export default function Profile() {
                                 index: 0,
                                 routes: [{ name: 'Login' }],
                             })
-                            Alert.alert(result.pending ? 'Eliminación en curso' : 'Cuenta eliminada', result.message)
+                            showAlert(result.pending ? 'Eliminación en curso' : 'Cuenta eliminada', result.message)
                         } catch(error){
-                            Alert.alert(
+                            showAlert(
                                 'No se pudo eliminar',
                                 error.response?.data?.message ||
                                     'Inténtalo de nuevo cuando tengas conexión.'
@@ -243,7 +245,7 @@ export default function Profile() {
 
                 {showLogoutAlert && (
                     <EncoreAlert
-                        title="¿Cerrar sesión"
+                        title="¿Cerrar sesión?"
                         message="Tus canciones descargadas seguirán en este dispositivo para cuando vuelvas a entrar con tu cuenta."
                         buttons={[
                             { text: 'Seguir en Encore', style: 'cancel'},

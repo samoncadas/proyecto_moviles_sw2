@@ -2,9 +2,10 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons'
 import { useTheme } from '../store/themeStore'
 
-export default function EncoreAlert({ title, message, buttons, onSelect, onCancel }) {
+export default function EncoreAlert({ title, message, buttons, onSelect, onCancel, severity }) {
     const { colors } = useTheme()
     const destructive = buttons.some(button => button.style === 'destructive')
+    const warning = destructive || severity === 'error'
 
     return (
         <Modal
@@ -21,9 +22,9 @@ export default function EncoreAlert({ title, message, buttons, onSelect, onCance
                     <ScrollView bounces={false} contentContainerStyle={styles.content}>
                         <Ionicons
                             accessible={false}
-                            name={destructive ? 'warning-outline' : 'information-circle-outline'}
+                            name={warning ? 'warning-outline' : 'information-circle-outline'}
                             size={30}
-                            color={destructive ? colors.error : colors.primary}
+                            color={warning ? colors.error : colors.primary}
                         />
 
                         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>

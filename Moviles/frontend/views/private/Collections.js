@@ -1,7 +1,7 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { useState, useCallback } from 'react'
 import {
-    View, Text, FlatList, TouchableOpacity, Alert,
-    ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet, KeyboardAvoidingView
+    View, Text, FlatList, TouchableOpacity, ActivityIndicator, Modal, TextInput, RefreshControl, StyleSheet, KeyboardAvoidingView
 } from 'react-native'
 import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
@@ -19,6 +19,7 @@ import LoadingSkeleton from '../../components/LoadingSkeleton'
 import EmptyState from '../../components/EmptyState'
 
 export default function Collections() {
+    const { showAlert, showToast } = useFeedback()
     const [collections, setCollections] = useState([])
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
@@ -116,7 +117,7 @@ export default function Collections() {
             setCollections(availableCollections)
 
             if(availableCollections.length === 0){
-                Alert.alert(
+                showAlert(
                     'Sin conexión',
                     'No hay colecciones completas guardadas en este dispositivo'
                 )
@@ -143,7 +144,7 @@ export default function Collections() {
             fetchCollections()
         } catch (error) {
             if (error.response) {
-                Alert.alert(
+                showAlert(
                     'Error',
                     error.response.data?.message || 'No se pudo crear la colección'
                 )
@@ -156,12 +157,12 @@ export default function Collections() {
                 setCollections((current) => [...current, localCollection])
                 setNewName('')
                 setShowCreate(false)
-                Alert.alert(
+                showToast(
                     'Guardada',
                     'La colección se creará en el servidor cuando vuelva la conexión'
                 )
             } catch {
-                Alert.alert(
+                showAlert(
                     'Error',
                     'No se pudo guardar la colección en este dispositivo'
                 )

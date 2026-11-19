@@ -9,6 +9,7 @@ import Router from './Router'
 import OfflineSyncManager from './services/OfflineSyncManager'
 import { OfflineSyncProvider } from './store/offlineSyncStore'
 import { ThemeProvider } from './store/themeStore'
+import { FeedbackProvider } from './store/feedbackStore'
 
 function SessionContent() {
     const { user } = useAuth()
@@ -33,7 +34,9 @@ export default function App() {
         <ThemeProvider>
             <AccessibilityProvider>
                 <AuthProvider>
-                    <SessionContent />
+                    <FeedbackProvider>
+                        <SessionContent />
+                    </FeedbackProvider>
                 </AuthProvider>
             </AccessibilityProvider>
         </ThemeProvider>

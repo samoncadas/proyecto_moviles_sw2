@@ -1,6 +1,7 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { downloadMissingSongs, isNetworkFailure, loadSongForUser, savedCollectionSongs, visibleCachedSongs } from '../../services/songCache'
 import { useState, useEffect, useCallback } from 'react'
-import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, StyleSheet } from 'react-native'
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, Modal, StyleSheet } from 'react-native'
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { canEditCollection, getCollection, deleteCollection, removeSongFromCollection, assignCollectionToGroup, updateCollection, addSongToCollection } from '../../services/collections'
@@ -18,6 +19,7 @@ import LoadingSkeleton from '../../components/LoadingSkeleton'
 import EmptyState from '../../components/EmptyState'
 
 export default function CollectionDetail() {
+    const { showAlert, showToast } = useFeedback()
     const route = useRoute()
     const { id } = route.params
     const navigation = useNavigation()
@@ -44,10 +46,10 @@ export default function CollectionDetail() {
                 return collection.songs.map(({ id_song }) => byId.get(String(id_song)) || existing.get(String(id_song))).filter(Boolean)
             })
             if (saved.length < collection.songs.length) {
-                Alert.alert('Descarga parcial', 'Puedes volver a intentar la descarga de las canciones que faltan.')
+                showAlert('Descarga parcial', 'Puedes volver a intentar la descarga de las canciones que faltan.')
             }
         } catch (error) {
-            if (error.response?.status !== 401) Alert.alert('Error', 'No se pudo completar la descarga.')
+            if (error.response?.status !== 401) showAlert('Error', 'No se pudo completar la descarga.')
         } finally {
             setDownloading(false)
         }
@@ -131,7 +133,7 @@ export default function CollectionDetail() {
                 if ([403, 404, 410].includes(error.response?.status)) {
                     await removeOfflineData(user?.id, 'collection', id)
                 }
-                Alert.alert('Error', 'No se pudo abrir esta colección.')
+                showAlert('Error', 'No se pudo abrir esta colección.')
                 navigation.goBack()
             }
         }finally {
@@ -142,7 +144,7 @@ export default function CollectionDetail() {
     const loadCachedCollection = async () => {
         const cached = await getOfflineData(user?.id, 'collection', id)
         if (!cached) {
-            Alert.alert('Sin conexión', 'Esta colección no está guardada en el dispositivo.')
+            showAlert('Sin conexión', 'Esta colección no está guardada en el dispositivo.')
             navigation.goBack()
             return
         }
@@ -206,7 +208,7 @@ export default function CollectionDetail() {
                 }
             } catch (error) {
                 if (error.response) {
-                    Alert.alert(
+                    showAlert(
                         'Error',
                         error.response.data?.message ||
                             'No se pudo agregar la canción'
@@ -218,7 +220,7 @@ export default function CollectionDetail() {
                     await enqueueCollectionSongAddition(user?.id, id, song)
                     queuedOffline = true
                 } catch {
-                    Alert.alert(
+                    showAlert(
                         'Error',
                         'No se pudo guardar la operación en este dispositivo'
                     )
@@ -263,21 +265,21 @@ export default function CollectionDetail() {
                 songs: nextSongs,
             })
 
-            Alert.alert(
+            showToast(
                 queuedOffline ? 'Guardado' : 'Listo',
                 queuedOffline
                     ? 'La canción se agregará cuando vuelva la conexión'
                     : 'Canción agregada a la colección'
             )
         } catch {
-            Alert.alert('Error', 'No se pudo guardar la colección en este dispositivo')
+            showAlert('Error', 'No se pudo guardar la colección en este dispositivo')
         } finally {
             setAddingSongId(null)
         }
     }
 
     const handleRemoveSong = (songId) => {
-        Alert.alert('Quitar canción', '¿Quitar de esta colección?', [
+        showAlert('Quitar canción', '¿Quitar de esta colección?', [
             { text: 'Cancelar', style: 'cancel' },
             {
                 text: 'Quitar', 
@@ -304,7 +306,7 @@ export default function CollectionDetail() {
                         })
                     } catch (error){
                         if(error.response){
-                            Alert.alert('Error', 'No se pudo quitar la cancion')
+                            showAlert('Error', 'No se pudo quitar la cancion')
                             return
                         }
 
@@ -331,7 +333,7 @@ export default function CollectionDetail() {
                             })
                             
                         }catch{
-                            Alert.alert(
+                            showAlert(
                                 'Error',
                                 'No se pudo guardar el cambio en este dispositivo'
                             )
@@ -343,7 +345,7 @@ export default function CollectionDetail() {
     }
 
     const handleDelete = () => {
-        Alert.alert('Eliminar colección', '¿Estás seguro?', [
+        showAlert('Eliminar colección', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
             {
                 text: 'Eliminar', style: 'destructive', onPress: async () => {
@@ -351,10 +353,10 @@ export default function CollectionDetail() {
                     if(String(id).startsWith('local-collection-')){
                         try{
                             await enqueueCollectionDeletion(user?.id, id)
-                            Alert.alert('Colección eliminada', 'Se quitó del dispositivo')
+                            showAlert('Colección eliminada', 'Se quitó del dispositivo')
                             navigation.goBack()
                         } catch{
-                            Alert.alert('Error', 'No se pudo eliminar la colección local')
+                            showAlert('Error', 'No se pudo eliminar la colección local')
                         }
 
                         return
@@ -367,19 +369,19 @@ export default function CollectionDetail() {
                         navigation.goBack()
                     }catch (error){
                         if(error.response){
-                            Alert.alert('Error', error.response.data?.message || 'No se pudo eliminar'
+                            showAlert('Error', error.response.data?.message || 'No se pudo eliminar'
                             )
                             return
                         }
                         try{
                             await enqueueCollectionDeletion(user?.id, id)
-                            Alert.alert(
+                            showAlert(
                                 'Eliminación pendiente',
                                 'La colección se elimanará del servidor cuando vuelva la conexión'
                             )
                             navigation.goBack()
                         } catch{
-                            Alert.alert('Error', 'No se pudo guardar la eliminación en este dispositivo')
+                            showAlert('Error', 'No se pudo guardar la eliminación en este dispositivo')
                         }
                     }
 
@@ -398,7 +400,7 @@ export default function CollectionDetail() {
             const eligible = all.filter((g) => g.permission === 'admin' || g.permission === 'editor')
             setGroups(eligible)
         } catch {
-            Alert.alert('Error', 'No se pudieron cargar los grupos')
+            showAlert('Error', 'No se pudieron cargar los grupos')
             setShowGroupModal(false)
         } finally {
             setLoadingGroups(false)
@@ -412,28 +414,28 @@ export default function CollectionDetail() {
             setShowGroupModal(false)
             loadCollection()
         } catch {
-            Alert.alert('Error', 'No se pudo asignar la colección al grupo')
+            showAlert('Error', 'No se pudo asignar la colección al grupo')
         } finally {
             setAssigning(false)
         }
     }
 
     const handleRemoveFromGroup = () => {
-        Alert.alert('Quitar del grupo', '¿Quitar esta colección del grupo?', [
+        showAlert('Quitar del grupo', '¿Quitar esta colección del grupo?', [
             { text: 'Cancelar', style: 'cancel' },
             {
                 text: 'Quitar', style: 'destructive', onPress: async () => {
                     try {
                         await updateCollection(id, { id_group: null })
                         loadCollection()
-                    } catch { Alert.alert('Error', 'No se pudo quitar del grupo') }
+                    } catch { showAlert('Error', 'No se pudo quitar del grupo') }
                 }
             },
         ])
     }
 
     const handleReportCollection = () => {
-        Alert.alert(
+        showAlert(
             'Denunciar colección',
             'Selecciona el motivo de la denuncia.',
             [
@@ -447,9 +449,9 @@ export default function CollectionDetail() {
                                 targetId: id,
                                 reason: 'copyright',
                             })
-                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
                         } catch {
-                            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+                            showAlert('Error', 'No se pudo enviar la denuncia.')
                         }
                     },
                 },
@@ -462,9 +464,9 @@ export default function CollectionDetail() {
                                 targetId: id,
                                 reason: 'other',
                             })
-                            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
                         } catch {
-                            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+                            showAlert('Error', 'No se pudo enviar la denuncia.')
                         }
                     },
                 },

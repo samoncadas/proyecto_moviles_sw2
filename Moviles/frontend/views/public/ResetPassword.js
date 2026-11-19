@@ -1,3 +1,4 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { useState } from 'react'
 import {
     View,
@@ -5,7 +6,6 @@ import {
     TextInput,
     TouchableOpacity,
     ActivityIndicator,
-    Alert,
     StyleSheet,
     KeyboardAvoidingView,
     Platform,
@@ -16,6 +16,7 @@ import { useTheme } from '../../store/themeStore'
 import { spacing, radius } from '../../styles/theme'
 
 export default function ResetPassword() {
+    const { showAlert } = useFeedback()
     const navigation = useNavigation()
     const route = useRoute()
     const { colors } = useTheme()
@@ -29,17 +30,17 @@ export default function ResetPassword() {
 
     const handleReset = async () => {
         if (!/^\d{6}$/.test(code)) {
-            Alert.alert('Código inválido', 'Escribe los 6 dígitos recibidos.')
+            showAlert('Código inválido', 'Escribe los 6 dígitos recibidos.')
             return
         }
 
         if (password.length < 8) {
-            Alert.alert('Contraseña inválida', 'Debe tener al menos 8 caracteres.')
+            showAlert('Contraseña inválida', 'Debe tener al menos 8 caracteres.')
             return
         }
 
         if (password !== passwordConfirmation) {
-            Alert.alert('Error', 'Las contraseñas no coinciden.')
+            showAlert('Error', 'Las contraseñas no coinciden.')
             return
         }
 
@@ -53,7 +54,7 @@ export default function ResetPassword() {
                 passwordConfirmation
             )
 
-            Alert.alert(
+            showAlert(
                 'Contraseña actualizada',
                 result.message,
                 [{
@@ -71,7 +72,7 @@ export default function ResetPassword() {
                 : error.response?.data?.message ||
                     'No se pudo cambiar la contraseña.'
 
-            Alert.alert('Error', message)
+            showAlert('Error', message)
         } finally {
             setLoading(false)
         }

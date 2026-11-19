@@ -1,9 +1,9 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { getOfflineData } from '../../services/offlineCache'
 import { forgetSong, isNetworkFailure, loadSongForUser } from '../../services/songCache'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import {
-    View, Text, ScrollView, TouchableOpacity, Alert,
-    ActivityIndicator, Modal, StyleSheet,
+    View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Modal, StyleSheet,
 } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
@@ -45,6 +45,7 @@ const getSectionShortLabel = (section) => {
 }
 
 export default function SongDetail() {
+    const { showAlert, showToast } = useFeedback()
     const route = useRoute()
     const { id, collectionId, playlist, position = 0 } = route.params
     const { user } = useAuth()
@@ -90,10 +91,10 @@ export default function SongDetail() {
         if(String(id).startsWith('local-')){
             try{
                 await enqueueOfflineSongDelete(user?.id,id)
-                Alert.alert('Borrador eliminado', 'Se quitó del dispositivo')
+                showToast('Borrador eliminado', 'Se quitó del dispositivo')
                 navigation.goBack()
             }catch{
-                Alert.alert('Error', 'No se pudo eliminar el borrador')
+                showAlert('Error', 'No se pudo eliminar el borrador')
             }
             return
         }
@@ -104,7 +105,7 @@ export default function SongDetail() {
             navigation.goBack()
         } catch(error){
             if(error.response){
-                Alert.alert(
+                showAlert(
                     'Error',
                     error.response.data?.message || 'No se pudo eliminar la cancion'
                 )
@@ -113,13 +114,13 @@ export default function SongDetail() {
 
             try{
                 await enqueueOfflineSongDelete(user?.id, id)
-                Alert.alert(
+                showAlert(
                     'Eliminación pendiente',
                     'La canción se eliminará del servidor cuando vuelva la conexión'
                 )
                 navigation.goBack()
             } catch{
-                Alert.alert('Error', 'No se pudo guardar la elimnación offline')
+                showAlert('Error', 'No se pudo guardar la elimnación offline')
             }
         }
     }
@@ -133,7 +134,7 @@ export default function SongDetail() {
             setCurrentTone(getSemitones(loaded.tone, saved) !== null ? saved : loaded.tone)
         } catch (error) {
             setSong(null)
-            Alert.alert('Canción no disponible', error.response?.data?.message ||
+            showAlert('Canción no disponible', error.response?.data?.message ||
                 (error.response ? 'No se puede abrir esta canción.' : error.message))
             navigation.goBack()
         } finally {
@@ -147,19 +148,19 @@ export default function SongDetail() {
         const semitones = getSemitones(currentTone, targetTone)
 
         if (semitones === null) {
-            Alert.alert('Error', 'La tonalidad seleccionada no es válida')
+            showAlert('Error', 'La tonalidad seleccionada no es válida')
             return
         }
 
         setCurrentTone(targetTone)
         if (playlist) {
             saveOfflineData(user.id, 'presentation-tone', collectionId + ':' + id, targetTone)
-                .catch(() => Alert.alert('Tonalidad', 'No se pudo guardar la tonalidad en este dispositivo.'))
+                .catch(() => showAlert('Tonalidad', 'No se pudo guardar la tonalidad en este dispositivo.'))
         }
     }
 
     const handleDelete = () => {
-        Alert.alert('Eliminar', '¿Estás seguro?', [
+        showAlert('Eliminar', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
             { text: 'Eliminar', style: 'destructive', onPress: deleteCurrentSong},
         ])
@@ -172,14 +173,14 @@ export default function SongDetail() {
                 targetId: id,
                 reason,
             })
-            Alert.alert('Denuncia enviada', 'La revisaremos lo antes posible.')
+            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
         } catch {
-            Alert.alert('Error', 'No se pudo enviar la denuncia.')
+            showAlert('Error', 'No se pudo enviar la denuncia.')
         }
     }
 
     const handleReportSong = () => {
-        Alert.alert(
+        showAlert(
             'Denunciar canción',
             'Selecciona el motivo de la denuncia',
             [
@@ -223,11 +224,11 @@ export default function SongDetail() {
     const handleAddToCollection = async (collectionId) => {
         try {
             await addSongToCollection(collectionId, song.id)
-            Alert.alert('Listo', 'Canción agregada')
+            showToast('Listo', 'Canción agregada')
             setShowAddToCollection(false)
         } catch (error) {
             if (error.response) {
-                Alert.alert(
+                showAlert(
                     'Error',
                     error.response.data?.message || 'No se pudo agregar la canción'
                 )
@@ -240,13 +241,13 @@ export default function SongDetail() {
                     collectionId,
                     song
                 )
-                Alert.alert(
+                showToast(
                     'Guardado',
                     'La canción se agregará a la colección cuando vuelva la conexión'
                 )
                 setShowAddToCollection(false)
             } catch {
-                Alert.alert(
+                showAlert(
                     'Error',
                     'No se pudo guardar la operación en este dispositivo'
                 )

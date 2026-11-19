@@ -1,6 +1,7 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { loadSongForUser } from '../../services/songCache'
 import { useState, useEffect } from 'react'
-import { View, Text, TextInput, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Modal, FlatList, StyleSheet, KeyboardAvoidingView } from 'react-native'
+import { View, Text, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, Modal, FlatList, StyleSheet, KeyboardAvoidingView } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { updateSong, getAuthors, createAuthor } from '../../services/songs'
@@ -21,6 +22,7 @@ import { useOfflineSync } from '../../store/offlineSyncStore'
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
 export default function EditSong() {
+    const { showAlert, showToast } = useFeedback()
     const {fontScale} = useAccessibility()
     const route = useRoute()
     const { id } = route.params
@@ -83,7 +85,7 @@ export default function EditSong() {
                 setAuthors(authorsList)
 
             } catch {
-                Alert.alert('Error', 'No se pudo cargar la canción guardada')
+                showAlert('Error', 'No se pudo cargar la canción guardada')
                 navigation.goBack()
             } finally {
                 setLoading(false)
@@ -115,7 +117,7 @@ export default function EditSong() {
             )
         } catch (error) {
             if (error.response) {
-                Alert.alert(
+                showAlert(
                     'Error',
                     error.response.data?.message || 'No se pudo crear el autor'
                 )
@@ -132,12 +134,12 @@ export default function EditSong() {
                 setSelectedAuthors((current) => [...current, localAuthor])
                 retrySync()
 
-                Alert.alert(
+                showToast(
                     'Autor guardado',
                     'Se sincronizará junto con la canción cuando vuelva la conexión.'
                 )
             } catch {
-                Alert.alert(
+                showAlert(
                     'Error',
                     'No se pudo guardar el autor en este dispositivo'
                 )
@@ -151,12 +153,12 @@ export default function EditSong() {
 
     const handleSave = async () => {
         if (!name.trim()) {
-            Alert.alert('Error', 'El nombre de la canción es requerido')
+            showAlert('Error', 'El nombre de la canción es requerido')
             return
         }
 
         if (sections.length === 0) {
-            Alert.alert('Error', 'La canción debe tener al menos una sección')
+            showAlert('Error', 'La canción debe tener al menos una sección')
             return
         }
 
@@ -193,7 +195,7 @@ export default function EditSong() {
 
                 retrySync()
 
-                Alert.alert(
+                showAlert(
                     'Borrador actualizado',
                     'Se sincronizará cuando vuelva la conexión.'
                 )
@@ -215,7 +217,7 @@ export default function EditSong() {
 
                 retrySync()
 
-                Alert.alert(
+                showToast(
                     'Cambios guardados',
                     'La canción y el autor se sincronizarán cuando vuelva la conexión.'
                 )
@@ -249,7 +251,7 @@ export default function EditSong() {
                 navigation.goBack()
             } catch (error) {
                 if (error.response) {
-                    Alert.alert(
+                    showAlert(
                         'Error',
                         error.response.data?.message ||
                             'No se pudo guardar la canción'
@@ -264,14 +266,14 @@ export default function EditSong() {
                     selectedAuthors
                 )
 
-                Alert.alert(
+                showToast(
                     'Guardada sin conexión',
                     'Los cambios se sincronizarán cuando vuelva la conexión.'
                 )
                 navigation.goBack()
             }
         } catch {
-            Alert.alert(
+            showAlert(
                 'Error',
                 'No se pudo guardar el cambio en este dispositivo'
             )

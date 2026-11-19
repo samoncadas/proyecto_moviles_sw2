@@ -1,5 +1,6 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { useState, useEffect } from 'react'
-import { View, Text, TextInput, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Modal, FlatList, StyleSheet, KeyboardAvoidingView } from 'react-native'
+import { View, Text, TextInput, ScrollView, TouchableOpacity, ActivityIndicator, Modal, FlatList, StyleSheet, KeyboardAvoidingView } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { createSong, getAuthors, createAuthor } from '../../services/songs'
@@ -16,6 +17,7 @@ import {useOfflineSync} from '../../store/offlineSyncStore'
 const TONES = ['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B']
 
 export default function CreateSong() {
+    const { showAlert, showToast } = useFeedback()
     const {fontScale} = useAccessibility()
     const navigation = useNavigation()
     const [name, setName] = useState('')
@@ -80,7 +82,7 @@ export default function CreateSong() {
 
         } catch (error) {
             if (error.response) {
-                Alert.alert(
+                showAlert(
                     'Error',
                     error.response.data?.message || 'No se pudo crear el autor'
                 )
@@ -97,12 +99,12 @@ export default function CreateSong() {
                 setSelectedAuthors((current) => [...current, localAuthor])
                 retrySync()
 
-                Alert.alert(
+                showToast(
                     'Autor guardado',
                     'Se sincronizará junto con la canción cuando vuelva la conexión'
                 )
             } catch{
-                Alert.alert(
+                showAlert(
                     'Error',
                     'No se pudo guardar el autor en este dispositivo'
                 )
@@ -114,12 +116,12 @@ export default function CreateSong() {
 
     const handleCreate = async () => {
         if (!name.trim()) {
-            Alert.alert('Error', 'El nombre de la canción es requerido')
+            showAlert('Error', 'El nombre de la canción es requerido')
             return
         }
 
         if (sections.length === 0) {
-            Alert.alert('Error', 'Agrega al menos una sección')
+            showAlert('Error', 'Agrega al menos una sección')
             return
         }
 
@@ -158,7 +160,7 @@ export default function CreateSong() {
                 await enqueueOfflineSong(user?.id, payload, resolvedAuthors)
                 await retrySync()
 
-                Alert.alert(
+                showToast(
                     'Guardada',
                     'La canción y el autor se sincronizarán cuando haya conexión.'
                 )
@@ -171,7 +173,7 @@ export default function CreateSong() {
                 navigation.goBack()
             } catch (error) {
                 if (error.response) {
-                    Alert.alert(
+                    showAlert(
                         'Error',
                         error.response.data?.message ||
                             'No se pudo crear la canción'
@@ -182,14 +184,14 @@ export default function CreateSong() {
                 await enqueueOfflineSong(user?.id, payload, resolvedAuthors)
                 await retrySync()
 
-                Alert.alert(
+                showToast(
                     'Guardada sin conexión',
                     'La canción se sincronizará cuando vuelva la conexión.'
                 )
                 navigation.goBack()
             }
         } catch {
-            Alert.alert(
+            showAlert(
                 'Error',
                 'No se pudo preparar la canción para guardarla'
             )

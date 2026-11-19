@@ -1,5 +1,5 @@
+import { useFeedback } from '../store/feedbackStore'
 import { useCallback, useEffect, useRef } from 'react'
-import { Alert } from 'react-native'
 import NetInfo from '@react-native-community/netinfo'
 import { useAuth } from '../store/authStore'
 import { useOfflineSync } from '../store/offlineSyncStore'
@@ -32,6 +32,7 @@ import {getPendingOfflineAuthors, removePendingOfflineAuthor, replaceOfflineAuth
 import { removeOfflineData } from './offlineCache'
 
 export default function OfflineSyncManager() {
+    const { showAlert } = useFeedback()
     const { user } = useAuth()
     const { updateStatus, registerSync } = useOfflineSync()
     const syncing = useRef(false)
@@ -247,7 +248,7 @@ export default function OfflineSyncManager() {
                 }
             }
             if (permissionDenied) {
-                Alert.alert('Cambios sin aplicar', 'Tus permisos actuales impiden modificar una de las colecciones.')
+                showAlert('Cambios sin aplicar', 'Tus permisos actuales impiden modificar una de las colecciones.')
             }
         } catch {
             hasError = true

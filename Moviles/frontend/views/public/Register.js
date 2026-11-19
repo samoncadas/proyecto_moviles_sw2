@@ -1,7 +1,7 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { useState } from 'react'
 import {
-    View, Text, TextInput, TouchableOpacity, Alert,
-    KeyboardAvoidingView, Platform, ActivityIndicator,
+    View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator,
     StyleSheet, ScrollView, Linking,
 } from 'react-native'
 import { useNavigation } from '@react-navigation/native'
@@ -11,6 +11,7 @@ import { useTheme } from '../../store/themeStore'
 import { register } from '../../services/auth'
 
 export default function Register() {
+    const { showAlert } = useFeedback()
     const [name, setName] = useState('')
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
@@ -23,16 +24,16 @@ export default function Register() {
 
     const handleRegister = async () => {
         if (!name || !email || !password) {
-            Alert.alert('Error', 'Por favor completa todos los campos')
+            showAlert('Error', 'Por favor completa todos los campos')
             return
         }
         if (password.length < 8) {
-            Alert.alert('Error', 'La contraseña debe tener al menos 8 caracteres')
+            showAlert('Error', 'La contraseña debe tener al menos 8 caracteres')
             return
         }
 
         if(!acceptedTerms){
-            Alert.alert('Error', 'Debes aceptar los términos de uso para crear una cuenta')
+            showAlert('Error', 'Debes aceptar los términos de uso para crear una cuenta')
             return
         }
         setLoading(true)
@@ -57,7 +58,7 @@ export default function Register() {
             const message = errors 
                 ? Object.values(errors).flat().join('\n') 
                 : error.response?.data?.message || error.message || 'Error al registrarse'
-            Alert.alert('Error', message)
+            showAlert('Error', message)
         } finally {
             setLoading(false)
         }

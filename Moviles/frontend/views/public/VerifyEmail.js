@@ -1,3 +1,4 @@
+import { useFeedback } from '../../store/feedbackStore'
 import { useState } from 'react'
 import {
     View,
@@ -5,7 +6,6 @@ import {
     TextInput,
     TouchableOpacity,
     ActivityIndicator,
-    Alert,
     StyleSheet,
     KeyboardAvoidingView,
     Platform,
@@ -17,6 +17,7 @@ import { useTheme } from '../../store/themeStore'
 import { spacing, radius } from '../../styles/theme'
 
 export default function VerifyEmail() {
+    const { showAlert, showToast } = useFeedback()
     const navigation = useNavigation()
     const route = useRoute()
     const { singIn } = useAuth()
@@ -30,7 +31,7 @@ export default function VerifyEmail() {
 
     const handleVerify = async () => {
         if (!/^\d{6}$/.test(code)) {
-            Alert.alert('Código inválido', 'Escribe los 6 dígitos que recibiste.')
+            showAlert('Código inválido', 'Escribe los 6 dígitos que recibiste.')
             return
         }
 
@@ -41,7 +42,7 @@ export default function VerifyEmail() {
             singIn(result.user, result.token)
             navigation.reset({ index: 0, routes: [{ name: 'MainTabs' }] })
         } catch (error) {
-            Alert.alert(
+            showAlert(
                 'No se pudo verificar',
                 error.response?.data?.message || 'Revisa el código e inténtalo de nuevo.'
             )
@@ -55,9 +56,9 @@ export default function VerifyEmail() {
 
         try {
             const result = await resendVerificationCode(email)
-            Alert.alert('Solicitud enviada', result.message)
+            showToast('Solicitud enviada', result.message)
         } catch (error) {
-            Alert.alert(
+            showAlert(
                 'No se pudo enviar',
                 error.response?.data?.message || 'Inténtalo de nuevo más tarde.'
             )
