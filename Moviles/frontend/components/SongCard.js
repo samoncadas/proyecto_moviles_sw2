@@ -126,9 +126,9 @@ const createStyles = (colors) => StyleSheet.create({
         marginRight: spacing.md,
     },
     info: { flex: 1 },
-    name: { fontSize: 15, fontWeight: '600', color: colors.text },
+    name: { fontSize: 15, fontFamily: 'SpaceGroteskMedium', color: colors.text },
     authors: {
-        fontSize: 13,
+        fontFamily: 'SpaceGrotesk', fontSize: 13,
         color: colors.textSecondary,
         marginTop: 2,
     },
@@ -139,7 +139,7 @@ const createStyles = (colors) => StyleSheet.create({
         paddingVertical: 3,
         marginRight: spacing.sm,
     },
-    toneText: { fontSize: 12, fontWeight: '700', color: colors.primary },
+    toneText: { fontSize: 12, fontFamily: 'SpaceGroteskBold', color: colors.primary },
     downloadButton: {
         width: 42,
         height: 42,

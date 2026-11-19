@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { getStoredUser, getStoredToken} from '../services/auth'
+import { onSessionExpired } from '../services/api'
 
 const AuthContext = createContext(null)
 
@@ -7,6 +8,10 @@ export function AuthProvider({ children }) {
     const [user, setUser] = useState(null)
     const [token, setToken] = useState(null)
     const [loading, setLoading] = useState(true)
+
+    useEffect(() => onSessionExpired(expiredToken => {
+        if (token === expiredToken) singOut()
+    }), [token])
 
     useEffect(() => {
         loadStoredAuth()

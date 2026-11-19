@@ -202,7 +202,7 @@ export default function Collections() {
             )}
 
             <TouchableOpacity style={styles.fab} onPress={() => setShowCreate(true)} activeOpacity={0.85}>
-                <Ionicons name="add" size={28} color={colors.white} />
+                <Ionicons name="add" size={28} color={colors.primaryText} />
             </TouchableOpacity>
 
             <Modal visible={showCreate} transparent animationType="slide">
@@ -219,7 +219,7 @@ export default function Collections() {
                                 autoFocus
                             />
                             <TouchableOpacity style={styles.btnPrimary} onPress={handleCreate} disabled={creating} activeOpacity={0.85}>
-                                {creating ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Crear</Text>}
+                                {creating ? <ActivityIndicator color={colors.primaryText} /> : <Text style={styles.btnPrimaryText}>Crear</Text>}
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowCreate(false); setNewName('') }}>
                                 <Text style={styles.btnCancelText}>Cancelar</Text>
@@ -235,26 +235,26 @@ export default function Collections() {
 const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: { backgroundColor: colors.surface, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
-    title: { fontSize: 26, fontWeight: '700', color: colors.text },
+    title: { fontSize: 26, fontFamily: 'Righteous', color: colors.text },
     list: { flexGrow: 1, padding: spacing.md, paddingBottom: 90 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
-    emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
-    emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+    emptyTitle: { fontSize: 17, fontFamily: 'SpaceGroteskMedium', color: colors.textSecondary },
+    emptyText: { fontFamily: 'SpaceGrotesk', fontSize: 14, color: colors.textMuted, textAlign: 'center' },
     fab: {
         position: 'absolute', bottom: 24, right: 20,
         width: 56, height: 56, borderRadius: radius.full,
-        backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', ...shadow.primary,
+        backgroundColor: colors.primaryFill, alignItems: 'center', justifyContent: 'center', ...shadow.primary,
     },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
-    sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+    sheetTitle: { fontSize: 18, fontFamily: 'Righteous', color: colors.text },
     sheetInput: {
         height: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md,
-        paddingHorizontal: spacing.md, fontSize: 15, color: colors.text, backgroundColor: colors.background,
+        paddingHorizontal: spacing.md, fontFamily: 'SpaceGrotesk', fontSize: 15, color: colors.text, backgroundColor: colors.background,
     },
-    btnPrimary: { height: 52, borderRadius: radius.full, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center', ...shadow.primary },
-    btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    btnPrimary: { height: 52, borderRadius: radius.full, backgroundColor: colors.primaryFill, alignItems: 'center', justifyContent: 'center', ...shadow.primary },
+    btnPrimaryText: { color: colors.primaryText, fontSize: 16, fontFamily: 'SpaceGroteskBold' },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
-    btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    btnCancelText: { fontFamily: 'SpaceGrotesk', fontSize: 15, color: colors.textSecondary },
 })

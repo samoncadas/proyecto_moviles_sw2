@@ -55,12 +55,12 @@ const createStyles = (colors) => StyleSheet.create({
     title: {
         color: colors.text,
         fontSize: 18,
-        fontWeight: '700',
+        fontFamily: 'Righteous',
         textAlign: 'center',
     },
     message: {
         color: colors.textSecondary,
-        fontSize: 14,
+        fontFamily: 'SpaceGrotesk', fontSize: 14,
         lineHeight: 20,
         textAlign: 'center',
         marginTop: spacing.xs,
@@ -75,6 +75,6 @@ const createStyles = (colors) => StyleSheet.create({
     buttonText: {
         color: colors.primary,
         fontSize: 14,
-        fontWeight: '700',
+        fontFamily: 'SpaceGroteskBold',
     },
 })

@@ -1,0 +1,16 @@
+@font-face { font-family: Righteous; src: url('Righteous.ttf'); font-display: swap; }
+@font-face { font-family: 'Space Grotesk'; src: url('SpaceGrotesk.ttf'); font-display: swap; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: clamp(1rem, 5vw, 4rem); background: #E9E8F2; color: #242629; font: 1rem/1.65 'Space Grotesk', sans-serif; }
+main { max-width: 48rem; margin: auto; padding: clamp(1.25rem, 4vw, 3rem); background: white; border-top: 5px solid #38BDB0; border-radius: 1rem; }
+h1, h2 { font-family: Righteous, sans-serif; font-weight: normal; line-height: 1.2; }
+h2 { margin-top: 1.6em; }
+a { color: #006B63; }
+:focus-visible { outline: 3px solid #7866D8; outline-offset: 3px; }
+.brand { display: block; width: 5rem; height: auto; }
+nav { display: flex; flex-wrap: wrap; gap: 1rem; }
+label { display: block; margin-top: 1rem; }
+input, button { font: inherit; padding: .7rem; border-radius: .5rem; }
+input { width: 100%; border: 1px solid #64656E; }
+button { margin-top: 1.25rem; background: #242629; color: #F4B860; border: 0; cursor: pointer; }
+button:disabled { opacity: .65; }

@@ -46,7 +46,7 @@ const createStyles = (colors) => StyleSheet.create({
         alignItems: 'center', justifyContent: 'center', marginRight: spacing.md,
     },
     info: { flex: 1 },
-    name: { fontSize: 15, fontWeight: '600', color: colors.text },
+    name: { fontSize: 15, fontFamily: 'SpaceGroteskMedium', color: colors.text },
     badge: { borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 3, marginRight: spacing.sm },
-    badgeText: { fontSize: 12, fontWeight: '700' },
+    badgeText: { fontSize: 12, fontFamily: 'SpaceGroteskBold' },
 })

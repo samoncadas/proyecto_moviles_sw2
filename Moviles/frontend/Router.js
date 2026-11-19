@@ -22,6 +22,7 @@ import ResetPassword from './views/public/ResetPassword'
 const MainTabs = createBottomTabNavigator({
     screenOptions: {
         headerShown: false,
+        tabBarLabelStyle: { fontFamily: 'SpaceGroteskMedium' },
         tabBarHideOnKeyboard: true,
         tabBarStyle: {
             height: 60,

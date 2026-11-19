@@ -94,7 +94,7 @@ export default function VerifyEmail() {
                     disabled={loading}
                 >
                     {loading
-                        ? <ActivityIndicator color={colors.white} />
+                        ? <ActivityIndicator color={colors.primaryText} />
                         : <Text style={styles.buttonText}>Verificar correo</Text>}
                 </TouchableOpacity>
 
@@ -128,12 +128,12 @@ const createStyles = (colors) => StyleSheet.create({
     title: {
         color: colors.text,
         fontSize: 24,
-        fontWeight: '700',
+        fontFamily: 'Righteous',
         textAlign: 'center',
     },
     message: {
         color: colors.textSecondary,
-        fontSize: 15,
+        fontFamily: 'SpaceGrotesk', fontSize: 15,
         textAlign: 'center',
     },
     input: {
@@ -143,20 +143,20 @@ const createStyles = (colors) => StyleSheet.create({
         borderWidth: 1,
         borderRadius: radius.md,
         height: 56,
-        fontSize: 24,
+        fontFamily: 'SpaceGrotesk', fontSize: 24,
         letterSpacing: 8,
     },
     button: {
         height: 52,
         borderRadius: radius.full,
-        backgroundColor: colors.primary,
+        backgroundColor: colors.primaryFill,
         alignItems: 'center',
         justifyContent: 'center',
     },
     buttonText: {
-        color: colors.white,
+        color: colors.primaryText,
         fontSize: 16,
-        fontWeight: '700',
+        fontFamily: 'SpaceGroteskBold',
     },
     resend: {
         alignItems: 'center',
@@ -165,6 +165,6 @@ const createStyles = (colors) => StyleSheet.create({
     resendText: {
         color: colors.primary,
         fontSize: 15,
-        fontWeight: '600',
+        fontFamily: 'SpaceGroteskMedium',
     },
 })

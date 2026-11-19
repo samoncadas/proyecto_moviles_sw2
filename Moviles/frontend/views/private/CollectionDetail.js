@@ -1,7 +1,7 @@
-import { isNetworkFailure, loadSongForUser, visibleCachedSongs } from '../../services/songCache'
-import { useState, useEffect } from 'react'
+import { downloadMissingSongs, isNetworkFailure, loadSongForUser, savedCollectionSongs, visibleCachedSongs } from '../../services/songCache'
+import { useState, useEffect, useCallback } from 'react'
 import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, StyleSheet } from 'react-native'
-import { useNavigation, useRoute } from '@react-navigation/native'
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { canEditCollection, getCollection, deleteCollection, removeSongFromCollection, assignCollectionToGroup, updateCollection, addSongToCollection } from '../../services/collections'
 import { getGroups } from '../../services/groups'
@@ -24,6 +24,34 @@ export default function CollectionDetail() {
     const { user } = useAuth()
 
     const [collection, setCollection] = useState(null)
+    const [downloaded, setDownloaded] = useState(0)
+    const [downloading, setDownloading] = useState(false)
+    useFocusEffect(useCallback(() => {
+        let active = true
+        savedCollectionSongs(user?.id, collection?.songs || []).then(saved => {
+            if (active) setDownloaded(saved.length)
+        })
+        return () => { active = false }
+    }, [user?.id, collection]))
+
+    const downloadCollection = async () => {
+        setDownloading(true)
+        try {
+            const saved = await downloadMissingSongs(user.id, collection.songs, items => setDownloaded(items.length))
+            const byId = new Map(saved.map(song => [String(song.id), song]))
+            setSongs(current => {
+                const existing = new Map(current.map(song => [String(song.id), song]))
+                return collection.songs.map(({ id_song }) => byId.get(String(id_song)) || existing.get(String(id_song))).filter(Boolean)
+            })
+            if (saved.length < collection.songs.length) {
+                Alert.alert('Descarga parcial', 'Puedes volver a intentar la descarga de las canciones que faltan.')
+            }
+        } catch (error) {
+            if (error.response?.status !== 401) Alert.alert('Error', 'No se pudo completar la descarga.')
+        } finally {
+            setDownloading(false)
+        }
+    }
     const [songs, setSongs] = useState([])
     const [loading, setLoading] = useState(true)
     const [showAddSongModal, setShowAddSongModal] = useState(false)
@@ -80,8 +108,8 @@ export default function CollectionDetail() {
                     try {
                         return await loadSongForUser(user?.id, songId)
                     } catch (error) {
-                        if ([403, 404, 410].includes(error.response?.status)) return null
-                        throw error
+                        if (error.response?.status === 401) throw error
+                        return null
                     }
                 })
             )
@@ -119,7 +147,10 @@ export default function CollectionDetail() {
             return
         }
         setCollection(cached.collection)
-        setSongs(await visibleCachedSongs(user?.id, cached.songs || []))
+        const available = await savedCollectionSongs(user?.id, cached.collection.songs || [])
+        const previous = await visibleCachedSongs(user?.id, cached.songs || [])
+        const byId = new Map([...previous, ...available].map(song => [String(song.id), song]))
+        setSongs((cached.collection.songs || []).map(item => byId.get(String(item.id_song))).filter(Boolean))
     }
 
     const openAddSongModal = async () => 
@@ -260,6 +291,7 @@ export default function CollectionDetail() {
                         await removeSongFromCollection(id, songId)
 
                         setSongs(nextSongs)
+                        setCollection({ ...collection, songs: collection.songs.filter(item => String(item.id_song) !== String(songId)) })
                         await saveOfflineData(user?.id, 'collection', id, {
                             collection: {
                                 ...collection,
@@ -501,6 +533,25 @@ export default function CollectionDetail() {
                 </View>
             )}
 
+            {collection?.songs?.length > 0 && (
+                <View style={styles.groupBadgeRow}>
+                    <Text style={styles.groupBadgeText}>{downloaded} de {collection.songs.length} disponibles sin conexión</Text>
+                    {downloaded < collection.songs.length && (
+                        <TouchableOpacity accessibilityRole="button" disabled={downloading || !isOnline} onPress={downloadCollection}>
+                            <Text style={{ color: colors.primary }}>{downloading ? 'Descargando…' : 'Descargar colección'}</Text>
+                        </TouchableOpacity>
+                    )}
+                </View>
+            )}
+            {songs.length > 0 && (
+                <TouchableOpacity accessibilityRole="button" style={styles.groupBadgeRow} onPress={() => {
+                    const playlist = songs.map(song => song.id)
+                    navigation.navigate('SongDetail', { id: playlist[0], collectionId: id, playlist, position: 0 })
+                }}>
+                    <Ionicons name="play" size={18} color={colors.primary} />
+                    <Text style={styles.groupBadgeText}>Iniciar presentación</Text>
+                </TouchableOpacity>
+            )}
             <FlatList
                 data={songs}
                 keyExtractor={(item) => String(item.id)}
@@ -680,27 +731,27 @@ const createStyles = (colors) => StyleSheet.create({
         borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm,
     },
     iconBtn: { padding: spacing.xs },
-    title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
+    title: { flex: 1, fontSize: 18, fontFamily: 'Righteous', color: colors.text },
     headerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     groupBadgeRow: {
         flexDirection: 'row', alignItems: 'center', gap: 6,
         paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
         backgroundColor: colors.primaryLight,
     },
-    groupBadgeText: { fontSize: 13, fontWeight: '600', color: colors.primary },
+    groupBadgeText: { fontSize: 13, fontFamily: 'SpaceGroteskMedium', color: colors.primary },
     list: { flexGrow: 1, padding: spacing.md, paddingBottom: 40 },
     songRow: { flexDirection: 'row', alignItems: 'center' },
     removeBtn: { padding: spacing.sm },
     empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
-    emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
-    emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+    emptyTitle: { fontSize: 17, fontFamily: 'SpaceGroteskMedium', color: colors.textSecondary },
+    emptyText: { fontFamily: 'SpaceGrotesk', fontSize: 14, color: colors.textMuted, textAlign: 'center' },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: {
         backgroundColor: colors.surface, borderTopLeftRadius: radius.xl,
         borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md,
         maxHeight: '70%',
     },
-    sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+    sheetTitle: { fontSize: 18, fontFamily: 'Righteous', color: colors.text },
     groupList: { flexGrow: 0 },
     groupOption: {
         flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.md,
@@ -709,17 +760,17 @@ const createStyles = (colors) => StyleSheet.create({
         width: 36, height: 36, borderRadius: radius.full,
         backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center',
     },
-    groupOptionText: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
+    groupOptionText: { flex: 1, fontSize: 15, fontFamily: 'SpaceGroteskMedium', color: colors.text },
     groupSeparator: { height: 1, backgroundColor: colors.border },
     emptyModal: { alignItems: 'center', paddingVertical: spacing.lg, gap: spacing.sm },
-    emptyModalText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+    emptyModalText: { fontFamily: 'SpaceGrotesk', fontSize: 14, color: colors.textMuted, textAlign: 'center' },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
-    btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    btnCancelText: { fontFamily: 'SpaceGrotesk', fontSize: 15, color: colors.textSecondary },
     disabledAction: {
         opacity: 0.45,
     },
     songAuthors: {
-        fontSize: 12,
+        fontFamily: 'SpaceGrotesk', fontSize: 12,
         color: colors.textSecondary,
         marginTop: 2,
     }

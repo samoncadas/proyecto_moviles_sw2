@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import {
-    View, Text, TextInput, TouchableOpacity,
+    Image, View, Text, TextInput, TouchableOpacity,
     Alert, KeyboardAvoidingView, Platform,
     ActivityIndicator, StyleSheet, ScrollView,
 } from 'react-native'
@@ -85,11 +85,8 @@ export default function Login() {
         >
             <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
                 <View style={styles.logoContainer}>
-                    <View style={styles.logoCircle}>
-                        <Ionicons name="musical-notes" size={36} color={colors.white} />
-                    </View>
-                    <Text style={styles.appName}>Encore</Text>
-                    <Text style={styles.appTagline}>Crea. Comparte. Toca.</Text>
+                    <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" accessibilityLabel="Encore" />
+                    <Text style={styles.appTagline}>Tu música, tu repertorio, tu comunidad.</Text>
                 </View>
 
                 <View style={styles.form}>
@@ -132,7 +129,7 @@ export default function Login() {
 
                     <TouchableOpacity style={styles.btnPrimary} onPress={handleLogin} disabled={loading} activeOpacity={0.85}>
                         {loading
-                            ? <ActivityIndicator color={colors.white} />
+                            ? <ActivityIndicator color={colors.primaryText} />
                             : <Text style={styles.btnPrimaryText}>Iniciar sesión</Text>
                         }
                     </TouchableOpacity>
@@ -156,16 +153,11 @@ const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.surface },
     scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.xxl },
     logoContainer: { alignItems: 'center', marginBottom: spacing.xl },
-    logoCircle: {
-        width: 80, height: 80, borderRadius: radius.full,
-        backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
-        marginBottom: spacing.md, ...shadow.primary,
-    },
-    appName: { fontSize: 28, fontWeight: '700', color: colors.text, letterSpacing: -0.5 },
-    appTagline: { fontSize: 14, color: colors.textSecondary, marginTop: 4 },
+    logo: { width: 128, height: 154, marginBottom: spacing.sm },
+    appTagline: { fontFamily: 'SpaceGrotesk', fontSize: 14, color: colors.textSecondary, marginTop: 4 },
     form: { gap: spacing.md },
     field: { gap: spacing.xs },
-    label: { fontSize: 13, fontWeight: '600', color: colors.text },
+    label: { fontSize: 13, fontFamily: 'SpaceGroteskMedium', color: colors.text },
     inputWrapper: {
         flexDirection: 'row', alignItems: 'center',
         borderWidth: 1.5, borderColor: colors.border,
@@ -173,21 +165,21 @@ const createStyles = (colors) => StyleSheet.create({
         paddingHorizontal: spacing.md,
     },
     inputIcon: { marginRight: spacing.sm },
-    input: { flex: 1, height: 50, fontSize: 15, color: colors.text },
+    input: { flex: 1, height: 50, fontFamily: 'SpaceGrotesk', fontSize: 15, color: colors.text },
     eyeBtn: { padding: spacing.xs },
     forgotBtn: { alignSelf: 'flex-end', marginTop: spacing.xs },
-    forgotText: { fontSize: 13, color: colors.primary, fontWeight: '500' },
+    forgotText: { fontSize: 13, color: colors.primary, fontFamily: 'SpaceGroteskMedium' },
     btnPrimary: {
-        height: 52, borderRadius: radius.full, backgroundColor: colors.primary,
+        height: 52, borderRadius: radius.full, backgroundColor: colors.primaryFill,
         alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm, ...shadow.primary,
     },
-    btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    btnPrimaryText: { color: colors.primaryText, fontSize: 16, fontFamily: 'SpaceGroteskBold' },
     divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     dividerLine: { flex: 1, height: 1, backgroundColor: colors.border },
-    dividerText: { fontSize: 13, color: colors.textMuted },
+    dividerText: { fontFamily: 'SpaceGrotesk', fontSize: 13, color: colors.textMuted },
     btnOutline: {
         height: 52, borderRadius: radius.full, borderWidth: 1.5,
         borderColor: colors.primary, alignItems: 'center', justifyContent: 'center',
     },
-    btnOutlineText: { color: colors.primary, fontSize: 16, fontWeight: '600' },
+    btnOutlineText: { color: colors.primary, fontSize: 16, fontFamily: 'SpaceGroteskMedium' },
 })

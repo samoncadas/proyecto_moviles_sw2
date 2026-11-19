@@ -1,5 +1,6 @@
+import { getOfflineData } from '../../services/offlineCache'
 import { forgetSong, isNetworkFailure, loadSongForUser } from '../../services/songCache'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import {
     View, Text, ScrollView, TouchableOpacity, Alert,
     ActivityIndicator, Modal, StyleSheet,
@@ -45,18 +46,16 @@ const getSectionShortLabel = (section) => {
 
 export default function SongDetail() {
     const route = useRoute()
-    const { id } = route.params
+    const { id, collectionId, playlist, position = 0 } = route.params
     const { user } = useAuth()
     const { fontScale } = useAccessibility()
     const navigation = useNavigation()
     const [song, setSong] = useState(null)
     const [loading, setLoading] = useState(true)
-    const [transposedLyric, setTransposedLyric] = useState(null)
     const [currentTone, setCurrentTone] = useState(null)
     const [showTranspose, setShowTranspose] = useState(false)
     const [collections, setCollections] = useState([])
     const [showAddToCollection, setShowAddToCollection] = useState(false)
-    const [transposedSections, setTransposedSections] = useState(null)
     const [activeSectionKey, setActiveSectionKey] = useState(null)
     const [autoScroll, setAutoScroll] = useState(false)
     const [autoScrollSpeed, setAutoScrollSpeed] = useState(1)
@@ -130,7 +129,8 @@ export default function SongDetail() {
             const loaded = await loadSongForUser(user?.id, id)
             if (!loaded) throw new Error('Esta canción no está guardada en el dispositivo.')
             setSong(loaded)
-            setCurrentTone(loaded.tone)
+            const saved = playlist && await getOfflineData(user?.id, 'presentation-tone', collectionId + ':' + id)
+            setCurrentTone(getSemitones(loaded.tone, saved) !== null ? saved : loaded.tone)
         } catch (error) {
             setSong(null)
             Alert.alert('Canción no disponible', error.response?.data?.message ||
@@ -151,23 +151,11 @@ export default function SongDetail() {
             return
         }
 
-        const preferFlats = targetTone.includes('b')
-
-        if (song.sections?.length) {
-            const sectionsToTranspose = transposedSections || song.sections
-
-            setTransposedSections(sectionsToTranspose.map((section) => ({
-                ...section,
-                lyric: transposeLyrics(section.lyric || '', semitones, preferFlats),
-            })))
-        } else {
-            const lyricToTranspose = transposedLyric ?? song.lyric ?? ''
-            setTransposedLyric(
-                transposeLyrics(lyricToTranspose, semitones, preferFlats)
-            )
-        }
-
         setCurrentTone(targetTone)
+        if (playlist) {
+            saveOfflineData(user.id, 'presentation-tone', collectionId + ':' + id, targetTone)
+                .catch(() => Alert.alert('Tonalidad', 'No se pudo guardar la tonalidad en este dispositivo.'))
+        }
     }
 
     const handleDelete = () => {
@@ -266,12 +254,20 @@ export default function SongDetail() {
         }
     }
 
+    const semitones = getSemitones(song?.tone, currentTone)
+    const transposed = semitones !== null && currentTone !== song?.tone
+    const visibleSections = useMemo(() => (song?.sections || []).map(section =>
+        transposed ? { ...section, lyric: transposeLyrics(section.lyric || '', semitones, currentTone.includes('b')) } : section
+    ), [song, transposed, semitones, currentTone])
+    const transposedLyric = useMemo(() => transposed && !visibleSections.length
+        ? transposeLyrics(song.lyric || '', semitones, currentTone.includes('b')) : null,
+    [song, transposed, visibleSections, semitones, currentTone])
+
     if (loading) return <LoadingSkeleton variant='song' count={4} />
 
     if (!song) return null
 
     const isOwner = song?.id_user === user?.id
-    const visibleSections = transposedSections || song?.sections || []
     const canNavigateSections = transposedLyric === null && visibleSections.length > 0
 
     return (
@@ -286,7 +282,7 @@ export default function SongDetail() {
                         {song.authors?.map((a) => a.name).join(', ') || 'Sin autor'}
                     </Text>
                 </View>
-                <View style={styles.headerActions}>
+                {!playlist && <View style={styles.headerActions}>
                     <TouchableOpacity style={styles.iconBtn} onPress={openCollections}>
                         <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
                     </TouchableOpacity>
@@ -312,8 +308,23 @@ export default function SongDetail() {
                             <Ionicons name="trash-outline" size={22} color={colors.error} />
                         </TouchableOpacity>
                     </>}
-                </View>
+                </View>}
             </View>
+
+            {playlist && (
+                <View style={[styles.headerActions, { justifyContent: 'space-between', paddingHorizontal: spacing.md }]}>
+                    {[-1, 0, 1].map(offset => {
+                        if (!offset) return <Text key="position" style={{ color: colors.text }}>{position + 1} de {playlist.length}</Text>
+                        const next = position + offset
+                        const disabled = next < 0 || next >= playlist.length
+                        return <TouchableOpacity key={offset} accessibilityRole="button" disabled={disabled}
+                            style={{ padding: spacing.sm, opacity: disabled ? 0.35 : 1 }}
+                            onPress={() => navigation.replace('SongDetail', { id: playlist[next], collectionId, playlist, position: next })}>
+                            <Text style={{ color: colors.primary }}>{offset < 0 ? 'Anterior' : 'Siguiente'}</Text>
+                        </TouchableOpacity>
+                    })}
+                </View>
+            )}
 
             <TouchableOpacity style={styles.transposeBar} onPress={() => setShowTranspose(!showTranspose)} activeOpacity={0.8}>
                 <View style={styles.toneChip}>
@@ -560,33 +571,34 @@ const createStyles = (colors) => StyleSheet.create({
     header: { flexDirection: 'row', alignItems: 'center', paddingTop: 52, paddingBottom: spacing.md, paddingHorizontal: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm },
     backBtn: { padding: spacing.xs },
     headerInfo: { flex: 1 },
-    songTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
-    songAuthors: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+    songTitle: { fontSize: 17, fontFamily: 'Righteous', color: colors.text },
+    songAuthors: { fontFamily: 'SpaceGrotesk', fontSize: 13, color: colors.textSecondary, marginTop: 2 },
     headerActions: { flexDirection: 'row', gap: spacing.xs },
     iconBtn: { padding: spacing.xs },
     transposeBar: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.primaryLight, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: spacing.sm },
     toneChip: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.surface, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-    toneText: { fontSize: 13, fontWeight: '700', color: colors.primary },
-    transposeLabel: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.primary },
+    toneText: { fontSize: 13, fontFamily: 'SpaceGroteskBold', color: colors.primary },
+    transposeLabel: { flex: 1, fontSize: 13, fontFamily: 'SpaceGroteskMedium', color: colors.primary },
     notePicker: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, padding: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
     noteChip: { borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 4 },
-    noteChipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-    noteChipText: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
-    noteChipTextActive: { color: colors.white },
+    noteChipActive: { backgroundColor: colors.primaryFill, borderColor: colors.primary },
+    noteChipText: { fontSize: 13, fontFamily: 'SpaceGroteskMedium', color: colors.textSecondary },
+    noteChipTextActive: { color: colors.primaryText },
     lyricsScroll: { flex: 1 },
     lyricsContent: { padding: spacing.md, paddingBottom: spacing.xxl },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md },
-    sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
+    sheetTitle: { fontSize: 18, fontFamily: 'Righteous', color: colors.text },
     emptyText: { textAlign: 'center', color: colors.textMuted, paddingVertical: spacing.lg },
     colRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
-    colName: { fontSize: 15, color: colors.text },
+    colName: { fontFamily: 'SpaceGrotesk', fontSize: 15, color: colors.text },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
-    btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    btnCancelText: { fontFamily: 'SpaceGrotesk', fontSize: 15, color: colors.textSecondary },
     songSection: { marginBottom: spacing.lg },
     sectionTitle: {
+        borderLeftWidth: 3, borderLeftColor: colors.sectionAccent, paddingLeft: spacing.sm,
         fontSize: 16,
-        fontWeight: '700',
+        fontFamily: 'SpaceGroteskBold',
         color: colors.sectionHeading,
         marginBottom: spacing.sm,
     },
@@ -602,7 +614,7 @@ const createStyles = (colors) => StyleSheet.create({
         marginBottom: spacing.xs,
         color: colors.textMuted,
         fontSize: 10,
-        fontWeight: '700',
+        fontFamily: 'SpaceGroteskBold',
         letterSpacing: 1,
     },
     sectionNavContent: {
@@ -622,13 +634,13 @@ const createStyles = (colors) => StyleSheet.create({
         backgroundColor: colors.background,
     },
     sectionNavButtonActive: {
-        backgroundColor: colors.primary,
+        backgroundColor: colors.primaryFill,
         borderColor: colors.primary,
     },
     sectionNavText: {
         color: colors.textSecondary,
         fontSize: 12,
-        fontWeight: '700',
+        fontFamily: 'SpaceGroteskBold',
     },
     sectionNavTextActive: { color: colors.primaryText },
 
@@ -652,12 +664,12 @@ const createStyles = (colors) => StyleSheet.create({
         borderColor: colors.primary,
     },
     autoScrollButtonActive: {
-        backgroundColor: colors.primary,
+        backgroundColor: colors.primaryFill,
     },
     autoScrollButtonText: {
         color: colors.primary,
         fontSize: 13,
-        fontWeight: '600',
+        fontFamily: 'SpaceGroteskMedium',
     },
     autoScrollButtonTextActive: {
         color: colors.primaryText,
@@ -683,6 +695,6 @@ const createStyles = (colors) => StyleSheet.create({
         textAlign: 'center',
         color: colors.textSecondary,
         fontSize: 12,
-        fontWeight: '600',
+        fontFamily: 'SpaceGroteskMedium',
     },
 })

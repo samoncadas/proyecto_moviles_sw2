@@ -290,7 +290,7 @@ export default function Home() {
             )}
 
             <TouchableOpacity style={styles.fab} onPress={() => navigation.navigate('CreateSong')} activeOpacity={0.85}>
-                <Ionicons name="add" size={28} color={colors.white} />
+                <Ionicons name="add" size={28} color={colors.primaryText} />
             </TouchableOpacity>
         </View>
     )
@@ -299,23 +299,23 @@ export default function Home() {
 const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: { backgroundColor: colors.surface, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
-    title: { fontSize: 26, fontWeight: '700', color: colors.text, marginBottom: spacing.md },
+    title: { fontSize: 26, fontFamily: 'Righteous', color: colors.text, marginBottom: spacing.md },
     searchBar: {
         flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
         backgroundColor: colors.background, borderRadius: radius.md,
         paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
         borderWidth: 1, borderColor: colors.border,
     },
-    searchInput: { flex: 1, fontSize: 15, color: colors.text, height: 34 },
+    searchInput: { flex: 1, fontFamily: 'SpaceGrotesk', fontSize: 15, color: colors.text, height: 34 },
     list: { flexGrow: 1, padding: spacing.md, paddingBottom: 90 },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
-    emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
-    emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+    emptyTitle: { fontSize: 17, fontFamily: 'SpaceGroteskMedium', color: colors.textSecondary },
+    emptyText: { fontFamily: 'SpaceGrotesk', fontSize: 14, color: colors.textMuted, textAlign: 'center' },
     fab: {
         position: 'absolute', bottom: 24, right: 20,
         width: 56, height: 56, borderRadius: radius.full,
-        backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center',
+        backgroundColor: colors.primaryFill, alignItems: 'center', justifyContent: 'center',
         ...shadow.primary,
     },
     syncBanner:{
@@ -333,26 +333,26 @@ const createStyles = (colors) => StyleSheet.create({
     },
     syncTitle: {
         fontSize: 14,
-        fontWeight: '700',
+        fontFamily: 'SpaceGroteskBold',
         color: colors.text,
     },
     syncMessage: {
         marginTop: 2,
-        fontSize: 12,
+        fontFamily: 'SpaceGrotesk', fontSize: 12,
         color: colors.textSecondary,
     },
     syncButton: {
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.sm,
         borderRadius: radius.full,
-        backgroundColor: colors.primary,
+        backgroundColor: colors.primaryFill,
     },
     syncButtonDisabled: {
         opacity: 0.5,
     },
     syncButtonText: {
-        color: colors.white,
+        color: colors.primaryText,
         fontSize: 12,
-        fontWeight: '700',
+        fontFamily: 'SpaceGroteskBold',
     },
 })

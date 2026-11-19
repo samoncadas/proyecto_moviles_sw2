@@ -10,12 +10,12 @@
     "splash": {
       "image": "./assets/logo.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#E9E8F2"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/logo.png",
-        "backgroundColor": "#534AB7"
+        "backgroundColor": "#242629"
       },
       "edgeToEdgeEnabled": true,
       "package": "com.Encore.app"

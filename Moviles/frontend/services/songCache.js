@@ -48,3 +48,29 @@ export async function loadSongForUser(userId, id) {
     await removeOfflineData(userId, 'unavailable-song', id)
     return response.data
 }
+
+export async function savedCollectionSongs(userId, entries) {
+    const songs = await Promise.all(entries.map(entry => getOfflineData(userId, 'song', entry.id_song)))
+    return visibleCachedSongs(userId, songs.filter(Boolean))
+}
+
+export async function downloadMissingSongs(userId, entries, onProgress) {
+    const saved = await savedCollectionSongs(userId, entries)
+    const ids = new Set(saved.map(song => String(song.id)))
+    onProgress(saved.slice())
+    for (const { id_song } of entries) {
+        if (ids.has(String(id_song))) continue
+        try {
+            const song = await loadSongForUser(userId, id_song)
+            if (song) {
+                ids.add(String(song.id))
+                saved.push(song)
+                onProgress(saved.slice())
+            }
+        } catch (error) {
+            if (error.response?.status === 401) throw error
+            // Otra canción todavía puede descargarse aunque esta falle.
+        }
+    }
+    return saved
+}

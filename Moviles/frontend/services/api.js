@@ -2,6 +2,12 @@ import axios from 'axios'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL
+const expirationListeners = new Set()
+
+export function onSessionExpired(listener) {
+    expirationListeners.add(listener)
+    return () => expirationListeners.delete(listener)
+}
 
 const api = axios.create({
     baseURL: API_URL,
@@ -31,9 +37,12 @@ api.interceptors.response.use(
     },
     async (error) => {
 
-        if (error.response?.status === 401) {
-            await AsyncStorage.removeItem('token')
-            await AsyncStorage.removeItem('user')
+        if (error.response?.status === 401 && error.config?.headers?.Authorization) {
+            const token = await AsyncStorage.getItem('token')
+            if (token && error.config.headers.Authorization === `Bearer ${token}`) {
+                await AsyncStorage.multiRemove(['token', 'user'])
+                expirationListeners.forEach(listener => listener(token))
+            }
         }
         return Promise.reject(error)
     }

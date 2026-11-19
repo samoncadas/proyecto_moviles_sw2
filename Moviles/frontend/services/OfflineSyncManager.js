@@ -35,6 +35,7 @@ export default function OfflineSyncManager() {
     const { user } = useAuth()
     const { updateStatus, registerSync } = useOfflineSync()
     const syncing = useRef(false)
+    const active = useRef(true)
 
     const syncPendingOperations = useCallback(async () => {
         if (!user?.id || syncing.current) return
@@ -55,6 +56,7 @@ export default function OfflineSyncManager() {
 
             let authorsSynced = true
             for (const item of authorQueue){
+                if (!active.current) return
                 try{
                     const response = await createAuthor(item.name, item.clientId)
                     const serverAuthor = response.data?.author
@@ -75,7 +77,8 @@ export default function OfflineSyncManager() {
                         serverAuthor
                     )
                     await removePendingOfflineAuthor(user.id, item.queueId)
-                } catch{
+                } catch (error) {
+                    if (error.response?.status === 401) throw error
                     hasError = true
                     authorsSynced = false
                     break
@@ -87,6 +90,7 @@ export default function OfflineSyncManager() {
                 : []
 
             for (const item of songQueue) {
+                if (!active.current) return
                 try {
                     if (item.type === 'delete') {
                         try {
@@ -126,7 +130,8 @@ export default function OfflineSyncManager() {
                             item.localId
                         )
                     }
-                } catch {
+                } catch (error) {
+                    if (error.response?.status === 401) throw error
                     hasError = true
                     break
                 }
@@ -137,6 +142,7 @@ export default function OfflineSyncManager() {
 
             let permissionDenied = false
             for (const item of collectionOperations) {
+                if (!active.current) return
                 if(
                     item.type === 'add' &&
                     String(item.songId).startsWith('local-')
@@ -265,6 +271,7 @@ export default function OfflineSyncManager() {
     }, [user?.id, updateStatus])
 
     useEffect(() => {
+        active.current = true
         const unregister = registerSync(syncPendingOperations)
 
         syncPendingOperations()
@@ -282,6 +289,7 @@ export default function OfflineSyncManager() {
         })
 
         return () => {
+            active.current = false
             unregister()
             unsubscribe()
         }

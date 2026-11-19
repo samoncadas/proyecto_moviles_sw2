@@ -122,7 +122,7 @@ export default function ResetPassword() {
                     disabled={loading}
                 >
                     {loading
-                        ? <ActivityIndicator color={colors.white} />
+                        ? <ActivityIndicator color={colors.primaryText} />
                         : <Text style={styles.buttonText}>Cambiar contraseña</Text>}
                 </TouchableOpacity>
             </View>
@@ -146,12 +146,12 @@ const createStyles = (colors) => StyleSheet.create({
     title: {
         color: colors.text,
         fontSize: 24,
-        fontWeight: '700',
+        fontFamily: 'Righteous',
         textAlign: 'center',
     },
     message: {
         color: colors.textSecondary,
-        fontSize: 15,
+        fontFamily: 'SpaceGrotesk', fontSize: 15,
         textAlign: 'center',
     },
     input: {
@@ -162,18 +162,18 @@ const createStyles = (colors) => StyleSheet.create({
         borderRadius: radius.md,
         height: 52,
         paddingHorizontal: spacing.md,
-        fontSize: 16,
+        fontFamily: 'SpaceGrotesk', fontSize: 16,
     },
     button: {
         height: 52,
         borderRadius: radius.full,
-        backgroundColor: colors.primary,
+        backgroundColor: colors.primaryFill,
         alignItems: 'center',
         justifyContent: 'center',
     },
     buttonText: {
-        color: colors.white,
+        color: colors.primaryText,
         fontSize: 16,
-        fontWeight: '700',
+        fontFamily: 'SpaceGroteskBold',
     },
 })

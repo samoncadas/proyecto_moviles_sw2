@@ -4,55 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Eliminar cuenta - Encore</title>
-    <style>
-        body{
-            margin: 0;
-            padding: 24px;
-            background: #f4f4f8;
-            color: #242331;
-            font-family: Arial, sans-serif;
-        }
 
-        main{
-            max-width: 480px;
-            margin: 48px auto;
-            padding: 28px;
-            background: white;
-            border-radius: 12px;
-            box-shadow: 0 4px 20px #00000012;
-        }
-
-        h1 { margin-top: 0; }
-        p { line-height: 1.5 }
-        label { display: block; margin-top: 18px; font-weight: bold; }
-
-        input{
-            box-sizing: border-box;
-            width: 100%;
-            margin-top: 6px;
-            padding: 12px;
-            border: 1px solid #aaa;
-            border-radius: 6px;
-        }
-        
-        button{
-            width: 100%;
-            margin-top: 24px;
-            padding: 13px;
-            border: 0;
-            border-radius: 6px;
-            background: #b42318;
-            color: white;
-            font-weight: bold;
-            cursor: pointer;
-        }
-
-        button:disabled { opacity: 0.6; }
-        #status { margin-top: 18px; }
-    </style>
+    <link rel="stylesheet" href="{{ asset('brand/encore.css') }}">
+    <link rel="icon" href="{{ asset('brand/encore.png') }}">
 </head>
 <body>
     <main>
+        <img class="brand" src="{{ asset('brand/encore.png') }}" alt="Encore">
         <h1>Eliminar cuenta de Encore</h1>
         
         <p>

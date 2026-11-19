@@ -516,7 +516,7 @@ export default function Profile() {
 const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
     header: { backgroundColor: colors.surface, paddingTop: 56, paddingBottom: spacing.md, paddingHorizontal: spacing.md, ...shadow.sm },
-    title: { fontSize: 26, fontWeight: '700', color: colors.text },
+    title: { fontSize: 26, fontFamily: 'Righteous', color: colors.text },
     content: { paddingBottom: spacing.xl },
     avatarCard: {
         backgroundColor: colors.surface, margin: spacing.md, borderRadius: radius.lg,
@@ -529,27 +529,27 @@ const createStyles = (colors) => StyleSheet.create({
     accessibilityHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     accessibilityIcon: { width: 36, height: 36, borderRadius: radius.sm, backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center' },
     accessibilityInfo: { flex: 1 },
-    accessibilityTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
-    accessibilityDescription: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+    accessibilityTitle: { fontSize: 16, fontFamily: 'SpaceGroteskBold', color: colors.text },
+    accessibilityDescription: { fontFamily: 'SpaceGrotesk', fontSize: 13, color: colors.textSecondary, marginTop: 2 },
     fontControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md, marginTop: spacing.md },
     fontButton: { width: 44, height: 44, borderRadius: radius.full, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
     fontButtonDisabled: { backgroundColor: colors.background },
     fontScaleButton: { minWidth: 76, height: 44, alignItems: 'center', justifyContent: 'center' },
-    fontScaleText: { fontSize: 18, fontWeight: '700', color: colors.primary },
-    accessibilityRange: { fontSize: 11, color: colors.textMuted, textAlign: 'center', marginTop: spacing.sm },
+    fontScaleText: { fontSize: 18, fontFamily: 'SpaceGroteskBold', color: colors.primary },
+    accessibilityRange: { fontFamily: 'SpaceGrotesk', fontSize: 11, color: colors.textMuted, textAlign: 'center', marginTop: spacing.sm },
     avatarCircle: {
         width: 80, height: 80, borderRadius: radius.full,
-        backgroundColor: colors.primary, alignItems: 'center',
+        backgroundColor: colors.primaryFill, alignItems: 'center',
         justifyContent: 'center', marginBottom: spacing.md, ...shadow.primary,
     },
-    avatarInitial: { fontSize: 32, fontWeight: '700', color: colors.white },
-    userName: { fontSize: 20, fontWeight: '700', color: colors.text },
-    userEmail: { fontSize: 14, color: colors.textSecondary, marginTop: 4 },
+    avatarInitial: { fontSize: 32, fontFamily: 'SpaceGroteskBold', color: colors.primaryText },
+    userName: { fontSize: 20, fontFamily: 'SpaceGroteskBold', color: colors.text },
+    userEmail: { fontFamily: 'SpaceGrotesk', fontSize: 14, color: colors.textSecondary, marginTop: 4 },
     roleBadge: {
         marginTop: spacing.sm, backgroundColor: colors.primaryLight,
         borderRadius: radius.full, paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
     },
-    roleText: { fontSize: 13, fontWeight: '600', color: colors.primary },
+    roleText: { fontSize: 13, fontFamily: 'SpaceGroteskMedium', color: colors.primary },
     accordionCard: {
         backgroundColor: colors.surface,
         marginHorizontal: spacing.md,
@@ -575,8 +575,8 @@ const createStyles = (colors) => StyleSheet.create({
         justifyContent: 'center',
     },
     sectionInfo: { flex: 1, gap: 3 },
-    sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
-    sectionDescription: { fontSize: 12, color: colors.textSecondary },
+    sectionTitle: { fontSize: 15, fontFamily: 'SpaceGroteskBold', color: colors.text },
+    sectionDescription: { fontFamily: 'SpaceGrotesk', fontSize: 12, color: colors.textSecondary },
     sectionContent: {
         paddingHorizontal: spacing.md,
         paddingBottom: spacing.sm,
@@ -593,9 +593,9 @@ const createStyles = (colors) => StyleSheet.create({
     },
     actionIconRed: {
         width: 36, height: 36, borderRadius: radius.sm,
-        backgroundColor: '#FEE2E2', alignItems: 'center', justifyContent: 'center',
+        backgroundColor: colors.roleAdminBg, alignItems: 'center', justifyContent: 'center',
     },
-    actionTextRed: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.error },
+    actionTextRed: { flex: 1, fontSize: 15, fontFamily: 'SpaceGroteskMedium', color: colors.error },
     modalOverlay: {
         flex: 1,
         backgroundColor: 'rgba(0, 0, 0, 0.45)',
@@ -616,7 +616,7 @@ const createStyles = (colors) => StyleSheet.create({
     },
     blockedModalTitle: {
         fontSize: 18,
-        fontWeight: '700',
+        fontFamily: 'Righteous',
         color: colors.text,
     },
     blockedRow: {
@@ -629,7 +629,7 @@ const createStyles = (colors) => StyleSheet.create({
     },
     blockedName: {
         flex: 1,
-        fontSize: 15,
+        fontFamily: 'SpaceGrotesk', fontSize: 15,
         color: colors.text,
     },
     unblockButton: {
@@ -637,7 +637,7 @@ const createStyles = (colors) => StyleSheet.create({
     },
     unblockText: {
         color: colors.primary,
-        fontWeight: '600',
+        fontFamily: 'SpaceGroteskMedium',
     },
     blockedEmpty: {
         color: colors.textSecondary,
@@ -652,11 +652,11 @@ const createStyles = (colors) => StyleSheet.create({
     },
     reportTitle: {
         fontSize: 15,
-        fontWeight: '700',
+        fontFamily: 'SpaceGroteskBold',
         color: colors.text,
     },
     reportText: {
-        fontSize: 13,
+        fontFamily: 'SpaceGrotesk', fontSize: 13,
         color: colors.textSecondary,
     },
     reportActions: {

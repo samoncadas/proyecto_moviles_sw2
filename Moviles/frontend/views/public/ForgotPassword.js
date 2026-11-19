@@ -63,7 +63,7 @@ export default function ForgotPassword() {
 
                 <TouchableOpacity style={styles.btnPrimary} onPress={handleSend} disabled={loading} activeOpacity={0.85}>
                     {loading
-                        ? <ActivityIndicator color={colors.white} />
+                        ? <ActivityIndicator color={colors.primaryText} />
                         : <Text style={styles.btnPrimaryText}>Enviar código</Text>
                     }
                 </TouchableOpacity>
@@ -76,11 +76,11 @@ const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.surface },
     inner: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.lg },
     backBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xl },
-    backText: { color: colors.primary, fontSize: 15, fontWeight: '500' },
-    title: { fontSize: 28, fontWeight: '700', color: colors.text, marginBottom: spacing.xs },
-    subtitle: { fontSize: 14, color: colors.textSecondary, marginBottom: spacing.xl },
+    backText: { color: colors.primary, fontSize: 15, fontFamily: 'SpaceGroteskMedium' },
+    title: { fontSize: 28, fontFamily: 'Righteous', color: colors.text, marginBottom: spacing.xs },
+    subtitle: { fontFamily: 'SpaceGrotesk', fontSize: 14, color: colors.textSecondary, marginBottom: spacing.xl },
     field: { gap: spacing.xs, marginBottom: spacing.md },
-    label: { fontSize: 13, fontWeight: '600', color: colors.text },
+    label: { fontSize: 13, fontFamily: 'SpaceGroteskMedium', color: colors.text },
     inputWrapper: {
         flexDirection: 'row', alignItems: 'center',
         borderWidth: 1.5, borderColor: colors.border,
@@ -88,18 +88,18 @@ const createStyles = (colors) => StyleSheet.create({
         paddingHorizontal: spacing.md,
     },
     inputIcon: { marginRight: spacing.sm },
-    input: { flex: 1, height: 50, fontSize: 15, color: colors.text },
+    input: { flex: 1, height: 50, fontFamily: 'SpaceGrotesk', fontSize: 15, color: colors.text },
     btnPrimary: {
-        height: 52, borderRadius: radius.full, backgroundColor: colors.primary,
+        height: 52, borderRadius: radius.full, backgroundColor: colors.primaryFill,
         alignItems: 'center', justifyContent: 'center', ...shadow.primary,
     },
-    btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    btnPrimaryText: { color: colors.primaryText, fontSize: 16, fontFamily: 'SpaceGroteskBold' },
     successContainer: { flex: 1, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl },
     successIcon: {
         width: 80, height: 80, borderRadius: radius.full,
         backgroundColor: colors.primaryLight, alignItems: 'center',
         justifyContent: 'center', marginBottom: spacing.lg,
     },
-    successTitle: { fontSize: 24, fontWeight: '700', color: colors.text, marginBottom: spacing.sm },
-    successText: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.xl, lineHeight: 22 },
+    successTitle: { fontSize: 24, fontFamily: 'Righteous', color: colors.text, marginBottom: spacing.sm },
+    successText: { fontFamily: 'SpaceGrotesk', fontSize: 14, color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.xl, lineHeight: 22 },
 })

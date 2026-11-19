@@ -619,7 +619,7 @@ export default function GroupDetail() {
                             ))}
                         </View>
                         <TouchableOpacity style={[styles.btnPrimary, !isOnline && styles.disabledAction]} onPress={handleUpdatePermission} disabled={savingPerm || !isOnline} activeOpacity={0.85}>
-                            {savingPerm ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Guardar</Text>}
+                            {savingPerm ? <ActivityIndicator color={colors.primaryText} /> : <Text style={styles.btnPrimaryText}>Guardar</Text>}
                         </TouchableOpacity>
                         <TouchableOpacity style={styles.btnCancel} onPress={() => setShowEditPerm(false)}>
                             <Text style={styles.btnCancelText}>Cancelar</Text>
@@ -682,7 +682,7 @@ export default function GroupDetail() {
                                 ))}
                             </View>
                             <TouchableOpacity style={styles.btnPrimary} onPress={handleAddMember} disabled={adding} activeOpacity={0.85}>
-                                {adding ? <ActivityIndicator color={colors.white} /> : <Text style={styles.btnPrimaryText}>Agregar</Text>}
+                                {adding ? <ActivityIndicator color={colors.primaryText} /> : <Text style={styles.btnPrimaryText}>Agregar</Text>}
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowAdd(false); setNewEmail('') }}>
                                 <Text style={styles.btnCancelText}>Cancelar</Text>
@@ -808,7 +808,7 @@ const createStyles = (colors) => StyleSheet.create({
         borderBottomWidth: 1, borderBottomColor: colors.border, gap: spacing.sm,
     },
     iconBtn: { padding: spacing.xs },
-    title: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
+    title: { flex: 1, fontSize: 18, fontFamily: 'Righteous', color: colors.text },
     tabBar: {
         flexDirection: 'row', backgroundColor: colors.surface,
         borderBottomWidth: 1, borderBottomColor: colors.border,
@@ -818,15 +818,15 @@ const createStyles = (colors) => StyleSheet.create({
         paddingVertical: spacing.sm, gap: 6, borderBottomWidth: 2, borderBottomColor: 'transparent',
     },
     tabActive: { borderBottomColor: colors.primary },
-    tabText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+    tabText: { fontSize: 14, fontFamily: 'SpaceGroteskMedium', color: colors.textMuted },
     tabTextActive: { color: colors.primary },
     subHeader: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
         paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: colors.background,
     },
-    subHeaderText: { fontSize: 13, color: colors.textSecondary },
+    subHeaderText: { fontFamily: 'SpaceGrotesk', fontSize: 13, color: colors.textSecondary },
     addMemberBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    addMemberText: { fontSize: 14, fontWeight: '600', color: colors.primary },
+    addMemberText: { fontSize: 14, fontFamily: 'SpaceGroteskMedium', color: colors.primary },
     list: { flexGrow: 1, padding: spacing.md, paddingBottom: 40 },
     collectionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     deleteBtn: { padding: spacing.sm },
@@ -847,7 +847,7 @@ const createStyles = (colors) => StyleSheet.create({
     collectionOptionText: {
         flex: 1,
         fontSize: 15,
-        fontWeight: '600',
+        fontFamily: 'SpaceGroteskMedium',
         color: colors.text,
 },
     memberRow: {
@@ -858,26 +858,26 @@ const createStyles = (colors) => StyleSheet.create({
         width: 40, height: 40, borderRadius: radius.full,
         backgroundColor: colors.primaryLight, alignItems: 'center', justifyContent: 'center',
     },
-    memberAvatarText: { fontSize: 16, fontWeight: '700', color: colors.primary },
+    memberAvatarText: { fontSize: 16, fontFamily: 'SpaceGroteskBold', color: colors.primary },
     memberInfo: { flex: 1 },
-    memberName: { fontSize: 14, fontWeight: '600', color: colors.text },
+    memberName: { fontSize: 14, fontFamily: 'SpaceGroteskMedium', color: colors.text },
     permBadge: { borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-    permText: { fontSize: 12, fontWeight: '700' },
+    permText: { fontSize: 12, fontFamily: 'SpaceGroteskBold' },
     memberActions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     separator: { height: 1, backgroundColor: colors.border, marginLeft: spacing.md + 40 + spacing.md },
     empty: { alignItems: 'center', paddingTop: 80, gap: spacing.sm },
-    emptyTitle: { fontSize: 17, fontWeight: '600', color: colors.textSecondary },
-    emptyText: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
+    emptyTitle: { fontSize: 17, fontFamily: 'SpaceGroteskMedium', color: colors.textSecondary },
+    emptyText: { fontFamily: 'SpaceGrotesk', fontSize: 14, color: colors.textMuted, textAlign: 'center' },
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: {
         backgroundColor: colors.surface, borderTopLeftRadius: radius.xl,
         borderTopRightRadius: radius.xl, padding: spacing.lg, gap: spacing.md,
     },
-    sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
-    fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.text },
+    sheetTitle: { fontSize: 18, fontFamily: 'Righteous', color: colors.text },
+    fieldLabel: { fontSize: 13, fontFamily: 'SpaceGroteskMedium', color: colors.text },
     sheetInput: {
         height: 50, borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md,
-        paddingHorizontal: spacing.md, fontSize: 15, color: colors.text, backgroundColor: colors.background,
+        paddingHorizontal: spacing.md, fontFamily: 'SpaceGrotesk', fontSize: 15, color: colors.text, backgroundColor: colors.background,
     },
     permRow: { flexDirection: 'row', gap: spacing.xs },
     permOption: {
@@ -892,23 +892,23 @@ const createStyles = (colors) => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    permOptionActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+    permOptionActive: { backgroundColor: colors.primaryFill, borderColor: colors.primary },
     permOptionContent: { alignItems: 'center', gap: 3 },
-    permOptionText: { fontSize: 13, fontWeight: '700', color: colors.text },
+    permOptionText: { fontSize: 13, fontFamily: 'SpaceGroteskBold', color: colors.text },
     permOptionDescription: {
-        fontSize: 10,
+        fontFamily: 'SpaceGrotesk', fontSize: 10,
         lineHeight: 13,
         textAlign: 'center',
         color: colors.textSecondary,
     },
     permOptionTextActive: { color: colors.primaryText },
     btnPrimary: {
-        height: 52, borderRadius: radius.full, backgroundColor: colors.primary,
+        height: 52, borderRadius: radius.full, backgroundColor: colors.primaryFill,
         alignItems: 'center', justifyContent: 'center', ...shadow.primary,
     },
-    btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    btnPrimaryText: { color: colors.primaryText, fontSize: 16, fontFamily: 'SpaceGroteskBold' },
     btnCancel: { height: 48, alignItems: 'center', justifyContent: 'center' },
-    btnCancelText: { fontSize: 15, color: colors.textSecondary },
+    btnCancelText: { fontFamily: 'SpaceGrotesk', fontSize: 15, color: colors.textSecondary },
     disabledAction: {
         opacity: 0.45,
     },

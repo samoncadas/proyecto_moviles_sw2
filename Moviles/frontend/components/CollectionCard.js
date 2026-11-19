@@ -36,6 +36,6 @@ const createStyles = (colors) => StyleSheet.create({
         alignItems: 'center', justifyContent: 'center', marginRight: spacing.md,
     },
     info: { flex: 1 },
-    name: { fontSize: 15, fontWeight: '600', color: colors.text },
-    sub: { fontSize: 13, color: colors.textSecondary, marginTop: 2 },
+    name: { fontSize: 15, fontFamily: 'SpaceGroteskMedium', color: colors.text },
+    sub: { fontFamily: 'SpaceGrotesk', fontSize: 13, color: colors.textSecondary, marginTop: 2 },
 })

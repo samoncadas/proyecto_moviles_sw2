@@ -158,7 +158,7 @@ export default function Register() {
 
                     <TouchableOpacity style={styles.btnPrimary} onPress={handleRegister} disabled={loading} activeOpacity={0.85}>
                         {loading
-                            ? <ActivityIndicator color={colors.white} />
+                            ? <ActivityIndicator color={colors.primaryText} />
                             : <Text style={styles.btnPrimaryText}>Crear cuenta</Text>
                         }
                     </TouchableOpacity>
@@ -172,13 +172,13 @@ const createStyles = (colors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.surface },
     scroll: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xxl, paddingBottom: spacing.xl },
     backBtn: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xl },
-    backText: { color: colors.primary, fontSize: 15, fontWeight: '500' },
+    backText: { color: colors.primary, fontSize: 15, fontFamily: 'SpaceGroteskMedium' },
     header: { marginBottom: spacing.xl },
-    title: { fontSize: 28, fontWeight: '700', color: colors.text, letterSpacing: -0.5 },
-    subtitle: { fontSize: 14, color: colors.textSecondary, marginTop: 4 },
+    title: { fontSize: 28, fontFamily: 'Righteous', color: colors.text, letterSpacing: -0.5 },
+    subtitle: { fontFamily: 'SpaceGrotesk', fontSize: 14, color: colors.textSecondary, marginTop: 4 },
     form: { gap: spacing.md },
     field: { gap: spacing.xs },
-    label: { fontSize: 13, fontWeight: '600', color: colors.text },
+    label: { fontSize: 13, fontFamily: 'SpaceGroteskMedium', color: colors.text },
     inputWrapper: {
         flexDirection: 'row', alignItems: 'center',
         borderWidth: 1.5, borderColor: colors.border,
@@ -186,13 +186,13 @@ const createStyles = (colors) => StyleSheet.create({
         paddingHorizontal: spacing.md,
     },
     inputIcon: { marginRight: spacing.sm },
-    input: { flex: 1, height: 50, fontSize: 15, color: colors.text },
+    input: { flex: 1, height: 50, fontFamily: 'SpaceGrotesk', fontSize: 15, color: colors.text },
     eyeBtn: { padding: spacing.xs },
     btnPrimary: {
-        height: 52, borderRadius: radius.full, backgroundColor: colors.primary,
+        height: 52, borderRadius: radius.full, backgroundColor: colors.primaryFill,
         alignItems: 'center', justifyContent: 'center', marginTop: spacing.sm, ...shadow.primary,
     },
-    btnPrimaryText: { color: colors.white, fontSize: 16, fontWeight: '700' },
+    btnPrimaryText: { color: colors.primaryText, fontSize: 16, fontFamily: 'SpaceGroteskBold' },
     termsRow:{
         flexDirection: 'row',
         alignItems: 'center',
@@ -202,11 +202,11 @@ const createStyles = (colors) => StyleSheet.create({
     termsText: {
         flex: 1,
         color: colors.textSecondary,
-        fontSize: 13,
+        fontFamily: 'SpaceGrotesk', fontSize: 13,
     },
     termsLink: {
         color: colors.primary,
-        fontWeight: '600',
+        fontFamily: 'SpaceGroteskMedium',
         textDecorationLine: 'underline',
     }
 })

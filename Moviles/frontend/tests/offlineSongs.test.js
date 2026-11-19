@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { deleteSong, getSong, updateSong } from '../services/songs'
 import { getOfflineData, saveOfflineData } from '../services/offlineCache'
-import { loadSongForUser, reconcileSongCatalog, visibleCachedSongs } from '../services/songCache'
+import { downloadMissingSongs, loadSongForUser, reconcileSongCatalog, visibleCachedSongs } from '../services/songCache'
 import { enqueueOfflineSongDelete, enqueueOfflineSongUpdate, getPendingSongCreates } from '../services/offlineSongs'
 import { useOfflineSync } from '../store/offlineSyncStore'
 import OfflineSyncManager from '../services/OfflineSyncManager'
@@ -28,6 +28,28 @@ jest.mock('react', () => ({
 
 const song = { id: 7, id_user: 1, name: 'Ensayo', lyric: '[C]Hola' }
 const offline = { code: 'ERR_NETWORK' }
+
+test('la descarga parcial conserva las letras y reintenta únicamente la que falta', async () => {
+    const entries = [7, 8, 9].map(id_song => ({ id_song }))
+    getSong.mockRejectedValueOnce(offline).mockResolvedValueOnce({ data: { ...song, id: 9 } })
+    const progress = jest.fn()
+    expect(await downloadMissingSongs(1, entries, progress)).toHaveLength(2)
+    getSong.mockResolvedValueOnce({ data: { ...song, id: 8 } })
+    expect(await downloadMissingSongs(1, entries, progress)).toHaveLength(3)
+    expect(getSong.mock.calls.map(([id]) => id)).toEqual([8, 9, 8])
+    expect(await getOfflineData(1, 'song', 8)).toMatchObject({ lyric: song.lyric })
+})
+
+test('una sesión vencida conserva la edición hasta que la cuenta vuelve a autenticarse', async () => {
+    await enqueueOfflineSongUpdate(1, song.id, { name: 'Nuevo título' })
+    updateSong.mockRejectedValueOnce({ response: { status: 401 } })
+    expect(await sync()).toMatchObject({ pendingCount: 1, hasError: true })
+    expect(await getPendingSongCreates(2)).toEqual([])
+    updateSong.mockResolvedValueOnce({})
+    expect(await sync()).toMatchObject({ pendingCount: 0 })
+    await sync()
+    expect(updateSong).toHaveBeenCalledTimes(2)
+})
 
 function sync() {
     const finished = new Promise(resolve => {

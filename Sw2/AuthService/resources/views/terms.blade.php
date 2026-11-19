@@ -4,9 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Términos de uso - Encore</title>
+    <link rel="stylesheet" href="{{ asset('brand/encore.css') }}">
+    <link rel="icon" href="{{ asset('brand/encore.png') }}">
 </head>
 <body>
     <main>
+        <img class="brand" src="{{ asset('brand/encore.png') }}" alt="Encore">
         <h1>Términos de uso</h1>
 
         <p>

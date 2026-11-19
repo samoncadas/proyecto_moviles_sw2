@@ -215,8 +215,8 @@ export default function SongSectionsEditor({ sections, onChange, fontScale = 1 }
 
 const createStyles = (colors) => StyleSheet.create({
     container: { gap: spacing.sm },
-    heading: { fontSize: 16, fontWeight: '700', color: colors.text },
-    hint: { fontSize: 13, color: colors.textSecondary },
+    heading: { fontSize: 16, fontFamily: 'SpaceGroteskBold', color: colors.text },
+    hint: { fontFamily: 'SpaceGrotesk', fontSize: 13, color: colors.textSecondary },
     typeButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
     typeButton: {
         flexDirection: 'row',
@@ -227,7 +227,7 @@ const createStyles = (colors) => StyleSheet.create({
         paddingHorizontal: spacing.sm,
         paddingVertical: spacing.xs,
     },
-    typeButtonText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
+    typeButtonText: { color: colors.primary, fontSize: 13, fontFamily: 'SpaceGroteskMedium' },
     customRow: { flexDirection: 'row', gap: spacing.sm },
     customInput: {
         flex: 1,
@@ -246,7 +246,7 @@ const createStyles = (colors) => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    customButtonText: { color: colors.primary, fontWeight: '700' },
+    customButtonText: { color: colors.primary, fontFamily: 'SpaceGroteskBold' },
     empty: { color: colors.textMuted, paddingVertical: spacing.sm },
     sectionCard: {
         borderWidth: 1,
@@ -260,7 +260,7 @@ const createStyles = (colors) => StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
     },
-    sectionTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: colors.text },
+    sectionTitle: { flex: 1, fontSize: 15, fontFamily: 'SpaceGroteskBold', color: colors.text },
     actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     textarea: {
         minHeight: 150,
@@ -285,6 +285,6 @@ const createStyles = (colors) => StyleSheet.create({
     },
     chordButtonText: {
         color: colors.primary,
-        fontWeight: '700',
+        fontFamily: 'SpaceGroteskBold',
     },
 })
