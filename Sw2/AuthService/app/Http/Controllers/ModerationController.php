@@ -3,13 +3,14 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Services\ReportEvidence;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Http;
 
 class ModerationController extends Controller
 {
-    public function storeReport(Request $request)
+    public function storeReport(Request $request, ReportEvidence $evidence)
     {
         $data = $request->validate([
             'target_type' => [
@@ -31,6 +32,9 @@ class ModerationController extends Controller
                 ]),
             ],
             'details' => 'nullable|string|max:1000',
+            'source' => 'nullable|array:type,id',
+            'source.type' => 'required_with:source|in:song,collection,group,invitation',
+            'source.id' => 'required_with:source|string|max:100',
         ]);
 
         if ($data['target_type'] === 'user') {
@@ -60,10 +64,20 @@ class ModerationController extends Controller
             $data['reported_user_id'] = $reportedUserId;
         }
 
+        try {
+            $snapshot = $evidence->capture($data['target_type'], $data['target_id'], $request->user()->id, $data['source'] ?? null);
+        } catch (\Illuminate\Http\Client\HttpClientException $error) {
+            report($error);
+            return response()->json(['message' => 'No se pudo consultar el contenido. Vuelve a intentar el envío.'], 503);
+        }
+        if (!$snapshot || (isset($data['source']) && !isset($snapshot['source']))) {
+            return response()->json(['message' => 'El contenido ya no está disponible para esta denuncia.'], 422);
+        }
         $now = now();
 
         $reportId = DB::table('content_reports')->insertGetId([
             'reporter_id' => $request->user()->id,
+            'evidence' => json_encode($snapshot, JSON_THROW_ON_ERROR),
             'target_type' => $data['target_type'],
             'target_id' => $data['target_id'],
             'reported_user_id' => $data['reported_user_id'] ?? null,
@@ -145,10 +159,29 @@ class ModerationController extends Controller
         return response()->json([
             'success' => true,
             'reports' => DB::table('content_reports')
+                ->select(['id', 'target_type', 'target_id', 'reason', 'details', 'status', 'created_at'])
                 ->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
                 ->orderByDesc('created_at')
                 ->paginate(25),
         ]);
+    }
+
+    public function reportDetail(int $reportId, ReportEvidence $evidence)
+    {
+        $report = DB::table('content_reports')->find($reportId);
+        abort_unless($report, 404);
+        $snapshot = $report->evidence ? json_decode($report->evidence, true, 512, JSON_THROW_ON_ERROR) : null;
+        $source = $snapshot['source'] ?? null;
+        try {
+            $current = $evidence->capture($report->target_type, $report->target_id, $report->reporter_id, $source);
+            $availability = $current ? 'available' : 'unavailable';
+        } catch (\Illuminate\Http\Client\HttpClientException $error) {
+            report($error);
+            $current = null;
+            $availability = 'error';
+        }
+        return response()->json(compact('snapshot', 'current', 'availability'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function removeReportedContent(Request $request, int $reportId)

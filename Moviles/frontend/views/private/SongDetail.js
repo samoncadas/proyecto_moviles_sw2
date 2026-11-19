@@ -21,7 +21,6 @@ import {
     saveOfflineData
 } from '../../services/offlineCache'
 import { enqueueOfflineSongDelete } from '../../services/offlineSongs'
-import { submitReport } from '../../services/moderation'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 
 const getSectionKey = (section, index) =>
@@ -167,36 +166,9 @@ export default function SongDetail() {
         ])
     }
 
-    const sendSongReport = async (reason) => {
-        try{
-            await submitReport({
-                targetType: 'song',
-                targetId: id,
-                reason,
-            })
-            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
-        } catch {
-            showAlert('Error', 'No se pudo enviar la denuncia.')
-        }
-    }
-
-    const handleReportSong = () => {
-        showAlert(
-            'Denunciar canción',
-            'Selecciona el motivo de la denuncia',
-            [
-                { text: 'Cancelar', style: 'cancel' },
-                {
-                    text: 'Derechos de autor',
-                    onPress: () => sendSongReport('copyright'),
-                },
-                {
-                    text: 'Otro motivo',
-                    onPress: () => sendSongReport('other')
-                }
-            ]
-        )
-    }
+    const handleReportSong = () => navigation.navigate('ReportForm', {
+        targetType: 'song', targetId: id, label: song.name,
+    })
 
     const semitones = getSemitones(song?.tone, currentTone)
     const transposed = semitones !== null && currentTone !== song?.tone
@@ -240,7 +212,7 @@ export default function SongDetail() {
                         { title: 'Denunciar canción', icon: 'flag-outline', run: handleReportSong },
                         ...(Number(song.id_user) > 0 ? [
                             { title: 'Denunciar a quien publicó', icon: 'person-outline',
-                                run: () => moderation.report(song.id_user, 'quien publicó esta canción') },
+                                run: () => moderation.report(song.id_user, 'Cuenta que publicó ' + song.name, { type: 'song', id }) },
                             { title: 'Bloquear a quien publicó', icon: 'ban-outline',
                                 run: () => moderation.block(song.id_user, 'quien publicó esta canción', () => navigation.goBack()) },
                         ] : []),

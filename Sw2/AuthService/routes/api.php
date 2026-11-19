@@ -81,6 +81,7 @@ Route::middleware(['auth:api'])->group(function () {
         
         //Moderación solo para administradores
         Route::middleware(['admin']) -> group(function () {
+            Route::get('/moderation/reports/{reportId}', [ModerationController::class, 'reportDetail'])->whereNumber('reportId');
             Route::get('/moderation/reports', [ModerationController::class, 'reports']);
             Route::patch('/moderation/reports/{reportId}', [ModerationController::class, 'updateReport']);
             Route::delete('/moderation/reports/{reportId}/content', [ModerationController::class, 'removeReportedContent']);

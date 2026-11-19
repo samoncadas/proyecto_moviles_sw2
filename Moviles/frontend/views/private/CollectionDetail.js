@@ -14,7 +14,6 @@ import { useTheme } from '../../store/themeStore'
 import {saveOfflineData, getOfflineData, removeOfflineData, getOfflineList } from '../../services/offlineCache' 
 import { getPendingCollectionRemovals, enqueueCollectionSongRemoval, enqueueCollectionDeletion, enqueueCollectionSongAddition } from '../../services/offlineCollections'
 import NetInfo from '@react-native-community/netinfo'
-import { submitReport } from '../../services/moderation'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import EmptyState from '../../components/EmptyState'
 
@@ -434,45 +433,10 @@ export default function CollectionDetail() {
         ])
     }
 
-    const handleReportCollection = () => {
-        showAlert(
-            'Denunciar colección',
-            'Selecciona el motivo de la denuncia.',
-            [
-                { text: 'Cancelar', style: 'cancel' },
-                {
-                    text: 'Derechos de autor',
-                    onPress: async () => {
-                        try {
-                            await submitReport({
-                                targetType: 'collection',
-                                targetId: id,
-                                reason: 'copyright',
-                            })
-                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
-                        } catch {
-                            showAlert('Error', 'No se pudo enviar la denuncia.')
-                        }
-                    },
-                },
-                {
-                    text: 'Otro motivo',
-                    onPress: async () => {
-                        try {
-                            await submitReport({
-                                targetType: 'collection',
-                                targetId: id,
-                                reason: 'other',
-                            })
-                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
-                        } catch {
-                            showAlert('Error', 'No se pudo enviar la denuncia.')
-                        }
-                    },
-                },
-            ]
-        )
-    }
+    const handleReportCollection = () => navigation.navigate('ReportForm', {
+        targetType: 'collection', targetId: id, label: collection.name,
+        choices: songs.map(s => ({ type: 'song', id: String(s.id), name: s.name })),
+    })
 
     if (loading) return <LoadingSkeleton variant='song' count={4} />
 

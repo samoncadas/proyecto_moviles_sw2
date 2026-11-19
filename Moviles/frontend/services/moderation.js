@@ -5,12 +5,14 @@ export const submitReport = async ({
     targetId,
     reason,
     details,
+    source,
 }) => {
     const response = await api.post('/api/reports', {
         target_type: targetType,
         target_id: String(targetId),
         reason,
         details: details || null,
+        ...(source && { source: { type: source.type, id: String(source.id) } }),
     })
 
     return response.data
@@ -49,3 +51,4 @@ export const removeReportedContent = async (reportId) => {
     )
     return response.data
 }
+export const getReportDetail = async id => (await api.get(`/api/moderation/reports/${id}`)).data

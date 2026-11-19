@@ -1,3 +1,4 @@
+import ReportForm from './views/private/ReportForm'
 import { Text, View } from 'react-native'
 import { InvitationProvider, useInvitations } from './store/invitationStore'
 import { useAuth } from './store/authStore'
@@ -93,6 +94,7 @@ const RootStack = createNativeStackNavigator({
         ForgotPassword: ForgotPassword,
         ResetPassword: ResetPassword,
         MainTabs: MainTabs,
+        ReportForm,
         SongDetail: SongDetail,
         CreateSong: CreateSong,
         EditSong: EditSong,

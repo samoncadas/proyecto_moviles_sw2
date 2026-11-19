@@ -36,7 +36,7 @@
             </li>
             <li>
                 <strong>Seguridad y moderación:</strong> denuncias enviadas, sus
-                motivos y detalles, y las cuentas que bloqueas.
+                motivos y detalles, una copia del contenido relacionado al recibir la denuncia y las cuentas que bloqueas. El equipo de moderación puede consultar esa copia para revisar el caso.
             </li>
             <li>
                 <strong>Datos en el dispositivo:</strong> la app guarda una sesión

@@ -54,6 +54,16 @@ def get_song(id):
         'authors': [{'id': a.id, 'name': a.name} for a in song.authors],
     })
 
+@songs_bp.route('/internal/moderation/titles', methods=['POST'])
+@require_token
+def moderation_song_titles():
+    ids = (request.get_json(silent=True) or {}).get('ids')
+    if not isinstance(ids, list) or any(type(i) is not int or i <= 0 for i in ids):
+        return jsonify({'message': 'Identificadores inválidos'}), 422
+    rows = Song.query.with_entities(Song.id, Song.name).filter(Song.id.in_(ids)).all()
+    return jsonify({'titles': {song_id: name for song_id, name in rows}})
+
+
 @songs_bp.route('/internal/moderation/<int:id>', methods=['DELETE'])
 @require_token
 def remove_reported_song(id):

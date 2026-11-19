@@ -1,3 +1,4 @@
+import ReportDetail from '../../components/ReportDetail'
 import SongMenu from '../../components/SongMenu'
 import { useUserModeration } from '../../services/useUserModeration'
 import { useInvitations } from '../../store/invitationStore'
@@ -24,6 +25,7 @@ export default function Profile() {
     const [blockedModalVisible, setBlockedModalVisible] = useState(false)
     const [loadingBlockedUsers, setLoadingBlockedUsers] = useState(false)
     const [moderationReports, setModerationReports] = useState([])
+    const [detailReport, setDetailReport] = useState(null)
     const [reportsModalVisible, setReportsModalVisible] = useState(false)
     const { items: invitations, error: invitationError, refresh, respond } = useInvitations()
     const [responding, setResponding] = useState(null)
@@ -45,6 +47,7 @@ export default function Profile() {
         try{
             const reports = await getModerationReports()
             setModerationReports(reports)
+            setDetailReport(null)
             setReportsModalVisible(true)
         } catch {
             showAlert('Error', 'No se pudo cargar la cola de denuncias')
@@ -294,7 +297,7 @@ export default function Profile() {
                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                             <Text style={[styles.accessibilityTitle, { flex: 1 }]}>{invite.group}</Text>
                             <SongMenu label={'Opciones de ' + invite.sender_name} actions={[
-                                { title: 'Denunciar usuario', icon: 'flag-outline', run: () => moderation.report(invite.sender, invite.sender_name) },
+                                { title: 'Denunciar usuario', icon: 'flag-outline', run: () => moderation.report(invite.sender, invite.sender_name, { type: 'invitation', id: invite.id }) },
                                 { title: 'Bloquear usuario', icon: 'ban-outline', run: () => moderation.block(invite.sender, invite.sender_name, refresh) },
                             ]} />
                         </View>
@@ -510,7 +513,7 @@ export default function Profile() {
                                 </TouchableOpacity>
                             </View>
 
-                            <FlatList
+                            {detailReport ? <ReportDetail report={detailReport} back={() => setDetailReport(null)} /> : <FlatList
                                 data={moderationReports}
                                 keyExtractor={(item) => String(item.id)}
                                 renderItem={({item}) => (
@@ -520,6 +523,9 @@ export default function Profile() {
                                         </Text>
                                         <Text style={styles.reportText}>Motivo: {item.reason}</Text>
                                         <Text style={styles.reportText}>Estado: {item.status}</Text>
+                                        <TouchableOpacity accessibilityRole="button" style={styles.unblockButton} onPress={() => setDetailReport(item)}>
+                                            <Text style={styles.unblockText}>Ver detalle</Text>
+                                        </TouchableOpacity>
                                         {item.details ? (
                                             <Text style={styles.reportText}>{item.details}</Text>
                                         ) : null}
@@ -562,7 +568,7 @@ export default function Profile() {
                                 ListEmptyComponent={
                                     <Text style={styles.blockedEmpty}>No hay denuncias</Text>
                                 }
-                            />
+                            />}
                         </View>
                     </View>
                 </Modal>

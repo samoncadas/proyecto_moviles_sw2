@@ -1,6 +1,7 @@
+import { useNavigation } from '@react-navigation/native'
 import { useFeedback } from '../store/feedbackStore'
 import { useAuth } from '../store/authStore'
-import { blockUser, submitReport } from './moderation'
+import { blockUser } from './moderation'
 import { forgetSong } from './songCache'
 import { getOfflineList } from './offlineCache'
 
@@ -8,18 +9,9 @@ export function useUserModeration() {
     const { showAlert, showToast } = useFeedback()
     const { user } = useAuth()
 
-    function report(accountId, label) {
-        async function send(reason) {
-            try {
-                await submitReport({ targetType: 'user', targetId: accountId, reason })
-                showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
-            } catch { showAlert('Error', 'No se pudo enviar la denuncia.') }
-        }
-        showAlert('Denunciar usuario', '¿Por qué quieres denunciar a ' + label + '?', [
-            { text: 'Cancelar', style: 'cancel' },
-            { text: 'Acoso', onPress: () => send('harassment') },
-            { text: 'Otro motivo', onPress: () => send('other') },
-        ])
+    const navigation = useNavigation()
+    function report(accountId, label, source) {
+        navigation.navigate('ReportForm', { targetType: 'user', targetId: accountId, label, source })
     }
 
     function block(accountId, label, onBlocked) {

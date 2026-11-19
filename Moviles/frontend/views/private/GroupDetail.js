@@ -13,7 +13,6 @@ import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
 import {saveOfflineData, getOfflineData, getOfflineList, removeOfflineData} from '../../services/offlineCache'
 import NetInfo from '@react-native-community/netinfo'
-import { submitReport } from '../../services/moderation'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import EmptyState from '../../components/EmptyState'
 
@@ -310,45 +309,10 @@ export default function GroupDetail() {
         ])
     }
 
-    const handleReportGroup = () => {
-        showAlert(
-            'Denunciar grupo',
-            'Selecciona el motivo de la denuncia.',
-            [
-                { text: 'Cancelar', style: 'cancel' },
-                {
-                    text: 'Acoso o abuso',
-                    onPress: async () => {
-                        try {
-                            await submitReport({
-                                targetType: 'group',
-                                targetId: id,
-                                reason: 'harassment',
-                            })
-                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
-                        } catch {
-                            showAlert('Error', 'No se pudo enviar la denuncia.')
-                        }
-                    },
-                },
-                {
-                    text: 'Otro motivo',
-                    onPress: async () => {
-                        try {
-                            await submitReport({
-                                targetType: 'group',
-                                targetId: id,
-                                reason: 'other',
-                            })
-                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
-                        } catch {
-                            showAlert('Error', 'No se pudo enviar la denuncia.')
-                        }
-                    },
-                },
-            ]
-        )
-    }
+    const handleReportGroup = () => navigation.navigate('ReportForm', {
+        targetType: 'group', targetId: id, label: group.name,
+        choices: collections.map(c => ({ type: 'collection', id: String(c._id || c.id), name: c.name })),
+    })
 
     if (loading) return <LoadingSkeleton variant='collection' count={3} />
 
@@ -518,7 +482,7 @@ export default function GroupDetail() {
                                     {String(item.id_user) !== String(user?.id) && (
                                         <View style={styles.memberActions}>
                                             <TouchableOpacity
-                                                onPress={() => moderation.report(item.id_user, item.name || 'este usuario')}
+                                                onPress={() => moderation.report(item.id_user, item.name || 'Usuario', { type: 'group', id })}
                                                 style={styles.iconBtn}
                                                 accessibilityRole="button"
                                                 accessibilityLabel={`Denunciar a ${item.name || 'usuario'}`}
