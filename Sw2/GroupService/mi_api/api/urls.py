@@ -5,6 +5,7 @@ urlpatterns = [
     path('', views.list_groups, name = 'list_groups'),
     path('create/', views.create_group, name = 'create_group'),
     path('users/<int:user_id>/prepare-deletion/', views.prepare_user_deletion, name='prepare_user_deletion'),
+    path('users/<int:user_id>/deletions/<uuid:operation_id>/', views.apply_account_deletion),
     path('<int:group_id>/', views.get_group, name = 'get_group'),
     path('<int:group_id>/update/', views.update_group, name = 'update_group'),
     path('<int:group_id>/delete/', views.delete_group, name = 'delete_group'),

@@ -1,4 +1,5 @@
 from django.test import TestCase
+from uuid import uuid4
 from rest_framework.test import APIClient
 from .models import Group, GroupMember, Permission
 
@@ -10,6 +11,24 @@ class GroupServiceTests(TestCase):
     def setUp(self):
         self.client = APIClient()
         Permission.objects.get_or_create(name='admin')
+
+    def test_reintento_devuelve_los_grupos_eliminados_en_la_primera_llamada(self):
+        orphan = Group.objects.create(name='Solo', id_user=1)
+        shared = Group.objects.create(name='Banda', id_user=1)
+        reader = Permission.objects.create(name='reader')
+        GroupMember.objects.create(group=shared, id_user=2, permission=reader)
+
+        url = f'/api/groups/users/1/deletions/{uuid4()}/'
+        payload = {'delete_orphaned_groups': True}
+        first = self.client.post(url, payload, format='json', HTTP_AUTHORIZATION=TOKEN)
+        retry = self.client.post(url, payload, format='json', HTTP_AUTHORIZATION=TOKEN)
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first.data['deleted_group_ids'], [orphan.pk])
+        self.assertEqual(retry.data, first.data)
+        shared.refresh_from_db()
+        self.assertEqual(shared.id_user, 2)
+        self.assertTrue(GroupMember.objects.filter(group=shared, id_user=2, permission__name='admin').exists())
 
     def test_crear_grupo_exitosamente(self):
         response = self.client.post(

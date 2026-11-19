@@ -1,3 +1,4 @@
+import { isNetworkFailure, loadSongForUser, reconcileSongCatalog, visibleCachedSongs } from '../../services/songCache'
 import { useState, useCallback } from 'react'
 import {
     View, Text, FlatList, TouchableOpacity, TextInput,
@@ -5,7 +6,7 @@ import {
 } from 'react-native'
 import { useNavigation, useFocusEffect } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { getSongs, getSong } from '../../services/songs'
+import { getSongs } from '../../services/songs'
 import SongCard from '../../components/SongCard'
 import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
@@ -49,8 +50,10 @@ export default function Home() {
     const fetchSongs = useCallback(async () => {
         try{
             const res = await getSongs()
-            const serverSongs = Array.isArray(res.data) ? res.data : []
-            const cachedSongs = await getOfflineList(user?.id, 'song-summary')
+            if (!Array.isArray(res.data)) throw new Error('Catálogo no válido')
+            const serverSongs = res.data
+            const serverIds = new Set(serverSongs.map(song => String(song.id)))
+            const cachedSongs = await reconcileSongCatalog(user?.id, serverIds)
 
             const hiddenIds = new Set(
                 cachedSongs
@@ -68,10 +71,6 @@ export default function Home() {
 
             const pendingById = new Map(
                 pendingSongs.map((song) => [String(song.id), song])
-            )
-
-            const serverIds = new Set(
-                serverSongs.map((song) => String(song.id))
             )
 
             const protectedIds = new Set(
@@ -99,7 +98,12 @@ export default function Home() {
                         saveOfflineData(user?.id, 'song-summary', song.id, song)
                     )
             )
-        } catch{
+        } catch (error) {
+            if (!isNetworkFailure(error)) {
+                setAllSongs([])
+                Alert.alert('Error', 'No se pudo cargar el catálogo de canciones.')
+                return
+            }
             const cachedSummaries = await getOfflineList(user?.id, 'song-summary')
             const cachedDetails = await getOfflineList(user?.id, 'song')
 
@@ -115,7 +119,7 @@ export default function Home() {
                     availableIds.has(String(song.id))
             )
 
-            setAllSongs(availableSongs)
+            setAllSongs(await visibleCachedSongs(user?.id, availableSongs))
             
             if(availableSongs.length === 0){
                 Alert.alert(
@@ -143,14 +147,8 @@ export default function Home() {
         setSavingOfflineId(songId)
 
         try{
-            const response = await getSong(song.id)
-
-            await saveOfflineData(
-                user?.id,
-                'song',
-                song.id,
-                response.data
-            )
+            const saved = await loadSongForUser(user?.id, song.id)
+            if (!saved) throw new Error('Canción no disponible')
 
             setOfflineSongIds((current) => new Set(current).add(songId))
             Alert.alert('Guardada', 'Podrás abrir esta canción sin conexión')
@@ -177,7 +175,7 @@ export default function Home() {
             })
 
             if(!isConnected){
-                setAllsongs((current) =>
+                setAllSongs((current) =>
                     current.filter((item) => String(item.id) !== songId)
                 )
             }

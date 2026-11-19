@@ -1,7 +1,8 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
-from .models import Group, GroupMember, Permission
+from .models import AccountDeletionReceipt, Group, GroupMember, Permission
+from django.db.models import Q
 from django.db import transaction
 import requests
 import os
@@ -227,6 +228,35 @@ def remove_member(request, group_id, user_id):
 @api_view(['POST'])
 @require_token
 def prepare_user_deletion(request, user_id):
+    return _prepare_user_deletion(request, user_id)
+
+
+@api_view(['POST'])
+@require_token
+@transaction.atomic
+def apply_account_deletion(request, user_id, operation_id):
+    receipt, created = AccountDeletionReceipt.objects.select_for_update().get_or_create(
+        operation_id=operation_id
+    )
+    if not created:
+        return Response(receipt.result)
+
+    # Serialize departures in shared groups before selecting a successor.
+    memberships = GroupMember.objects.filter(id_user=user_id).values('group_id')
+    list(Group.objects.select_for_update().filter(
+        Q(id_user=user_id) | Q(pk__in=memberships)
+    ).order_by('pk').values_list('pk', flat=True))
+
+    response = _prepare_user_deletion(request, user_id)
+    if response.status_code != 200 or response.data.get('dry_run'):
+        transaction.set_rollback(True)
+        return response
+    receipt.result = {**response.data, 'operation_id': str(operation_id)}
+    receipt.save(update_fields=['result'])
+    return Response(receipt.result)
+
+
+def _prepare_user_deletion(request, user_id):
     owned_groups = list(Group.objects.filter(id_user=user_id).order_by('id'))
     delete_orphaned_groups = (
         request.data.get('delete_orphaned_groups') is True

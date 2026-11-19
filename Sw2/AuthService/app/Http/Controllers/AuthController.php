@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Validator;
 use Tymon\JWTAuth\Facades\JWTAuth;
 use Tymon\JWTAuth\Exceptions\JWTException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
+use App\Services\AccountDeletion;
 use App\Models\EmailVerificationCode;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -223,186 +223,28 @@ class AuthController extends Controller
         ]);
     }
 
-    public function deleteAccount(Request $request)
+    public function deleteAccount(Request $request, AccountDeletion $deletion)
     {
-        $user = $request->user();
-
-        if (!$user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No se encontró la cuenta autenticada.',
-            ], 401);
-        }
-
-        $recipient = User::query()
-            ->join('roles', 'users.role_id', '=', 'roles.id')
-            ->where('users.id', '!=', $user->id)
-            ->orderByRaw(
-                "CASE roles.name WHEN 'admin' THEN 0 WHEN 'user' THEN 1 ELSE 2 END"
-            )
-            ->orderBy('users.created_at')
-            ->orderBy('users.id')
-            ->select('users.*')
-            ->first();
-
-        $deleteWithoutRecipient = !$recipient;
-
-        $headers = [
-            'Authorization' => env('SERVICE_TOKEN'),
-        ];
+        $userId = $request->user()->id;
+        $recipient = $deletion->start($userId);
 
         try {
-                        $groupDeletionPayload = [
-                'delete_orphaned_groups' => !$deleteWithoutRecipient,
-                'delete_all_owned_groups' => $deleteWithoutRecipient,
-            ];
-
-            $groupPlanResponse = Http::timeout(15)
-                ->withHeaders($headers)
-                ->asJson()
-                ->post(
-                    rtrim(env('GROUP_SERVICE_URL'), '/') .
-                    '/users/' . $user->id . '/prepare-deletion/',
-                    array_merge($groupDeletionPayload, ['dry_run' => true])
-                );
-
-            if (!$groupPlanResponse->successful()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $groupPlanResponse->json('message')
-                        ?? 'No se pudieron revisar los grupos de la cuenta.',
-                ], $groupPlanResponse->status() === 409 ? 409 : 503);
-            }
-
-            $deletedGroupIds = $groupPlanResponse->json('deleted_group_ids', []);
-
-            $collectionCleanupResponse = Http::timeout(15)
-                ->withHeaders($headers)
-                ->asJson()
-                ->send(
-                    'DELETE',
-                    rtrim(env('COLLECTION_SERVICE_URL'), '/') .
-                    '/internal/delete-user-content/' . $user->id,
-                    [
-                        'json' => [
-                            'group_ids' => $deletedGroupIds,
-                            'delete_personal' => $deleteWithoutRecipient,
-                        ],
-                    ]
-                );
-
-            if (!$collectionCleanupResponse->successful()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No se pudieron limpiar las colecciones de la cuenta.',
-                ], 503);
-            }
-
-            $groupResponse = Http::timeout(15)
-                ->withHeaders($headers)
-                ->asJson()
-                ->post(
-                    rtrim(env('GROUP_SERVICE_URL'), '/') .
-                    '/users/' . $user->id . '/prepare-deletion/',
-                    $groupDeletionPayload
-                );
-
-            if (!$groupResponse->successful()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $groupResponse->json('message')
-                        ?? 'No se pudieron preparar los grupos de la cuenta.',
-                ], $groupResponse->status() === 409 ? 409 : 503);
-            }
-
-            if ($recipient) {
-                $groupCollectionsResponse = Http::timeout(15)
-                    ->withHeaders($headers)
-                    ->post(
-                        rtrim(env('COLLECTION_SERVICE_URL'), '/') .
-                        '/internal/anonymize-group-creators/' . $user->id
-                    );
-
-                if (!$groupCollectionsResponse->successful()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'No se pudieron conservar las colecciones de grupo.',
-                    ], 503);
-                }
-
-                $collectionResponse = Http::timeout(15)
-                    ->withHeaders($headers)
-                    ->post(
-                        rtrim(env('COLLECTION_SERVICE_URL'), '/') .
-                        '/internal/transfer-personal/' . $user->id,
-                        ['to_user_id' => $recipient->id]
-                    );
-
-                if (!$collectionResponse->successful()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'No se pudieron transferir las colecciones personales.',
-                    ], 503);
-                }
-
-                $songResponse = Http::timeout(15)
-                    ->withHeaders($headers)
-                    ->post(
-                        rtrim(env('SONG_SERVICE_URL'), '/') .
-                        '/songs/users/' . $user->id . '/transfer',
-                        ['to_user_id' => $recipient->id]
-                    );
-
-                if (!$songResponse->successful()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'No se pudieron transferir las canciones.',
-                    ], 503);
-                }
-            } else {
-                $songResponse = Http::timeout(15)
-                    ->withHeaders($headers)
-                    ->send(
-                        'DELETE',
-                        rtrim(env('SONG_SERVICE_URL'), '/') .
-                        '/songs/users/' . $user->id . '/delete'
-                    );
-
-                if (!$songResponse->successful()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'No se pudieron borrar las canciones de la cuenta.',
-                    ], 503);
-                }
-            }
-
-            JWTAuth::invalidate(JWTAuth::getToken());
-
-            DB::transaction(function () use ($user) {
-                DB::table('password_reset_tokens')
-                    ->where('email', $user->email)
-                    ->delete();
-
-                DB::table('content_reports')
-                    ->where('target_type', 'user')
-                    ->where('target_id', (string) $user->id)
-                    ->update(['target_id' => 'deleted']);
-
-                $user->delete();
-            });
-
+            $deletion->resume($userId);
+        } catch (\Throwable $error) {
+            report($error);
             return response()->json([
                 'success' => true,
-                'message' => $recipient
-                    ? 'La cuenta se eliminó y su contenido fue transferido.'
-                    : 'La cuenta se eliminó junto con su contenido personal y sus grupos.',
-            ]);
-        } catch (\Throwable $error) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No se pudo completar la eliminación. Puedes volver a intentarlo.',
-            ], 503);
+                'pending' => true,
+                'message' => 'Recibimos la solicitud. La eliminación continuará automáticamente.',
+            ], 202);
         }
+
+        return response()->json([
+            'success' => true,
+            'message' => $recipient !== null
+                ? 'La cuenta se eliminó y su contenido fue transferido.'
+                : 'La cuenta se eliminó junto con su contenido personal y sus grupos.',
+        ]);
     }
 
     public function acceptedTerms(Request $request)

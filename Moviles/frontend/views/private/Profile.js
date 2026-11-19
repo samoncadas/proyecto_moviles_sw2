@@ -182,7 +182,7 @@ export default function Profile() {
                                 index: 0,
                                 routes: [{ name: 'Login' }],
                             })
-                            Alert.alert('Cuenta eliminada', result.message)
+                            Alert.alert(result.pending ? 'Eliminación en curso' : 'Cuenta eliminada', result.message)
                         } catch(error){
                             Alert.alert(
                                 'No se pudo eliminar',

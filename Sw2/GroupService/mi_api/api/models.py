@@ -1,5 +1,10 @@
 from django.db import models
 
+class AccountDeletionReceipt(models.Model):
+    operation_id = models.UUIDField(primary_key=True)
+    result = models.JSONField(default=dict)
+
+
 class Permission(models.Model):
     name = models.CharField(max_length = 50, unique = True)
 

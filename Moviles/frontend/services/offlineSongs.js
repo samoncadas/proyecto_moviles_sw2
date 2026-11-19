@@ -1,3 +1,4 @@
+import { forgetSong } from './songCache'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
     saveOfflineData,
@@ -208,6 +209,16 @@ export async function enqueueOfflineSongDelete(userId, songId) {
 
     await AsyncStorage.setItem(queueKey(userId), JSON.stringify(nextQueue))
     return 'queued'
+}
+
+export async function removePendingSongDelete(userId, queueId) {
+    const operation = (await readQueue(userId)).find(item => item.queueId === queueId && item.type === 'delete')
+    if (!operation) return
+
+    await forgetSong(userId, operation.songId)
+    await removePendingCollectionOperationsForSong(userId, operation.songId)
+    const queue = await readQueue(userId)
+    await AsyncStorage.setItem(queueKey(userId), JSON.stringify(queue.filter(item => item.queueId !== queueId)))
 }
 
 export async function removePendingSongUpdate(

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
+import { Alert } from 'react-native'
 import NetInfo from '@react-native-community/netinfo'
 import { useAuth } from '../store/authStore'
 import { useOfflineSync } from '../store/offlineSyncStore'
@@ -28,6 +29,7 @@ import {
     replaceLocalSongId
 } from './offlineCollections'
 import {getPendingOfflineAuthors, removePendingOfflineAuthor, replaceOfflineAuthor } from './offlineAuthors'
+import { removeOfflineData } from './offlineCache'
 
 export default function OfflineSyncManager() {
     const { user } = useAuth()
@@ -37,33 +39,20 @@ export default function OfflineSyncManager() {
     const syncPendingOperations = useCallback(async () => {
         if (!user?.id || syncing.current) return
 
-        const [authorQueue, pendingSongQueue, collectionQueue] = await Promise.all([
-            getPendingOfflineAuthors(user.id),
-            getAllPendingCollectionOperations(user.id),
-            getPendingSongCreates(user.id)
-        ])
-
-        updateStatus({
-            pendingCount: 
-                authorQueue.length + 
-                pendingSongQueue.length +
-                collectionQueue.length,
-        })
-
-        const network = await NetInfo.fetch()
-        const isConnected =
-            network.isConnected === true &&
-            network.isInternetReachable !== false
-
-        updateStatus({ isConnected })
-
-        if (!isConnected) return
-
         syncing.current = true
         let hasError = false
-        updateStatus({ isSyncing: true, hasError: false })
-
         try {
+            const [authorQueue, songs, collections] = await Promise.all([
+                getPendingOfflineAuthors(user.id),
+                getPendingSongCreates(user.id),
+                getAllPendingCollectionOperations(user.id),
+            ])
+            const network = await NetInfo.fetch()
+            const isConnected = network.isConnected === true && network.isInternetReachable !== false
+            updateStatus({ isConnected, pendingCount: authorQueue.length + songs.length + collections.length })
+            if (!isConnected) return
+            updateStatus({ isSyncing: true, hasError: false })
+
             let authorsSynced = true
             for (const item of authorQueue){
                 try{
@@ -146,6 +135,7 @@ export default function OfflineSyncManager() {
             const collectionOperations =
                 await getAllPendingCollectionOperations(user.id)
 
+            let permissionDenied = false
             for (const item of collectionOperations) {
                 if(
                     item.type === 'add' &&
@@ -227,6 +217,13 @@ export default function OfflineSyncManager() {
                         item.queueId
                     )
                 } catch (error) {
+                    if (error.response?.status === 403 && item.collectionId != null) {
+                        await removeOfflineData(user.id, 'collection', item.collectionId)
+                        await removeOfflineData(user.id, 'collection-summary', item.collectionId)
+                        await removePendingCollectionRemoval(user.id, item.queueId)
+                        permissionDenied = true
+                        continue
+                    }
                     if (
                         error.response?.status === 404 ||
                         (item.type === 'add' &&
@@ -243,17 +240,19 @@ export default function OfflineSyncManager() {
                     break
                 }
             }
+            if (permissionDenied) {
+                Alert.alert('Cambios sin aplicar', 'Tus permisos actuales impiden modificar una de las colecciones.')
+            }
         } catch {
             hasError = true
         } finally {
-            syncing.current = false
-
             const [remainingAuthors, remainingSongs, remainingCollections] = await Promise.all([
                 getPendingOfflineAuthors(user.id),
                 getPendingSongCreates(user.id),
                 getAllPendingCollectionOperations(user.id),
             ])
 
+            syncing.current = false
             updateStatus({
                 pendingCount:
                     remainingAuthors.length +

@@ -1,3 +1,4 @@
+import { forgetSong, isNetworkFailure, loadSongForUser } from '../../services/songCache'
 import { useState, useEffect, useRef } from 'react'
 import {
     View, Text, ScrollView, TouchableOpacity, Alert,
@@ -5,9 +6,9 @@ import {
 } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { getSong, deleteSong } from '../../services/songs'
+import { deleteSong } from '../../services/songs'
 import { NOTES, getSemitones, transposeLyrics } from '../../services/transpose'
-import { getCollections, addSongToCollection } from '../../services/collections'
+import { canEditCollection, getCollections, addSongToCollection } from '../../services/collections'
 import ChordProViewer from '../../components/ChordProViewer'
 import { useAuth } from '../../store/authStore'
 import { useAccessibility } from '../../store/accessibilityStore'
@@ -15,8 +16,6 @@ import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
 import {
     saveOfflineData,
-    getOfflineData,
-    removeOfflineData,
     getOfflineList
 } from '../../services/offlineCache'
 import { enqueueOfflineSongDelete } from '../../services/offlineSongs'
@@ -102,8 +101,7 @@ export default function SongDetail() {
 
         try{
             await deleteSong(id)
-            await removeOfflineData(user?.id, 'song', id)
-            await removeOfflineData(user?.id, 'song-summary', id)
+            await forgetSong(user?.id, id)
             navigation.goBack()
         } catch(error){
             if(error.response){
@@ -129,20 +127,15 @@ export default function SongDetail() {
 
     const loadSong = async () => {
         try {
-            const res = await getSong(id)
-            setSong(res.data)
-            setCurrentTone(res.data.tone)
-            await saveOfflineData(user?.id, 'song', id, res.data)
-        } catch {
-            const cachedSong = await getOfflineData(user?.id, 'song', id)
-
-            if (cachedSong) {
-                setSong(cachedSong)
-                setCurrentTone(cachedSong.tone)
-            } else {
-                Alert.alert('Sin conexión', 'Esta canción no se ha guardado en el dispositivo')
-                navigation.goBack()
-            }
+            const loaded = await loadSongForUser(user?.id, id)
+            if (!loaded) throw new Error('Esta canción no está guardada en el dispositivo.')
+            setSong(loaded)
+            setCurrentTone(loaded.tone)
+        } catch (error) {
+            setSong(null)
+            Alert.alert('Canción no disponible', error.response?.data?.message ||
+                (error.response ? 'No se puede abrir esta canción.' : error.message))
+            navigation.goBack()
         } finally {
             setLoading(false)
         }
@@ -219,7 +212,7 @@ export default function SongDetail() {
         try {
             const res = await getCollections()
             const list = res.data.collections || res.data || []
-            setCollections(list)
+            setCollections(list.filter(collection => canEditCollection(collection, user?.id)))
 
             await Promise.all(
                 list.map((collection) =>
@@ -231,9 +224,9 @@ export default function SongDetail() {
                     )
                 )
             )
-        } catch {
-            const cached = await getOfflineList(user?.id, 'collection-summary')
-            setCollections(cached)
+        } catch (error) {
+            const cached = isNetworkFailure(error) ? await getOfflineList(user?.id, 'collection-summary') : []
+            setCollections(cached.filter(collection => canEditCollection(collection, user?.id)))
         }
 
         setShowAddToCollection(true)
@@ -274,6 +267,8 @@ export default function SongDetail() {
     }
 
     if (loading) return <LoadingSkeleton variant='song' count={4} />
+
+    if (!song) return null
 
     const isOwner = song?.id_user === user?.id
     const visibleSections = transposedSections || song?.sections || []

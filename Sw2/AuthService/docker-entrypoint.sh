@@ -41,4 +41,8 @@ echo "Corriendo seeders..."
 php artisan db:seed --force
 
 echo "Iniciando servidor..."
-php artisan serve --host=0.0.0.0 --port=8000
+php artisan schedule:work &
+php artisan serve --host=0.0.0.0 --port=8000 &
+trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
+trap 'exit 0' TERM INT
+wait -n

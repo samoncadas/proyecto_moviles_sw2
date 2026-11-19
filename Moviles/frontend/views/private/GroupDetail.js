@@ -465,7 +465,7 @@ export default function GroupDetail() {
                                         onPress={() => navigation.navigate('CollectionDetail', { id: item._id || item.id })}
                                     />
                                 </View>
-                                {canManageCollections && (
+                                {isAdmin && (
                                     <TouchableOpacity
                                         style={[styles.deleteBtn, !isOnline && styles.disabledAction]}
                                         onPress={() => handleDeleteCollection(item._id || item.id, item.id_user === user?.id)}

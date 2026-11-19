@@ -1,10 +1,11 @@
+import { isNetworkFailure, loadSongForUser, visibleCachedSongs } from '../../services/songCache'
 import { useState, useEffect } from 'react'
 import { View, Text, FlatList, TouchableOpacity, Alert, ActivityIndicator, Modal, StyleSheet } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { getCollection, deleteCollection, removeSongFromCollection, assignCollectionToGroup, updateCollection, addSongToCollection } from '../../services/collections'
+import { canEditCollection, getCollection, deleteCollection, removeSongFromCollection, assignCollectionToGroup, updateCollection, addSongToCollection } from '../../services/collections'
 import { getGroups } from '../../services/groups'
-import { getSong, getSongs } from '../../services/songs'
+import { getSongs } from '../../services/songs'
 import { useAuth } from '../../store/authStore'
 import SongCard from '../../components/SongCard'
 import { spacing, radius, shadow } from '../../styles/theme'
@@ -53,6 +54,10 @@ export default function CollectionDetail() {
 
     const loadCollection = async () => {
         try{
+            if (String(id).startsWith('local-collection-')) {
+                await loadCachedCollection()
+                return
+            }
             const res = await getCollection(id)
             const col = res.data.collection || res.data
 
@@ -72,13 +77,11 @@ export default function CollectionDetail() {
                 (visibleCollection.songs || []).map(async (item) => {
                     const songId = item.id_song
 
-                    try{
-                        const songRes = await getSong(songId)
-                        const song = songRes.data
-                        await saveOfflineData(user?.id, 'song', songId, song)
-                        return song
-                    } catch{
-                        return getOfflineData(user?.id, 'song', songId)
+                    try {
+                        return await loadSongForUser(user?.id, songId)
+                    } catch (error) {
+                        if ([403, 404, 410].includes(error.response?.status)) return null
+                        throw error
                     }
                 })
             )
@@ -91,19 +94,32 @@ export default function CollectionDetail() {
             setCollection(visibleCollection)
             setSongs(cachedCollection.songs)
             await saveOfflineData(user?.id, 'collection', id, cachedCollection)
-        } catch{
-            const cachedCollection = await getOfflineData(user?.id, 'collection', id)
-
-            if (cachedCollection){
-                setCollection(cachedCollection.collection)
-                setSongs(cachedCollection.songs || [])
-            } else{
-                Alert.alert('Error', 'No hay conexión y esta collección no está guardada')
+        } catch (error) {
+            if (isNetworkFailure(error)) {
+                await loadCachedCollection()
+            } else {
+                setCollection(null)
+                setSongs([])
+                if ([403, 404, 410].includes(error.response?.status)) {
+                    await removeOfflineData(user?.id, 'collection', id)
+                }
+                Alert.alert('Error', 'No se pudo abrir esta colección.')
                 navigation.goBack()
             }
         }finally {
             setLoading(false)
         }
+    }
+
+    const loadCachedCollection = async () => {
+        const cached = await getOfflineData(user?.id, 'collection', id)
+        if (!cached) {
+            Alert.alert('Sin conexión', 'Esta colección no está guardada en el dispositivo.')
+            navigation.goBack()
+            return
+        }
+        setCollection(cached.collection)
+        setSongs(await visibleCachedSongs(user?.id, cached.songs || []))
     }
 
     const openAddSongModal = async () => 
@@ -124,8 +140,12 @@ export default function CollectionDetail() {
             setAvailableSongs(
                 allSongs.filter((song) => !existingIds.has(String(song.id)))
             )
-        } catch {
-            const cachedSongs = await getOfflineList(user?.id, 'song-summary')
+        } catch (error) {
+            if (!isNetworkFailure(error)) {
+                setAvailableSongs([])
+                return
+            }
+            const cachedSongs = await visibleCachedSongs(user?.id, await getOfflineList(user?.id, 'song-summary'))
             const existingIds = new Set(
                 songs.map((song) => String(song.id))
             )
@@ -425,6 +445,9 @@ export default function CollectionDetail() {
     const isOwner = collection?.id_user === user?.id
     const isGroupCollection = collection?.id_group != null
 
+    const canEdit = canEditCollection(collection, user?.id)
+    const canDelete = isGroupCollection ? collection.group_permission === 'admin' : isOwner
+
     return (
         <View style={styles.container}>
             <View style={styles.header}>
@@ -432,7 +455,7 @@ export default function CollectionDetail() {
                     <Ionicons name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={styles.title} numberOfLines={1}>{collection?.name}</Text>
-                {(isOwner || isGroupCollection) && (
+                {canEdit && (
                     <TouchableOpacity
                         style={styles.iconBtn}
                         onPress={openAddSongModal}
@@ -458,12 +481,12 @@ export default function CollectionDetail() {
                             <Ionicons name="people-circle-outline" size={24} color={colors.primary} />
                         </TouchableOpacity>
                     )}
-                    {isOwner && isGroupCollection && (
+                    {isOwner && isGroupCollection && canEdit && (
                         <TouchableOpacity style={[styles.iconBtn, !isOnline && styles.disabledAction]} onPress={handleRemoveFromGroup} disabled={!isOnline}>
                             <Ionicons name="people-circle" size={24} color={colors.primary} />
                         </TouchableOpacity>
                     )}
-                    {isOwner && (
+                    {canDelete && (
                         <TouchableOpacity style={styles.iconBtn} onPress={handleDelete}>
                             <Ionicons name="trash-outline" size={22} color={colors.error} />
                         </TouchableOpacity>
@@ -486,7 +509,7 @@ export default function CollectionDetail() {
                         <View style={{ flex: 1 }}>
                             <SongCard song={item} onPress={() => navigation.navigate('SongDetail', { id: item.id })} />
                         </View>
-                        {isOwner && (
+                        {canEdit && (
                             <TouchableOpacity style={styles.removeBtn} onPress={() => handleRemoveSong(item.id)}>
                                 <Ionicons name="remove-circle" size={24} color={colors.error} />
                             </TouchableOpacity>
@@ -499,7 +522,7 @@ export default function CollectionDetail() {
                     <EmptyState
                         icon="musical-notes-outline"
                         title="Esta colección está vacía"
-                        message="Puedes agregar canciones con el botón + de la parte superior."
+                        message={canEdit ? "Puedes agregar canciones con el botón + de la parte superior." : undefined}
                     />
                 }
             />

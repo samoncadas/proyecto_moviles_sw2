@@ -23,3 +23,9 @@ export const addSongToCollection = (id, id_song) =>
 
 export const removeSongFromCollection = (id, id_song) =>
     api.delete(`/api/collection/${id}/removeSong/${id_song}`)
+
+export function canEditCollection(collection, userId) {
+    if (!collection || userId == null) return false
+    if (collection.id_group == null) return collection.id_user === userId
+    return ['admin', 'editor'].includes(collection.group_permission)
+}

@@ -95,9 +95,9 @@ class GroupController extends Controller
 
     public function add_member(Request $request, $group_id){
 
-        $target = \App\Models\User::where('email', $request->email)->first();
+        $target = \App\Models\User::where('email', $request->email)->sharedLock()->first();
 
-        if (!$target) {
+        if (!$target || \Illuminate\Support\Facades\DB::table('account_deletions')->where('user_id', $target->id)->exists()) {
             return [
                 'status' => 404,
                 'body' => json_encode(['message' => 'No existe un usuario con ese correo'])

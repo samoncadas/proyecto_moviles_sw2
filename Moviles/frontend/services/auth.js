@@ -68,7 +68,7 @@ export const logout = async () => {
 }
 
 export const deleteAccount = async (userId) =>{
-    const response = await api.delete('/api/account')
+    const response = await api.delete('/api/account', { timeout: 90000 })
 
     try{
         const keys = await AsyncStorage.getAllKeys()

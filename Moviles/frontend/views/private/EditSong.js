@@ -1,8 +1,9 @@
+import { loadSongForUser } from '../../services/songCache'
 import { useState, useEffect } from 'react'
 import { View, Text, TextInput, ScrollView, TouchableOpacity, Alert, ActivityIndicator, Modal, FlatList, StyleSheet, KeyboardAvoidingView } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { getSong, updateSong, getAuthors, createAuthor } from '../../services/songs'
+import { updateSong, getAuthors, createAuthor } from '../../services/songs'
 import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
 import {useAccessibility} from '../../store/accessibilityStore'
@@ -42,19 +43,7 @@ export default function EditSong() {
     useEffect(() => {
         const loadSong = async () => {
             try {
-                let song
-
-                if (String(id).startsWith('local-')) {
-                    song = await getOfflineData(user?.id, 'song', id)
-                } else {
-                    try {
-                        const response = await getSong(id)
-                        song = response.data
-                        await saveOfflineData(user?.id, 'song', id, song)
-                    } catch {
-                        song = await getOfflineData(user?.id, 'song', id)
-                    }
-                }
+                const song = await loadSongForUser(user?.id, id)
 
                 if (!song) {
                     throw new Error('La canción no está guardada en este dispositivo')

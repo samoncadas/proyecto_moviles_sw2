@@ -14,10 +14,25 @@ class CollectionController extends Controller
             'user_id' => auth() -> id()
         ]);
 
-        return[
-            'status' => $response-> status(),
-            'body' => $response -> body()
-        ];
+        $data = $response->json();
+        if (!$response->successful() || !collect($data['collections'] ?? [])->contains(fn ($c) => isset($c['id_group']))) {
+            return ['status' => $response->status(), 'body' => $response->body()];
+        }
+
+        $groups = Http::withHeaders(['Authorization' => env('SERVICE_TOKEN')])
+            ->get(env('GROUP_SERVICE_URL'), ['user_id' => auth()->id()])->throw();
+        $roles = collect($groups->json('groups', []))->pluck('permission', 'id');
+        $data['collections'] = collect($data['collections'])->map(function ($collection) use ($roles) {
+            if (isset($collection['id_group'])) {
+                $collection['group_permission'] = $roles->get($collection['id_group']);
+                if ($collection['group_permission'] === null) {
+                    return null;
+                }
+            }
+            return $collection;
+        })->filter()->values()->all();
+
+        return ['status' => $response->status(), 'body' => json_encode($data)];
     }
 
     public function get_collection($id){
@@ -37,28 +52,23 @@ class CollectionController extends Controller
         $data = json_decode($response -> body(), true);
         $groupId = $data['collection']['id_group'] ?? null;
 
-        if($groupId !== null && !$this -> isGroupMember($groupId)){
-            return response()->json([
-                'success' => false,
-                'message' => 'No perteneces a este grupo',
-            ], 403);
+        if ($groupId !== null) {
+            $permission = $this->groupPermission($groupId);
+            if ($permission === null) {
+                return response()->json(['message' => 'No perteneces a este grupo'], 403);
+            }
+            $data['collection']['group_permission'] = $permission;
         }
 
-        return[
-            'status' => $response -> status(),
-            'body' => $response -> body(),
-        ];
+        return ['status' => $response->status(), 'body' => json_encode($data)];
     }
 
     public function create_collection(Request $request)
     {
         $groupId = $request->input('id_group');
 
-        if ($groupId !== null && !$this->isGroupMember($groupId)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No perteneces a este grupo',
-            ], 403);
+        if ($groupId !== null) {
+            $this->requireGroupEditor($groupId);
         }
 
         $response = Http::withHeaders([
@@ -76,46 +86,32 @@ class CollectionController extends Controller
         ];
     }
 
-    private function isGroupMember($groupId): bool
+    private function groupPermission($groupId): ?string
     {
-        $response = Http::withHeaders([
-            'Authorization' => env('SERVICE_TOKEN'),
-        ])->get(env('GROUP_SERVICE_URL') . "/$groupId/", [
-            'user_id' => auth()->id(),
-        ]);
+        $response = Http::withHeaders(['Authorization' => env('SERVICE_TOKEN')])
+            ->get(env('GROUP_SERVICE_URL') . "/$groupId/", ['user_id' => auth()->id()]);
 
-        return $response->successful();
+        if ($response->serverError()) {
+            abort(503, 'No se pudieron verificar los permisos del grupo.');
+        }
+
+        if (!$response->successful()) {
+            return null;
+        }
+        return collect($response->json('group.members', []))
+            ->firstWhere('id_user', auth()->id())['permission'] ?? null;
     }
 
-    private function isGroupAdmin($groupId): bool{
-        $response = Http::withHeaders([
-            'Authorization' => env('SERVICE_TOKEN'),
-        ]) -> get(env('GROUP_SERVICE_URL') . "/$groupId/", [
-            'user_id' => auth() -> id(),
-        ]);
-
-        if(!$response -> successful()){
-            return false;
+    private function requireGroupEditor($groupId): void
+    {
+        if (!in_array($this->groupPermission($groupId), ['editor', 'admin'], true)) {
+            abort(403, 'Solo administradores y editores pueden modificar las colecciones del grupo.');
         }
-
-        $data = $response -> json();
-        $members = $data['group']['members'] ?? [];
-
-        foreach($members as $member){
-            if(
-                (int) ($member['id_user'] ?? 0) === (int) auth() -> id()
-                && ($member['permission'] ?? null) === 'admin'
-            ) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     public function get_group_collections($groupId)
     {
-        if (!$this->isGroupMember($groupId)) {
+        if ($this->groupPermission($groupId) === null) {
             return response()->json([
                 'success' => false,
                 'message' => 'No perteneces a este grupo',
@@ -138,6 +134,18 @@ class CollectionController extends Controller
     {
         $data = ['user_id' => auth()->id()];
 
+        $current = Http::withHeaders(['Authorization' => env('SERVICE_TOKEN')])
+            ->get(env('COLLECTION_SERVICE_URL') . "/$id", $data);
+
+        if (!$current->successful()) {
+            return ['status' => $current->status(), 'body' => $current->body()];
+        }
+
+        $currentGroupId = $current->json('collection.id_group');
+        if ($currentGroupId !== null) {
+            $this->requireGroupEditor($currentGroupId);
+        }
+
         if ($request->has('name')) {
             $data['name'] = $request->input('name');
         }
@@ -145,11 +153,8 @@ class CollectionController extends Controller
         if ($request->exists('id_group')) {
             $groupId = $request->input('id_group');
 
-            if ($groupId !== null && !$this->isGroupMember($groupId)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No perteneces a este grupo',
-                ], 403);
+            if ($groupId !== null) {
+                $this->requireGroupEditor($groupId);
             }
 
             $data['id_group'] = $groupId;
@@ -186,7 +191,7 @@ class CollectionController extends Controller
         $data = ['user_id' => auth()->id()];
 
         if ($groupId !== null) {
-            if (!$this->isGroupAdmin($groupId)) {
+            if ($this->groupPermission($groupId) !== 'admin') {
                 return response()->json([
                     'success' => false,
                     'message' => 'Solo un administrador del grupo puede eliminar esta colección',
@@ -230,12 +235,7 @@ class CollectionController extends Controller
         ];
 
         if($groupId !== null){
-            if(!$this -> isGroupMember($groupId)){
-                return response() -> json([
-                    'success' => false,
-                    'message' => 'No perteneces a este grupo',
-                ], 403);
-            }
+            $this->requireGroupEditor($groupId);
 
             $data['group_member_edit'] = true;
         }
@@ -271,12 +271,7 @@ class CollectionController extends Controller
         $data = ['user_id' => auth()->id()];
 
         if ($groupId !== null) {
-            if (!$this->isGroupMember($groupId)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No perteneces a este grupo',
-                ], 403);
-            }
+            $this->requireGroupEditor($groupId);
 
             $data['group_member_edit'] = true;
         }
@@ -315,12 +310,7 @@ class CollectionController extends Controller
         ];
 
         if ($groupId !== null) {
-            if (!$this->isGroupMember($groupId)) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No perteneces a este grupo',
-                ], 403);
-            }
+            $this->requireGroupEditor($groupId);
 
             $data['group_member_edit'] = true;
         }

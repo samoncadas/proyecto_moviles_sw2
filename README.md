@@ -81,3 +81,15 @@ https://docs.google.com/document/d/1f1GTLiFA8f7Q9IolkKEN0d4_e2HDGfBtaq4TKsknc-Q/
    docker compose ps
 ```
 
+### Reintentos de eliminación de cuenta
+
+La eliminación guarda su progreso en MySQL. GroupService conserva el resultado
+de la operación para recuperar los mismos grupos si se pierde una respuesta.
+Aplica las migraciones de Django y Laravel antes de servir solicitudes con esta
+versión. Los contenedores ejecutan ambas migraciones al arrancar.
+
+AuthService reintenta las solicitudes pendientes cada minuto. El contenedor ya
+inicia el planificador. Para un arranque manual, ejecuta `php artisan schedule:work`
+desde `Sw2/AuthService` en otra terminal. Una respuesta HTTP 202 indica que la
+solicitud quedó registrada y continuará en segundo plano.
+
