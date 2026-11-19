@@ -66,3 +66,48 @@ class GroupServiceTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 401)
+
+    def post_group(self, path, **data):
+        return self.client.post('/api/groups/' + path, data, format='json', HTTP_AUTHORIZATION=TOKEN)
+
+    def test_invitation_requires_recipient_consent(self):
+        group = Group.objects.create(name='Banda', id_user=1)
+        GroupMember.objects.create(group=group, id_user=1, permission=Permission.objects.get(name='admin'))
+        Permission.objects.create(name='reader')
+        url = f'{group.pk}/members/add/'
+        data = dict(user_id=1, id_user=2, permission='reader')
+        self.assertEqual(self.post_group(url, **data).status_code, 201)
+        self.assertEqual(self.post_group(url, **data).status_code, 409)
+        self.assertFalse(group.members.filter(id_user=2).exists())
+        invite = group.invitations.get()
+        respond = f'{group.pk}/invitations/{invite.pk}/'
+        self.assertEqual(self.post_group(respond, user_id=1, action='accept').status_code, 403)
+        self.assertEqual(self.post_group(respond, user_id=2, action='accept').status_code, 200)
+        self.assertEqual(group.members.get(id_user=2).permission.name, 'reader')
+        self.assertFalse(group.invitations.exists())
+        self.assertEqual(self.post_group(f'{group.pk}/leave/', user_id=2).status_code, 200)
+        for actor, action in [(2, 'reject'), (1, 'cancel')]:
+            self.assertEqual(self.post_group(url, **data).status_code, 201)
+            respond = f'{group.pk}/invitations/{group.invitations.get().pk}/'
+            self.assertEqual(self.post_group(respond, user_id=actor, action=action).status_code, 200)
+            self.assertFalse(group.members.filter(id_user=2).exists())
+
+    def test_last_admin_transfers_before_leaving(self):
+        group = Group.objects.create(name='Banda', id_user=1)
+        GroupMember.objects.create(group=group, id_user=1, permission=Permission.objects.get(name='admin'))
+        GroupMember.objects.create(group=group, id_user=2, permission=Permission.objects.create(name='reader'))
+        path = f'{group.pk}/leave/'
+        self.assertEqual(self.post_group(path, user_id=1).status_code, 409)
+        self.assertEqual(self.post_group(path, user_id=1, successor_id=2).status_code, 200)
+        group.refresh_from_db()
+        self.assertEqual(group.id_user, 2)
+        self.assertEqual(group.members.get().permission.name, 'admin')
+        self.assertEqual(self.post_group(path, user_id=2).status_code, 409)
+        from unittest.mock import patch
+        import requests
+        with patch('api.views.requests.post', side_effect=requests.ConnectionError):
+            self.assertEqual(self.post_group(path, user_id=2, delete_empty=True).status_code, 503)
+            self.assertTrue(Group.objects.filter(pk=group.pk).exists())
+        with patch('api.views.requests.post'):
+            self.assertEqual(self.post_group(path, user_id=2, delete_empty=True).status_code, 200)
+            self.assertFalse(Group.objects.filter(pk=group.pk).exists())

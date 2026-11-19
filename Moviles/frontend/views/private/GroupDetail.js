@@ -1,15 +1,16 @@
+import SongMenu from '../../components/SongMenu'
 import { useFeedback } from '../../store/feedbackStore'
 import { useState, useEffect } from 'react'
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, Modal, TextInput, StyleSheet, Touchable, KeyboardAvoidingView } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
-import { getGroup, deleteGroup, addMember, removeMember, updateMember } from '../../services/groups'
+import { getGroup, leaveGroup, resolveInvitation, deleteGroup, addMember, removeMember, updateMember } from '../../services/groups'
 import { getCollections, getGroupCollections, deleteCollection, deleteGroupCollection, assignCollectionToGroup } from '../../services/collections'
 import { useAuth } from '../../store/authStore'
 import CollectionCard from '../../components/CollectionCard'
 import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
-import {saveOfflineData, getOfflineData, getOfflineList} from '../../services/offlineCache'
+import {saveOfflineData, getOfflineData, getOfflineList, removeOfflineData} from '../../services/offlineCache'
 import NetInfo from '@react-native-community/netinfo'
 import { submitReport, blockUser } from '../../services/moderation'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
@@ -41,6 +42,8 @@ export default function GroupDetail() {
     const [loadingAvailableCollections, setLoadingAvailableCollections] = useState(false)
     const [assigningCollectionId, setAssigningCollectionId] = useState(null)
 
+    const [choosingSuccessor, setChoosingSuccessor] = useState(false)
+    const [leaving, setLeaving] = useState(false)
     const [showAdd, setShowAdd] = useState(false)
     const [newEmail, setNewEmail] = useState('')
     const [newPerm, setNewPerm] = useState('reader')
@@ -79,7 +82,12 @@ export default function GroupDetail() {
             await saveOfflineData(user?.id, 'group', id, g)
             setGroup(g)
             setMyPermission(g.members?.find((m) => m.id_user === user?.id)?.permission)
-        } catch {
+        } catch (error) {
+            if (error.response) {
+                showAlert('Grupo', error.response.data?.message || 'No se pudo abrir el grupo')
+                navigation.goBack()
+                return
+            }
             const cachedGroup = await getOfflineData(user?.id, 'group', id)
 
             if(cachedGroup){
@@ -194,10 +202,11 @@ export default function GroupDetail() {
         setAdding(true)
         try {
             await addMember(id, newEmail.trim().toLowerCase(), newPerm)
+            showToast('Invitación enviada', newEmail.trim())
             setShowAdd(false); setNewEmail(''); setNewPerm('reader')
             const res = await getGroup(id)
             setGroup(res.data.group || res.data)
-        } catch (e) { showAlert('Error', e.response?.data?.message || 'Error al agregar') }
+        } catch (e) { showAlert('Error', e.response?.data?.message || 'No se pudo enviar la invitación') }
         finally { setAdding(false) }
     }
 
@@ -319,6 +328,36 @@ export default function GroupDetail() {
         ])
     }
 
+    const others = (group?.members || []).filter(m => m.id_user !== user?.id)
+    async function depart(successor) {
+        setLeaving(true)
+        try {
+            await leaveGroup(id, { delete_empty: !others.length, successor_id: successor?.id_user })
+            const cached = await getOfflineList(user.id, 'collection')
+            const summaries = await getOfflineList(user.id, 'collection-summary')
+            await Promise.all([
+                ...['group', 'group-summary', 'groups-collections', 'groups.collection'].map(type => removeOfflineData(user.id, type, id)),
+                ...cached.filter(c => String(c.collection?.id_group) === String(id)).map(c =>
+                    removeOfflineData(user.id, 'collection', c.collection._id || c.collection.id)),
+                ...summaries.filter(c => String(c.id_group) === String(id)).map(c =>
+                    removeOfflineData(user.id, 'collection-summary', c._id || c.id)),
+            ])
+            navigation.goBack()
+        } catch (err) {
+            showAlert('Salir del grupo', err.response?.data?.message || 'No se pudo salir. Inténtalo de nuevo.')
+            loadAll()
+        } finally { setLeaving(false) }
+    }
+    function confirmDeparture(successor) {
+        setChoosingSuccessor(false)
+        const message = !others.length
+            ? 'Eres la última persona. Se eliminará el grupo y sus colecciones volverán a ser personales para sus propietarios.'
+            : (successor ? successor.name + ' pasará a administrar el grupo. ' : '') + 'Perderás el acceso compartido a sus colecciones.'
+        showAlert('Salir de ' + group.name, message, [
+            { text: 'Cancelar', style: 'cancel' },
+            { text: others.length ? 'Salir' : 'Eliminar grupo y salir', style: 'destructive', onPress: () => depart(successor) },
+        ])
+    }
     const handleDeleteGroup = () => {
         showAlert('Eliminar grupo', '¿Estás seguro?', [
             { text: 'Cancelar', style: 'cancel' },
@@ -384,25 +423,13 @@ export default function GroupDetail() {
                     <Ionicons name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={styles.title} numberOfLines={1}>{group?.name}</Text>
-                {String(group?.id_user) !== String(user?.id) && (
-                    <TouchableOpacity
-                        style={styles.iconBtn}
-                        onPress={handleReportGroup}
-                        accessibilityRole="button"
-                        accessibilityLabel="Denunciar grupo"
-                    >
-                        <Ionicons name="flag-outline" size={22} color={colors.error} />
-                    </TouchableOpacity>
-                )}
-                {isAdmin && (
-                    <TouchableOpacity 
-                        style={[styles.iconBtn, !isOnline && styles.disabledAction]}
-                        onPress={handleDeleteGroup}
-                        disabled={!isOnline}    
-                    >
-                        <Ionicons name="trash-outline" size={22} color={colors.error} />
-                    </TouchableOpacity>
-                )}
+                <SongMenu label="Opciones del grupo" actions={[
+                    ...(group?.id_user !== user?.id ? [{ title: 'Denunciar grupo', icon: 'flag-outline', run: handleReportGroup }] : []),
+                    { title: 'Salir del grupo', icon: 'exit-outline', disabled: !isOnline || leaving,
+                        run: () => others.length && !others.some(m => m.permission === 'admin') ? setChoosingSuccessor(true) : confirmDeparture() },
+                    ...(group?.id_user === user?.id && others.length ? [{ title: 'Eliminar grupo', icon: 'trash-outline', danger: true,
+                        disabled: !isOnline, run: handleDeleteGroup }] : []),
+                ]} />
             </View>
 
             {/* Tabs */}
@@ -513,11 +540,21 @@ export default function GroupDetail() {
                                 disabled={!isOnline}    
                             >
                                 <Ionicons name="person-add-outline" size={16} color={colors.primary} />
-                                <Text style={styles.addMemberText}>Agregar</Text>
+                                <Text style={styles.addMemberText}>Invitar</Text>
                             </TouchableOpacity>
                         )}
                     </View>
                     <FlatList
+                        ListFooterComponent={isAdmin && group?.invitations?.length ? <View>
+                            <Text style={styles.subHeaderText}>Invitaciones pendientes</Text>
+                            {group.invitations.map(invite => <View key={invite.id} style={styles.memberRow}>
+                                <Text style={[styles.memberName, styles.memberInfo]}>{invite.name} · {PERM_LABELS[invite.permission__name]}</Text>
+                                <TouchableOpacity disabled={!isOnline} onPress={async () => {
+                                    try { await resolveInvitation(id, invite.id, 'cancel'); await loadAll() }
+                                    catch (err) { showAlert('Invitación', err.response?.data?.message || 'No se pudo cancelar') }
+                                }}><Text style={styles.addMemberText}>Cancelar</Text></TouchableOpacity>
+                            </View>)}
+                        </View> : null}
                         data={group?.members || []}
                         keyExtractor={(item) => String(item.id_user)}
                         renderItem={({ item }) => {
@@ -630,12 +667,23 @@ export default function GroupDetail() {
                 </View>
             </Modal>
 
+            <Modal visible={choosingSuccessor} transparent onRequestClose={() => setChoosingSuccessor(false)}>
+                <View style={styles.overlay}><View style={[styles.sheet, { maxHeight: '80%' }]}>
+                    <Text style={styles.sheetTitle}>Elige quién administrará el grupo</Text>
+                    <FlatList data={others} keyExtractor={m => String(m.id_user)} renderItem={({ item }) =>
+                        <TouchableOpacity style={styles.memberRow} onPress={() => confirmDeparture(item)}>
+                            <Text style={styles.memberName}>{item.name}</Text>
+                        </TouchableOpacity>} />
+                    <TouchableOpacity style={styles.btnCancel} onPress={() => setChoosingSuccessor(false)}><Text style={styles.btnCancelText}>Cancelar</Text></TouchableOpacity>
+                </View></View>
+            </Modal>
+
             {/* Add member modal */}
             <Modal visible={showAdd} transparent animationType="slide">
                 <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
                     <View style={styles.overlay}>
                         <View style={styles.sheet}>
-                            <Text style={styles.sheetTitle}>Agregar miembro</Text>
+                            <Text style={styles.sheetTitle}>Invitar al grupo</Text>
                             <Text style={styles.fieldLabel}>Correo del usuario</Text>
                             <TextInput
                                 style={styles.sheetInput}
@@ -684,7 +732,7 @@ export default function GroupDetail() {
                                 ))}
                             </View>
                             <TouchableOpacity style={styles.btnPrimary} onPress={handleAddMember} disabled={adding} activeOpacity={0.85}>
-                                {adding ? <ActivityIndicator color={colors.primaryText} /> : <Text style={styles.btnPrimaryText}>Agregar</Text>}
+                                {adding ? <ActivityIndicator color={colors.primaryText} /> : <Text style={styles.btnPrimaryText}>Enviar invitación</Text>}
                             </TouchableOpacity>
                             <TouchableOpacity style={styles.btnCancel} onPress={() => { setShowAdd(false); setNewEmail('') }}>
                                 <Text style={styles.btnCancelText}>Cancelar</Text>

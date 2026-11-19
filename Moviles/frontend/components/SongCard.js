@@ -1,9 +1,9 @@
+import SongMenu from './SongMenu'
 import {
     TouchableOpacity,
     View,
     Text,
     StyleSheet,
-    ActivityIndicator,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { spacing, radius, shadow } from '../styles/theme'
@@ -12,6 +12,7 @@ import { useTheme } from '../store/themeStore'
 export default function SongCard({
     song,
     onPress,
+    onSelect, onAdd, selecting, selected,
     onSaveOffline,
     onRemoveOffline,
     isSavedOffline = false,
@@ -27,13 +28,15 @@ export default function SongCard({
     return (
         <View style={styles.row}>
             <TouchableOpacity
-                style={styles.card}
+                style={[styles.card, selected && { borderColor: colors.primary }]}
+                accessibilityRole={selecting ? 'checkbox' : 'button'}
+                accessibilityState={selecting ? { checked: selected } : undefined}
                 onPress={onPress}
                 activeOpacity={0.75}
             >
                 <View style={styles.iconContainer}>
                     <Ionicons
-                        name="musical-note"
+                        name={selecting ? (selected ? 'checkbox' : 'square-outline') : 'musical-note'}
                         size={20}
                         color={colors.primary}
                     />
@@ -54,46 +57,13 @@ export default function SongCard({
                     </View>
                 )}
 
-                <Ionicons
-                    name="chevron-forward"
-                    size={16}
-                    color={colors.textMuted}
-                />
             </TouchableOpacity>
-
-            {onSaveOffline && (
-                <TouchableOpacity
-                    style={[
-                        styles.downloadButton,
-                        downloadDisabled && styles.downloadDisabled,
-                    ]}
-                    onPress={isSavedOffline ? onRemoveOffline : onSaveOffline}
-                    disabled={downloadDisabled}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                        isSavedOffline
-                            ? 'Quitar canción guardada de este dispositivo'
-                            : 'Guardar canción para usar offline'
-                    }
-                >
-                    {isSavingOffline ? (
-                        <ActivityIndicator
-                            size="small"
-                            color={colors.primary}
-                        />
-                    ) : (
-                        <Ionicons
-                            name={
-                                isSavedOffline
-                                    ? 'trash-outline'
-                                    : 'download-outline'
-                            }
-                            size={22}
-                            color={colors.primary}
-                        />
-                    )}
-                </TouchableOpacity>
-            )}
+            {onSaveOffline && !selecting && <SongMenu label={'Opciones de ' + song.name} actions={[
+                { title: isSavedOffline ? 'Quitar descarga' : 'Descargar canción', icon: isSavedOffline ? 'cloud-offline-outline' : 'download-outline',
+                    disabled: downloadDisabled || Boolean(song.pendingSync), run: isSavedOffline ? onRemoveOffline : onSaveOffline },
+                { title: 'Agregar a una colección', icon: 'albums-outline', run: onAdd },
+                { title: 'Seleccionar', icon: 'checkbox-outline', run: onSelect },
+            ]} />}
         </View>
     )
 }

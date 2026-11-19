@@ -105,6 +105,7 @@ services:
       DEBUG: "False"
       SECRET_KEY: ${DJANGO_SECRET_KEY}
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/groups_db
+      COLLECTION_SERVICE_URL: http://collection-service:3000/api/collections
       AUTH_SERVICE_URL: http://auth-service:8000
       SERVICE_TOKEN: ${SERVICE_TOKEN}
     depends_on:

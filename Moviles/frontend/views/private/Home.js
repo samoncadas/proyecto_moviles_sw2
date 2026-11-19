@@ -1,3 +1,4 @@
+import SongCollectionPicker from '../../components/SongCollectionPicker'
 import { useFeedback } from '../../store/feedbackStore'
 import { isNetworkFailure, loadSongForUser, reconcileSongCatalog, visibleCachedSongs } from '../../services/songCache'
 import { useState, useCallback } from 'react'
@@ -24,6 +25,11 @@ import EmptyState from '../../components/EmptyState'
 export default function Home() {
     const { showAlert, showToast } = useFeedback()
     const [allSongs, setAllSongs] = useState([])
+    const [selected, setSelected] = useState([])
+    const [pickerSongs, setPickerSongs] = useState(null)
+    const selecting = selected.length > 0
+    const toggleSong = song => setSelected(previous => previous.some(s => s.id === song.id)
+        ? previous.filter(s => s.id !== song.id) : [...previous, song])
     const [search, setSearch] = useState('')
     const [loading, setLoading] = useState(true)
     const [refreshing, setRefreshing] = useState(false)
@@ -194,7 +200,15 @@ export default function Home() {
     return (
         <View style={styles.container}>
             <View style={styles.header}>
-                <Text style={styles.title}>Canciones</Text>
+                {selecting ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Cancelar selección" onPress={() => setSelected([])}>
+                        <Ionicons name="close" size={24} color={colors.text} />
+                    </TouchableOpacity>
+                    <Text style={{ flex: 1, color: colors.text }}>{selected.length} seleccionadas</Text>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => setPickerSongs(selected)} style={{ paddingVertical: 12 }}>
+                        <Text style={{ color: colors.primary }}>Agregar a colección</Text>
+                    </TouchableOpacity>
+                </View> : <Text style={styles.title}>Canciones</Text>}
                 <View style={styles.searchBar}>
                     <Ionicons name="search" size={18} color={colors.textMuted} />
                     <TextInput
@@ -262,7 +276,11 @@ export default function Home() {
                     renderItem={({ item }) => (
                         <SongCard
                             song={item}
-                            onPress={() =>
+                            selecting={selecting}
+                            selected={selected.some(s => s.id === item.id)}
+                            onSelect={() => toggleSong(item)}
+                            onAdd={() => setPickerSongs([item])}
+                            onPress={() => selecting ? toggleSong(item) :
                                 navigation.navigate('SongDetail', {id: item.id})
                             }
                             onSaveOffline={() => handleSaveOffline(item)}
@@ -291,9 +309,11 @@ export default function Home() {
                 />
             )}
 
-            <TouchableOpacity style={styles.fab} onPress={() => navigation.navigate('CreateSong')} activeOpacity={0.85}>
+            {pickerSongs && <SongCollectionPicker songs={pickerSongs} onClose={() => setPickerSongs(null)}
+                onDone={failed => { setPickerSongs(null); if (selecting) setSelected(failed) }} />}
+            {!selecting && <TouchableOpacity style={styles.fab} onPress={() => navigation.navigate('CreateSong')} activeOpacity={0.85}>
                 <Ionicons name="add" size={28} color={colors.primaryText} />
-            </TouchableOpacity>
+            </TouchableOpacity>}
         </View>
     )
 }

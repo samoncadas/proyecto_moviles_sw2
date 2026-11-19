@@ -1,3 +1,6 @@
+import { Text, View } from 'react-native'
+import { InvitationProvider, useInvitations } from './store/invitationStore'
+import { useAuth } from './store/authStore'
 import { createStaticNavigation, DefaultTheme, DarkTheme } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs'
@@ -19,7 +22,24 @@ import { useTheme } from './store/themeStore'
 import VerifyEmail from './views/public/VerifyEmail'
 import ResetPassword from './views/public/ResetPassword'
 
+function TabLayout({ children }) {
+    const { user } = useAuth()
+    return <InvitationProvider key={user?.id} enabled={Boolean(user?.id)}>{children}</InvitationProvider>
+}
+
+function ProfileIcon({ color, size }) {
+    const { items } = useInvitations()
+    const { colors } = useTheme()
+    return <View>
+        <Ionicons name="person" size={size} color={color} />
+        {items.length > 0 && <Text accessibilityLabel={items.length + ' invitaciones pendientes'}
+            style={{ position: 'absolute', left: 15, top: -5, minWidth: 17, borderRadius: 9, textAlign: 'center',
+                fontSize: 11, color: colors.primaryText, backgroundColor: colors.primary }}>{items.length}</Text>}
+    </View>
+}
+
 const MainTabs = createBottomTabNavigator({
+    layout: props => <TabLayout {...props} />,
     screenOptions: {
         headerShown: false,
         tabBarLabelStyle: { fontFamily: 'SpaceGroteskMedium' },
@@ -57,7 +77,7 @@ const MainTabs = createBottomTabNavigator({
             screen: Profile,
             options: {
                 tabBarLabel: 'Perfil',
-                tabBarIcon: ({ color, size }) => <Ionicons name="person" size={size} color={color} />,
+                tabBarIcon: props => <ProfileIcon {...props} />,
             },
         },
     },

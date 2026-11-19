@@ -1,7 +1,7 @@
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
-from .models import AccountDeletionReceipt, Group, GroupMember, Permission
+from .models import AccountDeletionReceipt, Group, GroupMember, GroupInvitation, Permission
 from django.db.models import Q
 from django.db import transaction
 import requests
@@ -75,6 +75,9 @@ def get_group(request, group_id):
         'group':{
             'id': group.id,
             'name': group.name,
+            'id_user': group.id_user,
+            'invitations': list(group.invitations.values('id', 'recipient', 'permission__name'))
+                if members.filter(id_user=requester_id, permission__name='admin').exists() else [],
             'members': [{
                 'id_user': m.id_user,
                 'permission': m.permission.name,
@@ -84,6 +87,7 @@ def get_group(request, group_id):
 
 @api_view(['PUT'])
 @require_token
+@transaction.atomic
 def update_group(request, group_id):
     requester_id = request.data.get('user_id')
 
@@ -91,7 +95,7 @@ def update_group(request, group_id):
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
     
     try:
-        group = Group.objects.get(id= group_id)
+        group = Group.objects.select_for_update().get(id= group_id)
     
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
@@ -105,6 +109,7 @@ def update_group(request, group_id):
 
 @api_view(['DELETE'])
 @require_token
+@transaction.atomic
 def delete_group(request, group_id):
     requester_id = request.data.get('user_id')
 
@@ -112,7 +117,7 @@ def delete_group(request, group_id):
         return Response({'success': False, 'message': 'No Autorizado'}, status = 401)
     
     try:
-        group = Group.objects.get(id = group_id)
+        group = Group.objects.select_for_update().get(id = group_id)
     
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo inexistente'}, status = 404)
@@ -128,6 +133,7 @@ def delete_group(request, group_id):
 
 @api_view(['POST'])
 @require_token
+@transaction.atomic
 def add_member(request, group_id):
     requester_id = request.data.get('user_id')
 
@@ -135,7 +141,7 @@ def add_member(request, group_id):
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
     
     try:
-        group = Group.objects.get(id = group_id)
+        group = Group.objects.select_for_update().get(id = group_id)
     
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
@@ -149,7 +155,7 @@ def add_member(request, group_id):
     permission_name = request.data.get('permission', 'reader')
 
     if not new_user_id:
-        return Response({'success': False, 'errors': {'el id_user es requerido'}}, status = 402)
+        return Response({'success': False, 'message': 'Falta el usuario'}, status = 402)
     
     if GroupMember.objects.filter(group = group, id_user = new_user_id).exists():
         return Response({'success': False, 'message': 'El usuario ya es miembro del grupo'}, status = 409)
@@ -159,11 +165,15 @@ def add_member(request, group_id):
     except Permission.DoesNotExist:
         return Response({'success': False, 'message': 'Permiso inválido'}, status = 402)
     
-    GroupMember.objects.create(group = group, id_user = new_user_id, permission = permission)
-    return Response({'success': True, 'message': 'Miembro agregado correctamente'}, status = 201)
+    _, created = GroupInvitation.objects.get_or_create(group=group, recipient=new_user_id,
+        defaults={'sender': requester_id, 'permission': permission})
+    if not created:
+        return Response({'message': 'Ya hay una invitación pendiente'}, status=409)
+    return Response({'success': True, 'message': 'Invitación enviada'}, status = 201)
 
 @api_view(['PUT'])
 @require_token
+@transaction.atomic
 def update_member_permission(request, group_id, user_id):
     requester_id = request.data.get('user_id')
 
@@ -171,7 +181,7 @@ def update_member_permission(request, group_id, user_id):
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
     
     try:
-        group = Group.objects.get(id = group_id)
+        group = Group.objects.select_for_update().get(id = group_id)
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
     
@@ -193,12 +203,15 @@ def update_member_permission(request, group_id, user_id):
     except Permission.DoesNotExist:
         return Response({'success': False, 'message': 'Permiso inválido'}, status = 422)
     
+    if member.permission.name == 'admin' and permission.name != 'admin' and not group.members.exclude(pk=member.pk).filter(permission__name='admin').exists():
+        return Response({'message': 'El grupo necesita un administrador'}, status=409)
     member.permission = permission
     member.save()
     return Response({'success': True, 'message': 'Permiso actualizado correctamente'})
 
 @api_view(['DELETE'])
 @require_token
+@transaction.atomic
 def remove_member(request, group_id, user_id):
     requester_id = request.data.get('user_id')
 
@@ -206,7 +219,7 @@ def remove_member(request, group_id, user_id):
         return Response({'success': False, 'message': 'No autorizado'}, status = 401)
     
     try:
-        group = Group.objects.get(id=group_id)
+        group = Group.objects.select_for_update().get(id=group_id)
     
     except Group.DoesNotExist:
         return Response({'success': False, 'message': 'Grupo no encontrado'}, status = 404)
@@ -222,6 +235,10 @@ def remove_member(request, group_id, user_id):
     except GroupMember.DoesNotExist:
         return Response({'success': False, 'message': 'Miembro no encontrado'}, status = 404)
     
+    if member.id_user == group.id_user or str(member.id_user) == str(requester_id):
+        return Response({'message': 'Usa la opción de salir del grupo'}, status=409)
+    if member.permission.name == 'admin' and not group.members.exclude(pk=member.pk).filter(permission__name='admin').exists():
+        return Response({'message': 'El grupo necesita un administrador'}, status=409)
     member.delete()
     return Response({'success': True, 'message': 'Miembro eliminado correctamente'})
 
@@ -279,6 +296,7 @@ def _prepare_user_deletion(request, user_id):
             with transaction.atomic():
                 Group.objects.filter(id_user=user_id).delete()
                 GroupMember.objects.filter(id_user=user_id).delete()
+                GroupInvitation.objects.filter(Q(sender=user_id) | Q(recipient=user_id)).delete()
 
             return Response({
                 'success': True,
@@ -363,6 +381,7 @@ def _prepare_user_deletion(request, user_id):
                 group.save(update_fields=['id_user'])
 
             GroupMember.objects.filter(id_user=user_id).delete()
+            GroupInvitation.objects.filter(Q(sender=user_id) | Q(recipient=user_id)).delete()
 
         return Response({
             'success': True,
@@ -391,3 +410,72 @@ def remove_group_for_moderation(request, group_id):
         'success': True,
         'message': 'Grupo retirado por moderación.',
     }, status=status.HTTP_200_OK)
+
+@api_view(['GET'])
+@require_token
+def invitations(request):
+    rows = GroupInvitation.objects.filter(recipient=request.GET.get('user_id')).select_related('group', 'permission')
+    return Response({'invitations': [{'id': row.pk, 'group_id': row.group_id, 'group': row.group.name,
+        'sender': row.sender, 'permission': row.permission.name} for row in rows.order_by('-pk')]})
+
+
+@api_view(['POST'])
+@require_token
+@transaction.atomic
+def resolve_invitation(request, group_id, invitation_id):
+    group = Group.objects.select_for_update().filter(pk=group_id).first()
+    invite = GroupInvitation.objects.filter(group=group, pk=invitation_id).first()
+    if not invite:
+        return Response({'message': 'La invitación ya no está disponible'}, status=404)
+    actor = request.data.get('user_id')
+    action = request.data.get('action')
+    if action == 'cancel':
+        allowed = group.members.filter(id_user=actor, permission__name='admin').exists()
+    elif action in ('accept', 'reject'):
+        allowed = str(invite.recipient) == str(actor)
+    else:
+        return Response({'message': 'Acción inválida'}, status=422)
+    if not allowed:
+        return Response({'message': 'Sin permiso para esta acción'}, status=403)
+    if action == 'accept':
+        GroupMember.objects.get_or_create(group=group, id_user=actor, defaults={'permission': invite.permission})
+    invite.delete()
+    return Response({'success': True})
+
+
+@api_view(['POST'])
+@require_token
+@transaction.atomic
+def leave_group(request, group_id):
+    group = Group.objects.select_for_update().filter(pk=group_id).first()
+    member = GroupMember.objects.filter(group=group, id_user=request.data.get('user_id')).first()
+    if not member:
+        return Response({'message': 'Ya no perteneces al grupo'}, status=403)
+    others = group.members.exclude(pk=member.pk)
+    if not others.exists():
+        if request.data.get('delete_empty') is not True:
+            return Response({'message': 'Confirma la eliminación del grupo vacío'}, status=409)
+        from django.conf import settings
+        url = os.getenv('COLLECTION_SERVICE_URL', 'http://127.0.0.1:3000/api/collections').rstrip('/')
+        try:
+            response = requests.post(f'{url}/internal/dissolve/{group.pk}',
+                headers={'Authorization': settings.SERVICE_TOKEN}, timeout=5)
+            response.raise_for_status()
+        except requests.RequestException:
+            return Response({'message': 'No se pudieron devolver las colecciones a sus propietarios. Inténtalo de nuevo.'}, status=503)
+        group.delete()
+        return Response({'success': True})
+    if request.data.get('delete_empty') is True:
+        return Response({'message': 'Los miembros cambiaron. Revisa el grupo antes de salir.'}, status=409)
+    successor = others.filter(permission__name='admin').order_by('pk').first()
+    if not successor:
+        successor = others.filter(id_user=request.data.get('successor_id')).first()
+        if not successor:
+            return Response({'message': 'Elige un miembro para administrar el grupo'}, status=409)
+        successor.permission = Permission.objects.get(name='admin')
+        successor.save(update_fields=['permission'])
+    if group.id_user == member.id_user:
+        group.id_user = successor.id_user
+        group.save(update_fields=['id_user'])
+    member.delete()
+    return Response({'success': True})

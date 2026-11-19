@@ -1,3 +1,4 @@
+import { useInvitations } from '../../store/invitationStore'
 import { useFeedback } from '../../store/feedbackStore'
 import { useState } from 'react'
 import { View, Text, TouchableOpacity, StyleSheet, Linking, FlatList, Modal, Switch, ScrollView } from 'react-native'
@@ -21,6 +22,16 @@ export default function Profile() {
     const [loadingBlockedUsers, setLoadingBlockedUsers] = useState(false)
     const [moderationReports, setModerationReports] = useState([])
     const [reportsModalVisible, setReportsModalVisible] = useState(false)
+    const { items: invitations, error: invitationError, refresh, respond } = useInvitations()
+    const [responding, setResponding] = useState(null)
+    async function answer(invite, action) {
+        setResponding(invite.id)
+        try {
+            await respond(invite, action)
+            showToast(action === 'accept' ? 'Ya perteneces al grupo' : 'Invitación rechazada', invite.group)
+        } catch (err) { showAlert('Invitación', err.response?.data?.message || 'No se pudo responder. Inténtalo de nuevo.') }
+        finally { setResponding(null) }
+    }
     const [expandedSection, setExpandedSection] = useState(null)
     const [showLogoutAlert, setShowLogoutAlert] = useState(false)
     const { colors, isDark, toggleTheme } = useTheme()
@@ -269,6 +280,22 @@ export default function Profile() {
                         <Text style={styles.roleText}>{user.role}</Text>
                     </View>
                 )}
+            </View>
+
+            <View style={styles.accordionCard}>
+                {renderSectionHeader('invitations', 'Invitaciones a grupos', invitations.length + ' pendientes', 'mail-outline')}
+                {expandedSection === 'invitations' && <View style={styles.sectionContent}>
+                    {invitationError ? <TouchableOpacity onPress={refresh}><Text style={{ color: colors.primary }}>No se pudieron actualizar. Reintentar</Text></TouchableOpacity>
+                        : invitations.length === 0 && <Text style={{ color: colors.textSecondary }}>No tienes invitaciones pendientes.</Text>}
+                    {invitations.map(invite => <View key={invite.id} style={{ gap: 6, paddingVertical: 8 }}>
+                        <Text style={styles.accessibilityTitle}>{invite.group}</Text>
+                        <Text style={styles.accessibilityDescription}>{invite.sender_name} te invita como {{ admin: 'administrador', editor: 'editor', reader: 'lector' }[invite.permission]}.</Text>
+                        <View style={{ flexDirection: 'row', gap: 24 }}>{[['accept', 'Aceptar'], ['reject', 'Rechazar']].map(([action, label]) =>
+                            <TouchableOpacity key={action} disabled={responding !== null} onPress={() => answer(invite, action)} style={{ paddingVertical: 8 }}>
+                                <Text style={{ color: colors.primary }}>{label}</Text>
+                            </TouchableOpacity>)}</View>
+                    </View>)}
+                </View>}
             </View>
 
             <View style={styles.accordionCard}>

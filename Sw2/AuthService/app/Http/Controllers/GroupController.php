@@ -45,6 +45,13 @@ class GroupController extends Controller
 
         $body = json_decode($response->body(), true);
 
+        if (!empty($body['group']['invitations'])) {
+            $names = \App\Models\User::whereIn('id', array_column($body['group']['invitations'], 'recipient'))->pluck('name', 'id');
+            foreach ($body['group']['invitations'] as &$invite) {
+                $invite['name'] = $names[$invite['recipient']] ?? 'Usuario';
+            }
+            unset($invite);
+        }
         $key = isset($body['group']['members']) ? 'group' : null;
         $membersList = $key ? $body['group']['members'] : ($body['members'] ?? null);
         if ($membersList) {
@@ -117,6 +124,39 @@ class GroupController extends Controller
             'status' => $response -> status(),
             'body' => $response -> body()
         ];
+    }
+
+    public function invitations()
+    {
+        $response = Http::withHeaders(['Authorization' => env('SERVICE_TOKEN')])
+            ->get(env('GROUP_SERVICE_URL') . '/invitations/', ['user_id' => auth()->id()]);
+        $body = $response->json();
+        if (!empty($body['invitations'])) {
+            $names = \App\Models\User::whereIn('id', array_column($body['invitations'], 'sender'))->pluck('name', 'id');
+            foreach ($body['invitations'] as &$invite) {
+                $invite['sender_name'] = $names[$invite['sender']] ?? 'Usuario';
+            }
+        }
+        return response()->json($body, $response->status());
+    }
+
+    public function resolveInvitation(Request $request, $id, $invitation)
+    {
+        $data = $request->validate(['action' => 'required|in:accept,reject,cancel']);
+        return $this->groupAction("/$id/invitations/$invitation/", $data);
+    }
+
+    public function leave(Request $request, $id)
+    {
+        $data = $request->validate(['successor_id' => 'nullable|integer|min:1', 'delete_empty' => 'boolean']);
+        return $this->groupAction("/$id/leave/", $data);
+    }
+
+    private function groupAction($path, array $data)
+    {
+        $response = Http::withHeaders(['Authorization' => env('SERVICE_TOKEN')])
+            ->post(env('GROUP_SERVICE_URL') . $path, $data + ['user_id' => auth()->id()]);
+        return response()->json($response->json(), $response->status());
     }
 
     public function update_member_permission(Request $request, $group_id, $user_id){

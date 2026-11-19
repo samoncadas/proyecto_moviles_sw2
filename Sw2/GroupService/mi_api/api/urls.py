@@ -2,6 +2,9 @@ from . import views
 from django.urls import path
 
 urlpatterns = [
+    path('invitations/', views.invitations),
+    path('<int:group_id>/invitations/<int:invitation_id>/', views.resolve_invitation),
+    path('<int:group_id>/leave/', views.leave_group),
     path('', views.list_groups, name = 'list_groups'),
     path('create/', views.create_group, name = 'create_group'),
     path('users/<int:user_id>/prepare-deletion/', views.prepare_user_deletion, name='prepare_user_deletion'),

@@ -213,6 +213,17 @@ router.delete('/internal/moderation/:id', authenticate, async (req, res) => {
     }
 })
 
+router.post('/internal/dissolve/:groupId', authenticate, async (req, res) => {
+    const groupId = Number(req.params.groupId)
+    if (!Number.isSafeInteger(groupId) || groupId <= 0) return res.sendStatus(422)
+    try {
+        await Collection.updateMany({ id_group: groupId }, { $set: { id_group: null } })
+        return res.json({ success: true })
+    } catch {
+        return res.sendStatus(503)
+    }
+})
+
 router.delete('/internal/moderation/group/:groupId', authenticate, async (req, res) => {
     const groupId = Number(req.params.groupId)
 

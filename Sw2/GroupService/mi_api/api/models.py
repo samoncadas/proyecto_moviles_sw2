@@ -37,3 +37,13 @@ class GroupMember(models.Model):
 
     def __str__(self):
         return f'User {self.id_user} in {self.group.name}'
+
+
+class GroupInvitation(models.Model):
+    group = models.ForeignKey(Group, on_delete=models.CASCADE, related_name='invitations')
+    recipient = models.PositiveIntegerField()
+    sender = models.PositiveIntegerField()
+    permission = models.ForeignKey(Permission, on_delete=models.PROTECT)
+
+    class Meta:
+        unique_together = ('group', 'recipient')

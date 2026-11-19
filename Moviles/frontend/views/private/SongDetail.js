@@ -1,26 +1,25 @@
+import SongMenu from '../../components/SongMenu'
+import SongCollectionPicker from '../../components/SongCollectionPicker'
 import { useFeedback } from '../../store/feedbackStore'
 import { getOfflineData } from '../../services/offlineCache'
-import { forgetSong, isNetworkFailure, loadSongForUser } from '../../services/songCache'
+import { forgetSong, loadSongForUser } from '../../services/songCache'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import {
-    View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Modal, StyleSheet,
+    View, Text, ScrollView, TouchableOpacity, ActivityIndicator, StyleSheet,
 } from 'react-native'
 import { useNavigation, useRoute } from '@react-navigation/native'
 import { Ionicons } from '@expo/vector-icons'
 import { deleteSong } from '../../services/songs'
 import { NOTES, getSemitones, transposeLyrics } from '../../services/transpose'
-import { canEditCollection, getCollections, addSongToCollection } from '../../services/collections'
 import ChordProViewer from '../../components/ChordProViewer'
 import { useAuth } from '../../store/authStore'
 import { useAccessibility } from '../../store/accessibilityStore'
 import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
 import {
-    saveOfflineData,
-    getOfflineList
+    saveOfflineData
 } from '../../services/offlineCache'
 import { enqueueOfflineSongDelete } from '../../services/offlineSongs'
-import {enqueueCollectionSongAddition} from '../../services/offlineCollections'
 import { submitReport } from '../../services/moderation'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 
@@ -55,7 +54,7 @@ export default function SongDetail() {
     const [loading, setLoading] = useState(true)
     const [currentTone, setCurrentTone] = useState(null)
     const [showTranspose, setShowTranspose] = useState(false)
-    const [collections, setCollections] = useState([])
+    const [showSections, setShowSections] = useState(false)
     const [showAddToCollection, setShowAddToCollection] = useState(false)
     const [activeSectionKey, setActiveSectionKey] = useState(null)
     const [autoScroll, setAutoScroll] = useState(false)
@@ -197,64 +196,6 @@ export default function SongDetail() {
         )
     }
 
-    const openCollections = async () => {
-        try {
-            const res = await getCollections()
-            const list = res.data.collections || res.data || []
-            setCollections(list.filter(collection => canEditCollection(collection, user?.id)))
-
-            await Promise.all(
-                list.map((collection) =>
-                    saveOfflineData(
-                        user?.id,
-                        'collection-summary',
-                        collection._id || collection.id,
-                        collection
-                    )
-                )
-            )
-        } catch (error) {
-            const cached = isNetworkFailure(error) ? await getOfflineList(user?.id, 'collection-summary') : []
-            setCollections(cached.filter(collection => canEditCollection(collection, user?.id)))
-        }
-
-        setShowAddToCollection(true)
-    }
-
-    const handleAddToCollection = async (collectionId) => {
-        try {
-            await addSongToCollection(collectionId, song.id)
-            showToast('Listo', 'Canción agregada')
-            setShowAddToCollection(false)
-        } catch (error) {
-            if (error.response) {
-                showAlert(
-                    'Error',
-                    error.response.data?.message || 'No se pudo agregar la canción'
-                )
-                return
-            }
-
-            try {
-                await enqueueCollectionSongAddition(
-                    user?.id,
-                    collectionId,
-                    song
-                )
-                showToast(
-                    'Guardado',
-                    'La canción se agregará a la colección cuando vuelva la conexión'
-                )
-                setShowAddToCollection(false)
-            } catch {
-                showAlert(
-                    'Error',
-                    'No se pudo guardar la operación en este dispositivo'
-                )
-            }
-        }
-    }
-
     const semitones = getSemitones(song?.tone, currentTone)
     const transposed = semitones !== null && currentTone !== song?.tone
     const visibleSections = useMemo(() => (song?.sections || []).map(section =>
@@ -269,7 +210,7 @@ export default function SongDetail() {
     if (!song) return null
 
     const isOwner = song?.id_user === user?.id
-    const canNavigateSections = transposedLyric === null && visibleSections.length > 0
+    const canNavigateSections = transposedLyric === null && visibleSections.length > 1
 
     return (
         <View style={styles.container}>
@@ -283,33 +224,18 @@ export default function SongDetail() {
                         {song.authors?.map((a) => a.name).join(', ') || 'Sin autor'}
                     </Text>
                 </View>
-                {!playlist && <View style={styles.headerActions}>
-                    <TouchableOpacity style={styles.iconBtn} onPress={openCollections}>
-                        <Ionicons name="add-circle-outline" size={22} color={colors.primary} />
-                    </TouchableOpacity>
-                    {!isOwner && (
-                        <TouchableOpacity
-                            style={styles.iconBtn}
-                            onPress={handleReportSong}
-                            accessibilityRole="button"
-                            accessibilityLabel="Denunciar canción"
-                        >
-                            <Ionicons
-                                name="flag-outline"
-                                size={22}
-                                color={colors.error}
-                            />
-                        </TouchableOpacity>
-                    )}
-                    {isOwner && <>
-                        <TouchableOpacity style={styles.iconBtn} onPress={() => navigation.navigate('EditSong', { id })}>
-                            <Ionicons name="pencil-outline" size={22} color={colors.primary} />
-                        </TouchableOpacity>
-                        <TouchableOpacity style={styles.iconBtn} onPress={handleDelete}>
-                            <Ionicons name="trash-outline" size={22} color={colors.error} />
-                        </TouchableOpacity>
-                    </>}
-                </View>}
+                <TouchableOpacity style={styles.toneChip} accessibilityRole="button" accessibilityLabel="Transponer canción"
+                    accessibilityState={{ expanded: showTranspose }} onPress={() => setShowTranspose(!showTranspose)}>
+                    <Text style={styles.toneText}>{currentTone || 'Tono'}</Text>
+                    <Ionicons name="chevron-down" size={16} color={colors.primary} />
+                </TouchableOpacity>
+                {!playlist && <SongMenu label="Opciones de canción" actions={[
+                    { title: 'Agregar a una colección', icon: 'albums-outline', run: () => setShowAddToCollection(true) },
+                    ...(isOwner ? [
+                        { title: 'Editar canción', icon: 'pencil-outline', run: () => navigation.navigate('EditSong', { id }) },
+                        { title: 'Eliminar canción', icon: 'trash-outline', danger: true, run: handleDelete },
+                    ] : [{ title: 'Denunciar canción', icon: 'flag-outline', run: handleReportSong }]),
+                ]} />}
             </View>
 
             {playlist && (
@@ -326,15 +252,6 @@ export default function SongDetail() {
                     })}
                 </View>
             )}
-
-            <TouchableOpacity style={styles.transposeBar} onPress={() => setShowTranspose(!showTranspose)} activeOpacity={0.8}>
-                <View style={styles.toneChip}>
-                    <Ionicons name="musical-note" size={14} color={colors.primary} />
-                    <Text style={styles.toneText}>{currentTone}</Text>
-                </View>
-                <Text style={styles.transposeLabel}>Transponer</Text>
-                <Ionicons name={showTranspose ? 'chevron-up' : 'chevron-down'} size={16} color={colors.primary} />
-            </TouchableOpacity>
 
             {showTranspose && (
                 <View style={styles.notePicker}>
@@ -362,8 +279,10 @@ export default function SongDetail() {
 
             {canNavigateSections && (
                 <View style={styles.sectionNavigator}>
-                    <Text style={styles.sectionNavigatorTitle}>ESTRUCTURA</Text>
-                    <ScrollView
+                    <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: showSections }} onPress={() => setShowSections(!showSections)}>
+                        <Text style={styles.sectionNavigatorTitle}>Ir a sección {showSections ? '▴' : '▾'}</Text>
+                    </TouchableOpacity>
+                    {showSections && <ScrollView
                         horizontal
                         showsHorizontalScrollIndicator={false}
                         contentContainerStyle={styles.sectionNavContent}
@@ -389,6 +308,7 @@ export default function SongDetail() {
 
                                         if (typeof y === 'number') {
                                             setActiveSectionKey(key)
+                                            setShowSections(false)
                                             lyricsScrollRef.current?.scrollTo({
                                                 y,
                                                 animated: true,
@@ -407,7 +327,7 @@ export default function SongDetail() {
                                 </TouchableOpacity>
                             )
                         })}
-                    </ScrollView>
+                    </ScrollView>}
                 </View>
             )}
 
@@ -436,7 +356,7 @@ export default function SongDetail() {
                     </Text>
                 </TouchableOpacity>
 
-                <View style={styles.autoScrollSpeedControls}>
+                {autoScroll && <View style={styles.autoScrollSpeedControls}>
                     <TouchableOpacity
                         style={[
                             styles.autoScrollSpeedButton,
@@ -466,7 +386,7 @@ export default function SongDetail() {
                     >
                         <Ionicons name="add" size={18} color={colors.primary} />
                     </TouchableOpacity>
-                </View>
+                </View>}
             </View>
 
             <ScrollView
@@ -541,27 +461,8 @@ export default function SongDetail() {
                 )}
             </ScrollView>
 
-            <Modal visible={showAddToCollection} transparent animationType="slide">
-                <View style={styles.overlay}>
-                    <View style={styles.sheet}>
-                        <Text style={styles.sheetTitle}>Agregar a colección</Text>
-                        <ScrollView style={{ maxHeight: 300 }}>
-                            {collections.length === 0
-                                ? <Text style={styles.emptyText}>No tienes colecciones</Text>
-                                : collections.map((col) => (
-                                    <TouchableOpacity key={col._id || col.id} style={styles.colRow} onPress={() => handleAddToCollection(col._id || col.id)}>
-                                        <Ionicons name="albums-outline" size={18} color={colors.primary} />
-                                        <Text style={styles.colName}>{col.name}</Text>
-                                    </TouchableOpacity>
-                                ))
-                            }
-                        </ScrollView>
-                        <TouchableOpacity style={styles.btnCancel} onPress={() => setShowAddToCollection(false)}>
-                            <Text style={styles.btnCancelText}>Cancelar</Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
+            {showAddToCollection && <SongCollectionPicker songs={[song]} onClose={() => setShowAddToCollection(false)}
+                onDone={() => setShowAddToCollection(false)} />}
         </View>
     )
 }

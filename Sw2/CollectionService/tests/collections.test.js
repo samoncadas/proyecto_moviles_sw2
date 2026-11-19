@@ -2,6 +2,7 @@ jest.mock('../models/Collection', () => ({
     findById: jest.fn(),
     findOne: jest.fn(),
     create: jest.fn(),
+    updateMany: jest.fn(),
 }))
 
 process.env.SERVICE_TOKEN = 'test-token'
@@ -64,4 +65,10 @@ test('GET /api/collections/:id inexistente retorna 404', async () => {
         .query({ user_id: 1 })
 
     expect(response.status).toBe(404)
+})
+test('disolver devuelve las colecciones del grupo a sus propietarios', async () => {
+    Collection.updateMany.mockResolvedValue({ modifiedCount: 2 })
+    const response = await request(app).post('/api/collections/internal/dissolve/7').set('authorization', TOKEN)
+    expect(response.status).toBe(200)
+    expect(Collection.updateMany).toHaveBeenCalledWith({ id_group: 7 }, { $set: { id_group: null } })
 })

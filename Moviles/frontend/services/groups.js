@@ -18,3 +18,11 @@ export const updateMember = (group_id, user_id, permission) =>
 
 export const removeMember = (group_id, user_id) =>
     api.delete(`/api/groups/${group_id}/members/${user_id}`)
+
+export const getInvitations = () => api.get('/api/group-invitations')
+
+export const resolveInvitation = (groupId, invitationId, action) =>
+    api.post(`/api/groups/${groupId}/invitations/${invitationId}`, { action })
+
+export const leaveGroup = (groupId, options) =>
+    api.post(`/api/groups/${groupId}/leave`, options)

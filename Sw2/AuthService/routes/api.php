@@ -33,6 +33,7 @@ Route::middleware(['auth:api'])->group(function () {
     Route::get('/authors', [AuthorController::class, 'get_authors']);
 
     //Group
+    Route::get('/group-invitations', [GroupController::class, 'invitations']);
     Route::get('/groups', [GroupController::class, 'list_groups']);
     Route::get('/groups/{id}', [GroupController::class, 'get_group']);
     
@@ -55,6 +56,8 @@ Route::middleware(['auth:api'])->group(function () {
         Route::post('/createAuthor', [AuthorController::class, 'create_author']);
         
         //Group
+        Route::post('/groups/{id}/leave', [GroupController::class, 'leave'])->whereNumber('id');
+        Route::post('/groups/{id}/invitations/{invitation}', [GroupController::class, 'resolveInvitation'])->whereNumber('id')->whereNumber('invitation');
         Route::post('/groups', [GroupController::class, 'create_group']);
         Route::put('/groups/{id}', [GroupController::class, 'update_group']);
         Route::delete('/groups/{id}', [GroupController::class, 'delete_group']);
