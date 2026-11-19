@@ -56,7 +56,7 @@ const MainTabs = createBottomTabNavigator({
             screen: Home,
             options: {
                 tabBarLabel: 'Inicio',
-                tabBarIcon: ({ color, size }) => <Ionicons name="musical-notes" size={size} color={color} />,
+                tabBarIcon: ({ color, size }) => <Ionicons name="home" size={size} color={color} />,
             },
         },
         Collections: {
