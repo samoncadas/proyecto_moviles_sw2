@@ -44,7 +44,7 @@ class AccountDeletionTest extends TestCase
                 str_contains($path, '/deletions/') => 'groups',
                 str_contains($path, '/delete-user-content/') => 'cleanup',
                 str_contains($path, '/anonymize-group-creators/') => 'group_collections',
-                str_contains($path, '/transfer-personal/') => 'personal_collections',
+                str_contains($path, '/internal/personal/') => 'personal_collections',
                 str_contains($path, '/songs/users/') => 'songs',
                 default => throw new \UnexpectedValueException($path),
             };
@@ -59,8 +59,11 @@ class AccountDeletionTest extends TestCase
                 $this->assertSame([17], $request['group_ids']);
                 $this->assertSame($recipient === null, $request['delete_personal']);
             }
-            if (in_array($step, ['songs', 'personal_collections']) && $recipient) {
-                $this->assertEquals($recipient->id, $request['to_user_id']);
+            if ($step === 'personal_collections') {
+                $this->assertSame('DELETE', $request->method());
+            }
+            if ($step === 'songs') {
+                $this->assertStringEndsWith($recipient ? '/anonymize' : '/delete', $path);
             }
             return Http::response(['success' => true]);
         });

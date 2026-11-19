@@ -87,3 +87,16 @@ def test_crear_cancion_sin_token_retorna_401(client):
     )
 
     assert response.status_code == 401
+
+def test_anonymize_keeps_public_song_and_is_retryable(client):
+    headers = {'Authorization': 'test-token'}
+    created = client.post('/api/songs/', json={
+        'user_id': 7, 'name': 'Ensayo', 'tone': 'C', 'lyric': 'Texto'
+    }, headers=headers)
+    song_id = created.get_json()['song']['id']
+    for count in (1, 0):
+        response = client.post('/api/songs/users/7/anonymize', headers=headers)
+        assert response.get_json()['anonymized'] == count
+    song = client.get(f'/api/songs/{song_id}').get_json()
+    assert song['id_user'] == 0
+    assert song['lyric'] == 'Texto'

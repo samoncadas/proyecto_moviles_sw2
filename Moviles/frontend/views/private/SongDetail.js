@@ -1,3 +1,4 @@
+import { useUserModeration } from '../../services/useUserModeration'
 import SongMenu from '../../components/SongMenu'
 import SongCollectionPicker from '../../components/SongCollectionPicker'
 import { useFeedback } from '../../store/feedbackStore'
@@ -44,6 +45,7 @@ const getSectionShortLabel = (section) => {
 }
 
 export default function SongDetail() {
+    const moderation = useUserModeration()
     const { showAlert, showToast } = useFeedback()
     const route = useRoute()
     const { id, collectionId, playlist, position = 0 } = route.params
@@ -234,7 +236,15 @@ export default function SongDetail() {
                     ...(isOwner ? [
                         { title: 'Editar canción', icon: 'pencil-outline', run: () => navigation.navigate('EditSong', { id }) },
                         { title: 'Eliminar canción', icon: 'trash-outline', danger: true, run: handleDelete },
-                    ] : [{ title: 'Denunciar canción', icon: 'flag-outline', run: handleReportSong }]),
+                    ] : [
+                        { title: 'Denunciar canción', icon: 'flag-outline', run: handleReportSong },
+                        ...(Number(song.id_user) > 0 ? [
+                            { title: 'Denunciar a quien publicó', icon: 'person-outline',
+                                run: () => moderation.report(song.id_user, 'quien publicó esta canción') },
+                            { title: 'Bloquear a quien publicó', icon: 'ban-outline',
+                                run: () => moderation.block(song.id_user, 'quien publicó esta canción', () => navigation.goBack()) },
+                        ] : []),
+                    ]),
                 ]} />}
             </View>
 

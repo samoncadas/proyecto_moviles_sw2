@@ -242,7 +242,7 @@ class AuthController extends Controller
         return response()->json([
             'success' => true,
             'message' => $recipient !== null
-                ? 'La cuenta se eliminó y su contenido fue transferido.'
+                ? 'Se eliminaron la cuenta y las colecciones privadas. Las canciones publicadas quedaron desvinculadas de la cuenta.'
                 : 'La cuenta se eliminó junto con su contenido personal y sus grupos.',
         ]);
     }

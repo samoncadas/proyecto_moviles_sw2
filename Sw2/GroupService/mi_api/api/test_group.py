@@ -82,6 +82,8 @@ class GroupServiceTests(TestCase):
         invite = group.invitations.get()
         respond = f'{group.pk}/invitations/{invite.pk}/'
         self.assertEqual(self.post_group(respond, user_id=1, action='accept').status_code, 403)
+        self.assertEqual(self.post_group(respond, user_id=2, action='accept', blocked_senders=[1]).status_code, 403)
+        self.assertFalse(group.members.filter(id_user=2).exists())
         self.assertEqual(self.post_group(respond, user_id=2, action='accept').status_code, 200)
         self.assertEqual(group.members.get(id_user=2).permission.name, 'reader')
         self.assertFalse(group.invitations.exists())

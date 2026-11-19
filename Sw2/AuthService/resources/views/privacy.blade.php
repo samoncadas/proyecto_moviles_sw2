@@ -80,9 +80,8 @@
         <p>
             Puedes solicitar la eliminación desde Perfil o en
             <a href="/delete-account">la página de eliminación de cuenta</a>.
-            Al eliminar la cuenta, se elimina el perfil y sus credenciales. Si existe
-            otra cuenta, las canciones y colecciones personales pueden transferirse a
-            ese usuario. Los grupos con otros integrantes pasan a un administrador
+            Al eliminar la cuenta, se elimina el perfil y sus credenciales. Las colecciones privadas se eliminan. Si quedan otras cuentas, las canciones del catálogo
+            se conservan sin vincularlas a la cuenta eliminada. Si era la última cuenta, también se eliminan sus canciones. Los grupos con otros integrantes pasan a un administrador
             existente o, si no lo hay, al miembro más antiguo; los grupos sin otros
             integrantes y sus colecciones se eliminan. Las colecciones de los grupos
             transferidos se conservan para sus integrantes y se elimina la asociación

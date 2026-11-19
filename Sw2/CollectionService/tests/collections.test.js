@@ -3,6 +3,7 @@ jest.mock('../models/Collection', () => ({
     findOne: jest.fn(),
     create: jest.fn(),
     updateMany: jest.fn(),
+    deleteMany: jest.fn(),
 }))
 
 process.env.SERVICE_TOKEN = 'test-token'
@@ -71,4 +72,11 @@ test('disolver devuelve las colecciones del grupo a sus propietarios', async () 
     const response = await request(app).post('/api/collections/internal/dissolve/7').set('authorization', TOKEN)
     expect(response.status).toBe(200)
     expect(Collection.updateMany).toHaveBeenCalledWith({ id_group: 7 }, { $set: { id_group: null } })
+})
+
+test('eliminar colecciones personales conserva las compartidas', async () => {
+    Collection.deleteMany.mockResolvedValue({ deletedCount: 2 })
+    const response = await request(app).delete('/api/collections/internal/personal/12').set('authorization', TOKEN)
+    expect(response.status).toBe(200)
+    expect(Collection.deleteMany).toHaveBeenCalledWith({ id_user: 12, id_group: null })
 })

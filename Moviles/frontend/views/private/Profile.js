@@ -1,3 +1,5 @@
+import SongMenu from '../../components/SongMenu'
+import { useUserModeration } from '../../services/useUserModeration'
 import { useInvitations } from '../../store/invitationStore'
 import { useFeedback } from '../../store/feedbackStore'
 import { useState } from 'react'
@@ -13,6 +15,7 @@ import EncoreAlert from '../../components/EncoreAlert'
 import { getBlockedUsers, unblockUser, getModerationReports, updateModerationReport, removeReportedContent } from '../../services/moderation'
 
 export default function Profile() {
+    const moderation = useUserModeration()
     const { showAlert, showToast } = useFeedback()
     const { user, token, singIn, singOut } = useAuth()
     const { fontScale, canIncreaseFontSize, canDecreaseFontSize, increaseFontSize, decreaseFontSize, resetFontSize } = useAccessibility()
@@ -189,7 +192,7 @@ export default function Profile() {
     const handleDeleteAccount = () => {
         showAlert(
             'Eliminar cuenta',
-            'Esta acción es permanente. Si existe otro usuario, tus canciones y colecciones personales se transferirán. Los grupos con otros integrantes pasarán a un administrador o al miembro más antiguo; los grupos sin otros integrantes y sus colecciones se eliminarán. Si no existe otro usuario, se eliminarán tus canciones, colecciones personales y grupos. También se eliminarán los cambios que aún no se hayan sincronizado.',
+            'Esta acción es permanente. Se eliminarán tus colecciones privadas. Si quedan otras cuentas, tus canciones publicadas seguirán en el catálogo sin vinculación con tu cuenta. Los grupos con otros integrantes pasarán a un administrador o al miembro más antiguo; los grupos sin otros integrantes y sus colecciones se eliminarán. Si no existe otro usuario, se eliminarán tus canciones, colecciones personales y grupos. También se eliminarán los cambios que aún no se hayan sincronizado.',
             [
                 { text: 'Cancelar', style: 'cancel'},
                 {
@@ -288,7 +291,13 @@ export default function Profile() {
                     {invitationError ? <TouchableOpacity onPress={refresh}><Text style={{ color: colors.primary }}>No se pudieron actualizar. Reintentar</Text></TouchableOpacity>
                         : invitations.length === 0 && <Text style={{ color: colors.textSecondary }}>No tienes invitaciones pendientes.</Text>}
                     {invitations.map(invite => <View key={invite.id} style={{ gap: 6, paddingVertical: 8 }}>
-                        <Text style={styles.accessibilityTitle}>{invite.group}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                            <Text style={[styles.accessibilityTitle, { flex: 1 }]}>{invite.group}</Text>
+                            <SongMenu label={'Opciones de ' + invite.sender_name} actions={[
+                                { title: 'Denunciar usuario', icon: 'flag-outline', run: () => moderation.report(invite.sender, invite.sender_name) },
+                                { title: 'Bloquear usuario', icon: 'ban-outline', run: () => moderation.block(invite.sender, invite.sender_name, refresh) },
+                            ]} />
+                        </View>
                         <Text style={styles.accessibilityDescription}>{invite.sender_name} te invita como {{ admin: 'administrador', editor: 'editor', reader: 'lector' }[invite.permission]}.</Text>
                         <View style={{ flexDirection: 'row', gap: 24 }}>{[['accept', 'Aceptar'], ['reject', 'Rechazar']].map(([action, label]) =>
                             <TouchableOpacity key={action} disabled={responding !== null} onPress={() => answer(invite, action)} style={{ paddingVertical: 8 }}>

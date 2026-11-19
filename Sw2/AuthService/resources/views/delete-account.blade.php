@@ -14,8 +14,8 @@
         <h1>Eliminar cuenta de Encore</h1>
         
         <p>
-            Esta acción es permanente. Si hay otro usuario, tus canciones y colecciones
-            personales se transferirán a esa cuenta. Los grupos con otros integrantes
+            Esta acción es permanente. Tus colecciones privadas se eliminarán. Si quedan otras cuentas, tus canciones publicadas
+            seguirán en el catálogo sin vinculación con tu cuenta. Los grupos con otros integrantes
             pasarán a un administrador existente o, si no lo hay, al miembro más antiguo.
             Los grupos sin otros integrantes y sus colecciones se eliminarán. Si no hay
             otro usuario que pueda recibir el contenido, tus canciones, colecciones

@@ -80,14 +80,14 @@ class AccountDeletion
                         $query->update(['step' => 'personal_collections']);
                         break;
                     case 'personal_collections':
-                        $http->post("$collections/internal/transfer-personal/$userId", ['to_user_id' => $recipient])->throw();
+                        $http->delete("$collections/internal/personal/$userId")->throw();
                         $query->update(['step' => 'songs']);
                         break;
                     case 'songs':
                         if ($recipient === null) {
                             $http->delete("$songs/delete")->throw();
                         } else {
-                            $http->post("$songs/transfer", ['to_user_id' => $recipient])->throw();
+                            $http->post("$songs/anonymize")->throw();
                         }
                         $query->update(['step' => 'account']);
                         break;

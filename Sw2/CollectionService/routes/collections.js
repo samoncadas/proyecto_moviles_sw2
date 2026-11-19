@@ -37,38 +37,14 @@ router.get('/group/:groupId', authenticate, async(req, res) => {
     }
 })
 
-router.post('/internal/transfer-personal/:fromUserId', authenticate, async (req, res) => {
-    const fromUserId = Number(req.params.fromUserId)
-    const toUserId = Number(req.body.to_user_id)
-
-    if (
-        !Number.isSafeInteger(fromUserId) ||
-        !Number.isSafeInteger(toUserId) ||
-        fromUserId <= 0 ||
-        toUserId <= 0 ||
-        fromUserId === toUserId
-    ) {
-        return res.status(422).json({
-            success: false,
-            message: 'Los usuarios de origen y destino no son válidos',
-        })
-    }
-
+router.delete('/internal/personal/:userId', authenticate, async (req, res) => {
+    const userId = Number(req.params.userId)
+    if (!Number.isSafeInteger(userId) || userId <= 0) return res.sendStatus(422)
     try {
-        const result = await Collection.updateMany(
-            { id_user: fromUserId, id_group: null },
-            { $set: { id_user: toUserId, client_id: null } }
-        )
-
-        return res.json({
-            success: true,
-            transferred: result.modifiedCount,
-        })
-    } catch (error) {
-        return res.status(500).json({
-            success: false,
-            message: 'Error al transferir las colecciones personales',
-        })
+        const result = await Collection.deleteMany({ id_user: userId, id_group: null })
+        return res.json({ success: true, deleted: result.deletedCount })
+    } catch {
+        return res.status(500).json({ message: 'Error al eliminar las colecciones privadas' })
     }
 })
 

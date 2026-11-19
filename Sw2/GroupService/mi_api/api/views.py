@@ -438,6 +438,8 @@ def resolve_invitation(request, group_id, invitation_id):
     if not allowed:
         return Response({'message': 'Sin permiso para esta acción'}, status=403)
     if action == 'accept':
+        if invite.sender in request.data.get('blocked_senders', []):
+            return Response({'message': 'Esta invitación no está disponible'}, status=403)
         GroupMember.objects.get_or_create(group=group, id_user=actor, defaults={'permission': invite.permission})
     invite.delete()
     return Response({'success': True})

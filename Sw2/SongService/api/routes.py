@@ -154,44 +154,21 @@ def create_song():
         }
     }), 201
 
-@songs_bp.route('/users/<int:from_user_id>/transfer', methods=['POST'])
+@songs_bp.route('/users/<int:user_id>/anonymize', methods=['POST'])
 @require_token
-def transfer_user_songs(from_user_id):
-    data = request.get_json(silent=True) or {}
-
+def anonymize_user_songs(user_id):
+    if user_id <= 0:
+        return jsonify({'success': False}), 422
     try:
-        to_user_id = int(data.get('to_user_id'))
-
-    except (TypeError, ValueError):
-        return jsonify({
-            'success': False,
-            'message': 'El usuario destinatario no es válido',
-        }), 422
-
-    if to_user_id <=0 or to_user_id == from_user_id:
-        return jsonify({
-            'success': False,
-            'message': 'Los usuarios de origen y destino no son válidos'
-        }), 422
-
-    try:
-        transferred = Song.query.filter_by(id_user=from_user_id).update(
-            {Song.id_user: to_user_id},
-            synchronize_session=False
+        # Account IDs start at one. Zero denotes a publication without an account.
+        count = Song.query.filter_by(id_user=user_id).update(
+            {Song.id_user: 0, Song.client_id: None}, synchronize_session=False
         )
         db.session.commit()
-
-        return jsonify({
-            'success': True,
-            'transferred': transferred,
-        })
-
+        return jsonify({'success': True, 'anonymized': count})
     except Exception:
         db.session.rollback()
-        return jsonify({
-            'success': False,
-            'message': 'Error al transferir las canciones'
-        }), 500
+        return jsonify({'success': False, 'message': 'Error al desvincular las canciones'}), 500
 
 @songs_bp.route('/users/<int:user_id>/delete', methods=['DELETE'])
 @require_token

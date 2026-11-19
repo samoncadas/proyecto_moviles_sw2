@@ -1,3 +1,4 @@
+import { useUserModeration } from '../../services/useUserModeration'
 import SongMenu from '../../components/SongMenu'
 import { useFeedback } from '../../store/feedbackStore'
 import { useState, useEffect } from 'react'
@@ -12,7 +13,7 @@ import { spacing, radius, shadow } from '../../styles/theme'
 import { useTheme } from '../../store/themeStore'
 import {saveOfflineData, getOfflineData, getOfflineList, removeOfflineData} from '../../services/offlineCache'
 import NetInfo from '@react-native-community/netinfo'
-import { submitReport, blockUser } from '../../services/moderation'
+import { submitReport } from '../../services/moderation'
 import LoadingSkeleton from '../../components/LoadingSkeleton'
 import EmptyState from '../../components/EmptyState'
 
@@ -29,6 +30,7 @@ export default function GroupDetail() {
     const route = useRoute()
     const { id } = route.params
     const navigation = useNavigation()
+    const moderation = useUserModeration()
     const { user } = useAuth()
 
     const [group, setGroup] = useState(null)
@@ -246,68 +248,6 @@ export default function GroupDetail() {
                 }
             },
         ])
-    }
-
-    const handleReportMember = (member) => {
-        showAlert(
-            'Denunciar usuario',
-            `¿Por qué quieres denunciar a ${member.name || 'este usuario'}?`,
-            [
-                { text: 'Cancelar', style: 'cancel' },
-                {
-                    text: 'Acoso',
-                    onPress: async () => {
-                        try{
-                            await submitReport({
-                                targetType: 'user',
-                                targetId: member.id_user,
-                                reason: 'harassment',
-                            })
-                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
-                        } catch {
-                            showAlert('Error', 'No se pudo enviar la denuncia')
-                        }
-                    },
-                },
-                {
-                    text: 'Otro motivo',
-                    onPress: async () => {
-                        try{
-                            await submitReport({
-                                targetType: 'user',
-                                targetId: member.id_user,
-                                reason: 'other',
-                            })
-                            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
-                        } catch {
-                            showAlert('Error', 'No se pudo enviar la denuncia.')
-                        }
-                    },
-                },
-            ]
-        )
-    }
-
-    const handleBlockMember = (member) => {
-        showAlert(
-            'Bloquear usuario',
-            `¿Quieres bloquear a ${member.name || 'este usuario'}?`,
-            [
-                { text: 'Cancelar', style: 'cancel' },
-                {
-                    text: 'Bloquear',
-                    style: 'destructive',
-                    onPress: async () => {
-                        try{
-                            await blockUser(member.id_user)
-                            showAlert('Usuario bloqueado', 'Puedes desbloquearlo desde la lista de bloqueados.')
-                        } catch {
-                            showAlert('Error', 'No se pudo bloquear al usuario')
-                        }
-                    }
-                }
-            ]
-        )
     }
 
     const handleDeleteCollection = (colId, isOwner) => {
@@ -578,7 +518,7 @@ export default function GroupDetail() {
                                     {String(item.id_user) !== String(user?.id) && (
                                         <View style={styles.memberActions}>
                                             <TouchableOpacity
-                                                onPress={() => handleReportMember(item)}
+                                                onPress={() => moderation.report(item.id_user, item.name || 'este usuario')}
                                                 style={styles.iconBtn}
                                                 accessibilityRole="button"
                                                 accessibilityLabel={`Denunciar a ${item.name || 'usuario'}`}
@@ -587,7 +527,7 @@ export default function GroupDetail() {
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
-                                                onPress={() => handleBlockMember(item)}
+                                                onPress={() => moderation.block(item.id_user, item.name || 'este usuario')}
                                                 style={styles.iconBtn}
                                                 accessibilityRole="button"
                                                 accessibilityLabel={`Bloquear a ${item.name || 'usuario'}`}

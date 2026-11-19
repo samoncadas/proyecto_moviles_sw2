@@ -100,11 +100,21 @@ class GroupController extends Controller
         ];
     }
 
+    private function invitationBlockIds(): array
+    {
+        $actor = (int) auth()->id();
+        return \Illuminate\Support\Facades\DB::table('user_blocks')
+            ->where('blocker_id', $actor)->orWhere('blocked_user_id', $actor)
+            ->get(['blocker_id', 'blocked_user_id'])
+            ->map(fn ($row) => (int) $row->blocker_id === $actor ? (int) $row->blocked_user_id : (int) $row->blocker_id)
+            ->all();
+    }
+
     public function add_member(Request $request, $group_id){
 
         $target = \App\Models\User::where('email', $request->email)->sharedLock()->first();
 
-        if (!$target || \Illuminate\Support\Facades\DB::table('account_deletions')->where('user_id', $target->id)->exists()) {
+        if (!$target || in_array((int) $target->id, $this->invitationBlockIds(), true) || \Illuminate\Support\Facades\DB::table('account_deletions')->where('user_id', $target->id)->exists()) {
             return [
                 'status' => 404,
                 'body' => json_encode(['message' => 'No existe un usuario con ese correo'])
@@ -132,6 +142,9 @@ class GroupController extends Controller
             ->get(env('GROUP_SERVICE_URL') . '/invitations/', ['user_id' => auth()->id()]);
         $body = $response->json();
         if (!empty($body['invitations'])) {
+            $blocked = $this->invitationBlockIds();
+            $body['invitations'] = array_values(array_filter($body['invitations'],
+                fn ($invite) => !in_array((int) $invite['sender'], $blocked, true)));
             $names = \App\Models\User::whereIn('id', array_column($body['invitations'], 'sender'))->pluck('name', 'id');
             foreach ($body['invitations'] as &$invite) {
                 $invite['sender_name'] = $names[$invite['sender']] ?? 'Usuario';
@@ -143,6 +156,9 @@ class GroupController extends Controller
     public function resolveInvitation(Request $request, $id, $invitation)
     {
         $data = $request->validate(['action' => 'required|in:accept,reject,cancel']);
+        if ($data['action'] === 'accept') {
+            $data['blocked_senders'] = $this->invitationBlockIds();
+        }
         return $this->groupAction("/$id/invitations/$invitation/", $data);
     }
 
