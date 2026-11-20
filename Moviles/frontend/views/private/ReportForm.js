@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useNavigation } from '@react-navigation/native'
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useFeedback } from '../../store/feedbackStore'
@@ -8,7 +9,8 @@ import { submitReport } from '../../services/moderation'
 export const reportTypes = { song: 'Canción', collection: 'Colección', group: 'Grupo', user: 'Usuario', invitation: 'Invitación' }
 export const reportReasons = { copyright: 'Derechos de autor', harassment: 'Acoso o abuso', hate: 'Odio', personal_data: 'Datos personales', sexual_content: 'Contenido sexual', illegal: 'Contenido ilegal', spam: 'Spam', other: 'Otro motivo' }
 
-export default function ReportForm({ navigation, route }) {
+export default function ReportForm({ route }) {
+    const navigation = useNavigation()
     const { targetType, targetId, label, source, choices = [] } = route.params
     const { colors } = useTheme()
     const { top, bottom } = useSafeAreaInsets()
@@ -31,11 +33,12 @@ export default function ReportForm({ navigation, route }) {
         setSending(true)
         try {
             await submitReport({ targetType, targetId, reason, details: details.trim(), source: source || selected })
-            if (navigation.isFocused()) navigation.goBack()
-            showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
         } catch (err) {
             showAlert('Denuncia', err.response?.data?.message || 'No se pudo enviar. Inténtalo de nuevo.')
+            return
         } finally { lock.current = false; setSending(false) }
+        if (navigation.isFocused()) navigation.goBack()
+        showToast('Denuncia enviada', 'La revisaremos lo antes posible.')
     }
     return <ScrollView keyboardShouldPersistTaps="handled" style={{ backgroundColor: colors.surface }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: top + 16, paddingBottom: bottom + 24, gap: 14 }}>

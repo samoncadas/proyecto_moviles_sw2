@@ -52,3 +52,6 @@ export const removeReportedContent = async (reportId) => {
     return response.data
 }
 export const getReportDetail = async id => (await api.get(`/api/moderation/reports/${id}`)).data
+
+export const getReportSong = async (reportId, songId) =>
+    (await api.get(`/api/moderation/reports/${reportId}/songs/${songId}`)).data

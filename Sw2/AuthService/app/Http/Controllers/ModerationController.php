@@ -173,15 +173,36 @@ class ModerationController extends Controller
         $snapshot = $report->evidence ? json_decode($report->evidence, true, 512, JSON_THROW_ON_ERROR) : null;
         $source = $snapshot['source'] ?? null;
         try {
-            $current = $evidence->capture($report->target_type, $report->target_id, $report->reporter_id, $source);
+            $current = $evidence->capture($report->target_type, $report->target_id, $report->reporter_id, $source, true);
             $availability = $current ? 'available' : 'unavailable';
         } catch (\Illuminate\Http\Client\HttpClientException $error) {
             report($error);
             $current = null;
             $availability = 'error';
         }
-        return response()->json(compact('snapshot', 'current', 'availability'))
+        $changed = $snapshot !== null && $current !== null && $snapshot != $current;
+        return response()->json(compact('snapshot', 'current', 'availability', 'changed'))
             ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function reportSong(int $reportId, int $songId, ReportEvidence $evidence)
+    {
+        $report = DB::table('content_reports')->find($reportId);
+        abort_unless($report, 404);
+        $snapshot = $report->evidence ? json_decode($report->evidence, true, 512, JSON_THROW_ON_ERROR) : null;
+        try {
+            if (!$evidence->containsSong($snapshot, $songId)) {
+                $current = $evidence->capture($report->target_type, $report->target_id,
+                    $report->reporter_id, $snapshot['source'] ?? null, true);
+                abort_unless($evidence->containsSong($current, $songId), 404);
+            }
+            $song = $evidence->capture('song', (string) $songId, null);
+            abort_unless($song, 404);
+            return response()->json($song)->header('Cache-Control', 'private, no-store');
+        } catch (\Illuminate\Http\Client\HttpClientException $error) {
+            report($error);
+            return response()->json(['message' => 'No se pudo consultar la canción.'], 503);
+        }
     }
 
     public function removeReportedContent(Request $request, int $reportId)

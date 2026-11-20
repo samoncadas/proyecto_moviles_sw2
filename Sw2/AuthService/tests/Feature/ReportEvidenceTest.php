@@ -49,4 +49,29 @@ class ReportEvidenceTest extends TestCase
         ])->assertUnprocessable();
         $this->assertDatabaseCount('content_reports', 0);
     }
+
+    public function test_admin_can_inspect_a_legacy_group_report_down_to_its_song(): void
+    {
+        $role = DB::table('roles')->insertGetId(['name' => 'admin']);
+        $admin = User::factory()->create(['role_id' => $role, 'terms_accepted_at' => now()]);
+        $report = DB::table('content_reports')->insertGetId([
+            'target_type' => 'group', 'target_id' => '8', 'reason' => 'other', 'status' => 'pending',
+        ]);
+        Http::preventStrayRequests();
+        Http::fake([
+            'groups.test/api/groups/internal/moderation/8/' => Http::response(['group' => ['name' => 'Ensayo']]),
+            'collections.test/api/collections/internal/moderation/group/8' => Http::response(['collections' => [[
+                '_id' => 'aaaaaaaaaaaaaaaaaaaaaaaa', 'id_group' => 8, 'name' => 'Repertorio',
+                'songs' => [['id_song' => 14, 'order' => 0]],
+            ]]]),
+            'songs.test/api/songs/internal/moderation/titles' => Http::response(['titles' => [14 => 'Primera']]),
+            'songs.test/api/songs/14' => Http::response(['name' => 'Primera', 'id_user' => 0, 'lyric' => 'Letra completa']),
+        ]);
+        $path = "/api/moderation/reports/$report";
+        $this->actingAs($admin, 'api')->getJson($path)->assertOk()
+            ->assertJsonPath('current.collections.0.name', 'Repertorio')
+            ->assertJsonPath('current.collections.0.songs.0.name', 'Primera');
+        $this->getJson("$path/songs/14")->assertOk()->assertJsonPath('lyric', 'Letra completa');
+        $this->getJson("$path/songs/15")->assertNotFound();
+    }
 }

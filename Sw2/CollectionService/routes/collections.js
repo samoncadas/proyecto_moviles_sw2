@@ -37,6 +37,25 @@ router.get('/group/:groupId', authenticate, async(req, res) => {
     }
 })
 
+router.get('/internal/moderation/group/:groupId', authenticate, async (req, res) => {
+    try {
+        const collections = await Collection.find({ id_group: Number(req.params.groupId) })
+            .select('name id_group songs').sort({ _id: 1 }).lean()
+        return res.json({ collections })
+    } catch {
+        return res.sendStatus(503)
+    }
+})
+
+router.get('/internal/moderation/:id', authenticate, async (req, res) => {
+    try {
+        const collection = await Collection.findById(req.params.id).select('name id_group songs').lean()
+        return collection ? res.json({ collection }) : res.sendStatus(404)
+    } catch {
+        return res.sendStatus(503)
+    }
+})
+
 router.delete('/internal/personal/:userId', authenticate, async (req, res) => {
     const userId = Number(req.params.userId)
     if (!Number.isSafeInteger(userId) || userId <= 0) return res.sendStatus(422)

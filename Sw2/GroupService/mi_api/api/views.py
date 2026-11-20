@@ -398,11 +398,15 @@ def _prepare_user_deletion(request, user_id):
         )
 
 
-@api_view(['DELETE'])
+@api_view(['GET', 'DELETE'])
 @require_token
 def remove_group_for_moderation(request, group_id):
     group = Group.objects.filter(id=group_id).first()
 
+    if request.method == 'GET':
+        if not group:
+            return Response({'message': 'Grupo no disponible'}, status=404)
+        return Response({'group': {'id': group.pk, 'name': group.name}})
     if group:
         group.delete()
 

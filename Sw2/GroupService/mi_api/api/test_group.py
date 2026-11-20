@@ -113,3 +113,11 @@ class GroupServiceTests(TestCase):
         with patch('api.views.requests.post'):
             self.assertEqual(self.post_group(path, user_id=2, delete_empty=True).status_code, 200)
             self.assertFalse(Group.objects.filter(pk=group.pk).exists())
+
+    def test_moderation_read_requires_service_token_and_preserves_group(self):
+        group = Group.objects.create(name='Repertorio', id_user=1)
+        path = f'/api/groups/internal/moderation/{group.pk}/'
+        self.assertEqual(self.client.get(path).status_code, 401)
+        response = self.client.get(path, HTTP_AUTHORIZATION=TOKEN)
+        self.assertEqual(response.data['group'], {'id': group.pk, 'name': 'Repertorio'})
+        self.assertTrue(Group.objects.filter(pk=group.pk).exists())
