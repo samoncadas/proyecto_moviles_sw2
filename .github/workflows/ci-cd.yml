@@ -100,7 +100,7 @@ jobs:
         working-directory: Sw2/AuthService
     env:
       APP_ENV: testing
-      APP_KEY: base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODLhYmNkZWY=
+      APP_KEY: ${{ secrets.APP_KEY }}
       DB_CONNECTION: sqlite
       DB_DATABASE: ":memory:"
       CACHE_DRIVER: array

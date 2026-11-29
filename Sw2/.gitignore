@@ -1,6 +1,7 @@
 /.env
 /AuthService/.env
 /SongService/.env
+/SongService/api/.env
 /GroupService/mi_api/.env
 /CollectionService/.env
 
