@@ -5,12 +5,11 @@
 https://docs.google.com/document/d/1f1GTLiFA8f7Q9IolkKEN0d4_e2HDGfBtaq4TKsknc-Q/edit?tab=t.0
 # Requisitos previos
 1. PHP >= 8.1 Y Composer
-2. Python >= 3.1 y pip
-3. Node.js >= 18 y npm
+2. Python 3.11 o 3.12 y pip (CI usa 3.12)
+3. Node.js 22 y npm
 4. MySQL
 5. PostgreSQL
 6. MongoDB
-7. Una cuenta de Firebase con Realtime Database activa
 
 # AuthService(Laravel 10)
 1. composer install
@@ -27,6 +26,8 @@ https://docs.google.com/document/d/1f1GTLiFA8f7Q9IolkKEN0d4_e2HDGfBtaq4TKsknc-Q/
 9. php artisan serve --port=8000
 
 # SongService(Flask)
+Desde `Sw2/SongService`:
+
 1. python -m venv venv
 2. source venv/Scripts/activate --> (En windows) // source venv/bin/activate --> (En Linux )
 3. pip install -r requirements.txt
@@ -35,10 +36,13 @@ https://docs.google.com/document/d/1f1GTLiFA8f7Q9IolkKEN0d4_e2HDGfBtaq4TKsknc-Q/
     DATABASE_URL
     SERVICE_TOKEN
 6. Crear la base de datos en PostgreSQL con comando (psql -U postgres -c "CREATE DATABASE songs_db;") o manualmente (name --> songs_db)
-7. flask db update
-8. python app.py
+7. `cd api`
+8. `python -m flask --app app db upgrade`
+9. `python app.py`
 
 # GroupService(Django)
+Desde `Sw2/GroupService/mi_api`:
+
 1. python -m venv venv
 2. source venv/Scripts/activate --> (En windows) // source venv/bin/activate --> (En Linux )
 3. pip install -r requirements.txt
@@ -58,7 +62,7 @@ https://docs.google.com/document/d/1f1GTLiFA8f7Q9IolkKEN0d4_e2HDGfBtaq4TKsknc-Q/
 9. python manage.py runserver 8001
 
 # CollectionService(express)
-1. npm install
+1. npm ci
 2. cp .env.example .env
 3. Editar credenciales de MongoDB
     MONGODB_URI
@@ -70,15 +74,15 @@ https://docs.google.com/document/d/1f1GTLiFA8f7Q9IolkKEN0d4_e2HDGfBtaq4TKsknc-Q/
 - Docker Desktop instalado y corriendo
 
 ### Pasos
-1. Construye y levanta todos los contenedores
+1. Desde la raíz del repositorio, entra en `Sw2` con `cd Sw2`. Copia `.env.example` a `.env` y completa los valores de configuración.
+2. Para desarrollo local, levanta los contenedores con el archivo adicional que publica AuthService en el puerto 8000.
 ```bash
-   docker compose build
-   docker compose up -d
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 
-2. Verifica que todos los servicios estén corriendo
+3. Verifica el estado desde el mismo directorio.
 ```bash
-   docker compose ps
+docker compose -f docker-compose.yml -f docker-compose.dev.yml ps
 ```
 
 ### Reintentos de eliminación de cuenta

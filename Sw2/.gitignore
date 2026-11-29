@@ -2,4 +2,7 @@
 /AuthService/.env
 /SongService/.env
 /GroupService/mi_api/.env
-/ColelctionService/.env
+/CollectionService/.env
+
+__pycache__/
+*.py[cod]
