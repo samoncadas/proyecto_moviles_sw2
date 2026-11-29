@@ -1,5 +1,4 @@
-# proyecto_moviles_sw2
-# 1054861125
+# ENCORE
 
 # Documentacion
 https://docs.google.com/document/d/1f1GTLiFA8f7Q9IolkKEN0d4_e2HDGfBtaq4TKsknc-Q/edit?tab=t.0
